@@ -28,9 +28,9 @@ from agent_mem_bridge.triggers import (
 )
 
 
-def test_trigger_capability_matrix_has_all_30_cells_and_honest_support_levels() -> None:
+def test_trigger_capability_matrix_has_all_36_cells_and_honest_support_levels() -> None:
     report = build_trigger_matrix_report()
-    assert report["cell_count"] == 30
+    assert report["cell_count"] == 36
     assert tuple(report["clients"]) == SUPPORTED_TRIGGER_CLIENTS
     assert tuple(report["moments"]) == TRIGGER_MOMENTS
 
@@ -40,6 +40,8 @@ def test_trigger_capability_matrix_has_all_30_cells_and_honest_support_levels() 
     assert TRIGGER_CAPABILITY_MATRIX["vscode"]["prompt_intent"]["support"] == "deferred_hook"
     assert TRIGGER_CAPABILITY_MATRIX["codex"]["session_start"]["support"] == "trust_gated_hook"
     assert TRIGGER_CAPABILITY_MATRIX["codex"]["first_write"]["support"] == "instruction_rule"
+    assert TRIGGER_CAPABILITY_MATRIX["opencode"]["session_start"]["support"] == "native_hook"
+    assert TRIGGER_CAPABILITY_MATRIX["opencode"]["session_stop"]["support"] == "instruction_rule"
     for moment in TRIGGER_MOMENTS:
         assert TRIGGER_CAPABILITY_MATRIX["cline"][moment]["support"] == "instruction_rule"
 
@@ -279,7 +281,7 @@ def test_cli_triggers_and_trigger_hook_entrypoints(
 ) -> None:
     assert main(["triggers", "matrix", "--json"]) == 0
     matrix_out = json.loads(capsys.readouterr().out)
-    assert matrix_out["cell_count"] == 30
+    assert matrix_out["cell_count"] == 36
 
     assert main(["triggers", "test", "claude-code", "--json"]) == 0
     test_out = json.loads(capsys.readouterr().out)
@@ -372,3 +374,78 @@ def test_verify_client_triggers_fails_when_installed_hook_command_is_broken(tmp_
     assert installed["ok"] is False
     assert "error" in installed
     assert str(broken) in installed["command"]
+
+
+def test_install_opencode_triggers_writes_plugin_and_agents_md_for_project_and_user_scopes(tmp_path: Path) -> None:
+    workspace = tmp_path / "repo"
+    home = tmp_path / "home"
+    workspace.mkdir()
+    home.mkdir()
+
+    proj = install_client_triggers("opencode", scope="project", cwd=workspace, home=home)
+    assert proj["ok"] is True
+    assert proj["delivery_mode"] == "native_hooks_plus_instructions"
+    proj_plugin = workspace / ".opencode" / "plugins" / "amb-triggers.js"
+    proj_agents = workspace / "AGENTS.md"
+    assert proj_plugin.is_file()
+    assert proj_agents.is_file()
+    plugin_text = proj_plugin.read_text(encoding="utf-8")
+    assert "trigger-hook --client opencode" in plugin_text
+    assert '"chat.message"' in plugin_text
+    assert '"tool.execute.before"' in plugin_text
+    assert '"tool.execute.after"' in plugin_text
+    assert '"experimental.chat.system.transform"' in plugin_text
+    assert MANAGED_BLOCK_START in proj_agents.read_text(encoding="utf-8")
+
+    user = install_client_triggers("open-code", scope="user", cwd=workspace, home=home)
+    assert user["ok"] is True
+    assert user["client"] == "opencode"
+    user_plugin = home / ".config" / "opencode" / "plugins" / "amb-triggers.js"
+    user_agents = home / ".config" / "opencode" / "AGENTS.md"
+    assert user_plugin.is_file()
+    assert user_agents.is_file()
+
+    verified = verify_client_triggers("opencode", bridge_home=tmp_path / "amb-home", cwd=workspace, home=home)
+    assert verified["ok"] is True
+    installed = next(item for item in verified["checks"] if item["moment"] == "installed_command")
+    assert installed["installed"] is True
+    assert installed["ok"] is True
+
+
+def test_opencode_lowercase_tools_and_filepath_trigger_first_write_and_subagent_handoff(tmp_path: Path) -> None:
+    bridge_home = tmp_path / "amb-home"
+    scratch_write = run_trigger_hook(
+        "opencode",
+        {
+            "hook_event_name": "PreToolUse",
+            "session_id": "oc-1",
+            "tool_name": "write",
+            "tool_input": {"filePath": "/tmp/scratch.md"},
+        },
+        bridge_home=bridge_home,
+    )
+    assert scratch_write == {}
+
+    real_write = run_trigger_hook(
+        "opencode",
+        {
+            "hook_event_name": "PreToolUse",
+            "session_id": "oc-1",
+            "tool_name": "edit",
+            "tool_input": {"filePath": "/workspace/src/app.py"},
+        },
+        bridge_home=bridge_home,
+    )
+    assert "First file write this session" in real_write["hookSpecificOutput"]["additionalContext"]
+
+    subagent = run_trigger_hook(
+        "opencode",
+        {
+            "hook_event_name": "PreToolUse",
+            "session_id": "oc-1",
+            "tool_name": "task",
+            "tool_input": {"description": "research"},
+        },
+        bridge_home=bridge_home,
+    )
+    assert "Before dispatching a subagent" in subagent["hookSpecificOutput"]["additionalContext"]
