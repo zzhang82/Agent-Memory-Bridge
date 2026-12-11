@@ -997,12 +997,12 @@ def _build_parser() -> argparse.ArgumentParser:
 
     triggers_parser = subparsers.add_parser(
         "triggers",
-        help="Inspect the 6x5 client trigger matrix, install trigger reminders, or run self-tests.",
+        help="Inspect the 6x6 client trigger matrix, install trigger reminders, or run self-tests.",
     )
     triggers_subparsers = triggers_parser.add_subparsers(dest="triggers_command")
     triggers_matrix_parser = triggers_subparsers.add_parser(
         "matrix",
-        help="Show the 6x5 per-client trigger capability matrix (native, deferred, trust-gated, instruction).",
+        help="Show the 6x6 per-client trigger capability matrix (native, deferred, trust-gated, instruction).",
     )
     triggers_matrix_parser.add_argument("--client", default=None, help="Optional single client filter.")
     triggers_matrix_parser.add_argument("--json", action="store_true", help="Emit JSON instead of Markdown.")
@@ -1011,7 +1011,10 @@ def _build_parser() -> argparse.ArgumentParser:
         "install",
         help="Install per-client trigger hooks or managed instruction rules.",
     )
-    triggers_install_parser.add_argument("client", help="Client: claude-code, cursor, codex, cline, or vscode.")
+    triggers_install_parser.add_argument(
+        "client",
+        help="Client: claude-code, cursor, codex, cline, vscode, or opencode.",
+    )
     triggers_install_parser.add_argument(
         "--scope",
         choices=("project", "user"),
@@ -1026,7 +1029,10 @@ def _build_parser() -> argparse.ArgumentParser:
         "test",
         help="Run the synthetic multi-turn trigger self-test for a client.",
     )
-    triggers_test_parser.add_argument("client", help="Client: claude-code, cursor, codex, cline, or vscode.")
+    triggers_test_parser.add_argument(
+        "client",
+        help="Client: claude-code, cursor, codex, cline, vscode, or opencode.",
+    )
     triggers_test_parser.add_argument(
         "--scope",
         choices=("project", "user"),
@@ -1042,7 +1048,7 @@ def _build_parser() -> argparse.ArgumentParser:
     trigger_hook_parser.add_argument(
         "--client",
         required=True,
-        help="Host client: claude-code, cursor, codex, cline, or vscode.",
+        help="Host client: claude-code, cursor, codex, cline, vscode, or opencode.",
     )
     return parser
 

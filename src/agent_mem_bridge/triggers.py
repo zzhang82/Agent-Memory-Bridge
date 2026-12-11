@@ -12,11 +12,12 @@ import tomllib
 from pathlib import Path
 from typing import Any, Literal, Mapping
 
-from .connectors import SUPPORTED_CONNECTOR_CLIENTS, ConnectorClient, ConnectorScope, normalize_connector_client
+from .connectors import SUPPORTED_CONNECTOR_CLIENTS, ConnectorScope, normalize_connector_client
 from .paths import resolve_bridge_home, resolve_repository_snapshot_root
 from .project_resolution import namespace_for_host_adapter, resolve_project_context
 from .service_lock import ServiceFileLock, ServiceLockConflict
 
+TriggerClient = Literal["claude-code", "cursor", "codex", "cline", "vscode", "opencode"]
 TriggerMoment = Literal[
     "session_start",
     "prompt_intent",
@@ -40,7 +41,25 @@ TRIGGER_MOMENTS: tuple[TriggerMoment, ...] = (
     "subagent_handoff",
     "session_stop",
 )
-SUPPORTED_TRIGGER_CLIENTS: tuple[ConnectorClient, ...] = SUPPORTED_CONNECTOR_CLIENTS
+SUPPORTED_TRIGGER_CLIENTS: tuple[TriggerClient, ...] = (*SUPPORTED_CONNECTOR_CLIENTS, "opencode")
+_TRIGGER_CLIENT_ALIASES: dict[str, TriggerClient] = {
+    "opencode": "opencode",
+    "open-code": "opencode",
+    "open_code": "opencode",
+}
+
+
+def normalize_trigger_client(raw: str) -> TriggerClient:
+    candidate = raw.strip().lower()
+    if candidate in _TRIGGER_CLIENT_ALIASES:
+        return _TRIGGER_CLIENT_ALIASES[candidate]
+    try:
+        return normalize_connector_client(raw)
+    except ValueError as exc:
+        supported = ", ".join(SUPPORTED_TRIGGER_CLIENTS)
+        raise ValueError(f"Unsupported client '{raw}'. Supported clients: {supported}.") from exc
+
+
 TRIGGER_MATRIX_SCHEMA = "amb.trigger-matrix.v1"
 TRIGGER_INSTALL_SCHEMA = "amb.trigger-install.v1"
 TRIGGER_TEST_SCHEMA = "amb.trigger-test.v1"
@@ -48,7 +67,7 @@ TRIGGER_TEST_SCHEMA = "amb.trigger-test.v1"
 MANAGED_BLOCK_START = "<!-- AMB-TRIGGERS:START -->"
 MANAGED_BLOCK_END = "<!-- AMB-TRIGGERS:END -->"
 
-TRIGGER_CAPABILITY_MATRIX: dict[ConnectorClient, dict[TriggerMoment, dict[str, str]]] = {
+TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str]]] = {
     "claude-code": {
         "session_start": {
             "support": "native_hook",
@@ -209,6 +228,38 @@ TRIGGER_CAPABILITY_MATRIX: dict[ConnectorClient, dict[TriggerMoment, dict[str, s
             "output_field": "instruction_block",
         },
     },
+    "opencode": {
+        "session_start": {
+            "support": "native_hook",
+            "host_event": "event (session.created) / experimental.chat.system.transform",
+            "output_field": "system[]",
+        },
+        "prompt_intent": {
+            "support": "native_hook",
+            "host_event": "chat.message -> experimental.chat.system.transform",
+            "output_field": "system[]",
+        },
+        "first_write": {
+            "support": "native_hook",
+            "host_event": "tool.execute.before (edit|write|patch|multiedit|bash)",
+            "output_field": "system[] / tool.execute.after output",
+        },
+        "repeated_failure": {
+            "support": "native_hook",
+            "host_event": "tool.execute.after (2x failure counter)",
+            "output_field": "output / system[]",
+        },
+        "subagent_handoff": {
+            "support": "native_hook",
+            "host_event": "tool.execute.before (task)",
+            "output_field": "system[] / tool.execute.after output",
+        },
+        "session_stop": {
+            "support": "instruction_rule",
+            "host_event": "AGENTS.md managed trigger block (session.idle cannot block stop)",
+            "output_field": "instruction_block",
+        },
+    },
 }
 
 _INTENT_RE = re.compile(
@@ -229,18 +280,24 @@ _WRITE_TOOLS = frozenset(
         "EditNotebook",
         "editFiles",
         "createFile",
+        "edit",
+        "write",
+        "patch",
+        "multiedit",
+        "apply_patch",
+        "delete",
     }
 )
-_SHELL_TOOLS = frozenset({"Bash", "Shell", "Terminal", "runInTerminal"})
-_SUBAGENT_TOOLS = frozenset({"Task", "Agent", "runSubagent"})
+_SHELL_TOOLS = frozenset({"Bash", "Shell", "Terminal", "runInTerminal", "bash"})
+_SUBAGENT_TOOLS = frozenset({"Task", "Agent", "runSubagent", "task"})
 _AMB_READ_OPS = ("recall", "browse", "stats")
 _AMB_WRITE_OPS = ("store", "revise", "annotate")
 
 
 def build_trigger_matrix_report(client: str | None = None) -> dict[str, Any]:
     if client is not None:
-        normalized = normalize_connector_client(client)
-        clients: tuple[ConnectorClient, ...] = (normalized,)
+        normalized = normalize_trigger_client(client)
+        clients: tuple[TriggerClient, ...] = (normalized,)
     else:
         clients = SUPPORTED_TRIGGER_CLIENTS
 
@@ -337,7 +394,7 @@ def is_triggers_disabled(paths: list[str | Path]) -> bool:
     return False
 
 
-def _state_file_path(bridge_home: Path, client: ConnectorClient, session_id: str) -> Path:
+def _state_file_path(bridge_home: Path, client: TriggerClient, session_id: str) -> Path:
     digest = hashlib.sha256((session_id or "default-session").encode("utf-8")).hexdigest()[:24]
     return bridge_home / "triggers" / "state" / client / f"{digest}.json"
 
@@ -357,7 +414,7 @@ def _default_state() -> dict[str, Any]:
 
 def _update_session_state(
     bridge_home: Path,
-    client: ConnectorClient,
+    client: TriggerClient,
     session_id: str,
     mutator: Any,
 ) -> tuple[dict[str, Any], Any]:
@@ -414,6 +471,7 @@ def _is_real_file_write(tool_name: str, tool_input: Mapping[str, Any]) -> bool:
     if tool_name in _WRITE_TOOLS:
         target = (
             tool_input.get("file_path")
+            or tool_input.get("filePath")
             or tool_input.get("path")
             or tool_input.get("target_file")
             or tool_input.get("notebook_path")
@@ -443,7 +501,7 @@ def run_trigger_hook(
     *,
     bridge_home: Path | None = None,
 ) -> dict[str, Any]:
-    normalized = normalize_connector_client(client)
+    normalized = normalize_trigger_client(client)
     resolved_home = (bridge_home or resolve_bridge_home()).expanduser().resolve()
 
     roots: list[str | Path] = []
@@ -460,7 +518,7 @@ def run_trigger_hook(
     namespace = resolve_trigger_namespace(cwd)
 
     try:
-        if normalized in {"claude-code", "codex"}:
+        if normalized in {"claude-code", "codex", "opencode"}:
             return _handle_claude_or_codex(normalized, event, payload, resolved_home, session_id, namespace)
         if normalized == "cursor":
             return _handle_cursor(event, payload, resolved_home, session_id, namespace)
@@ -505,7 +563,7 @@ def _is_non_actionable_failure(payload: Mapping[str, Any]) -> bool:
 
 
 def _handle_claude_or_codex(
-    client: ConnectorClient,
+    client: TriggerClient,
     event: str,
     payload: Mapping[str, Any],
     bridge_home: Path,
@@ -806,7 +864,7 @@ def _upsert_managed_block(target: Path, block: str) -> str:
     return block + "\n"
 
 
-def _hook_command_string(python_path: str | Path | None, client: ConnectorClient) -> str:
+def _hook_command_string(python_path: str | Path | None, client: TriggerClient) -> str:
     raw = Path(python_path or sys.executable).expanduser()
     abs_path = Path(os.path.abspath(raw))
     executable = str(abs_path.parent.resolve() / abs_path.name)
@@ -825,7 +883,7 @@ def install_client_triggers(
     python_path: str | Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    normalized = normalize_connector_client(client)
+    normalized = normalize_trigger_client(client)
     resolved_cwd = (cwd or Path.cwd()).expanduser().resolve()
     resolved_home = (home or Path.home()).expanduser().resolve()
     namespace = resolve_trigger_namespace(resolved_cwd)
@@ -909,6 +967,25 @@ def install_client_triggers(
         if scope == "project":
             files_written.append(str(instructions_path))
         delivery_mode = "native_and_deferred_hooks_plus_instructions"
+
+    elif normalized == "opencode":
+        plugin_path = (
+            resolved_cwd / ".opencode" / "plugins" / "amb-triggers.js"
+            if scope == "project"
+            else resolved_home / ".config" / "opencode" / "plugins" / "amb-triggers.js"
+        )
+        agents_md = (
+            resolved_cwd / "AGENTS.md" if scope == "project" else resolved_home / ".config" / "opencode" / "AGENTS.md"
+        )
+        rendered_plugin = _render_opencode_plugin_js(cmd_str)
+        rendered_agents = _upsert_managed_block(agents_md, render_managed_instruction_block(namespace))
+        if not dry_run:
+            plugin_path.parent.mkdir(parents=True, exist_ok=True)
+            plugin_path.write_text(rendered_plugin, encoding="utf-8")
+            agents_md.parent.mkdir(parents=True, exist_ok=True)
+            agents_md.write_text(rendered_agents, encoding="utf-8")
+        files_written.extend([str(plugin_path), str(agents_md)])
+        delivery_mode = "native_hooks_plus_instructions"
 
     else:
         # normalized == "cline"
@@ -1098,8 +1175,188 @@ def _merge_vscode_hooks_json(hooks_path: Path, cmd_str: str) -> str:
     return json.dumps(data, indent=2) + "\n"
 
 
+def _render_opencode_plugin_js(cmd_str: str) -> str:
+    cmd_tokens = _split_hook_command(cmd_str)
+    cmd_json = json.dumps(cmd_tokens)
+    cmd_str_json = json.dumps(cmd_str)
+    return f"""// Managed by agent-memory-bridge (`triggers install opencode`).
+// Bridges OpenCode lifecycle plugin hooks into `agent_mem_bridge trigger-hook --client opencode`.
+import {{ execFile }} from "node:child_process";
+
+const AMB_TRIGGER_HOOK_CMD = {cmd_str_json};
+const AMB_TRIGGER_HOOK_ARGV = {cmd_json};
+const HOOK_TIMEOUT_MS = 4000;
+const MAX_TRACKED_SESSIONS = 100;
+
+function extractPromptText(parts) {{
+  if (!Array.isArray(parts)) return "";
+  return parts
+    .filter((p) => p && p.type === "text" && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("\\n")
+    .trim();
+}}
+
+function isToolFailure(output) {{
+  const meta = output?.metadata;
+  if (!meta || typeof meta !== "object") return false;
+  if (meta.error) return true;
+  if (typeof meta.exitCode === "number" && meta.exitCode !== 0) return true;
+  if (typeof meta.exit === "number" && meta.exit !== 0) return true;
+  return false;
+}}
+
+function runTriggerHook(payload) {{
+  return new Promise((resolve) => {{
+    if (!Array.isArray(AMB_TRIGGER_HOOK_ARGV) || AMB_TRIGGER_HOOK_ARGV.length === 0) {{
+      resolve("");
+      return;
+    }}
+    const [bin, ...args] = AMB_TRIGGER_HOOK_ARGV;
+    const child = execFile(
+      bin,
+      args,
+      {{ cwd: payload.cwd || process.cwd(), timeout: HOOK_TIMEOUT_MS, maxBuffer: 1024 * 1024 }},
+      (err, stdout) => {{
+        if (err || !stdout) {{
+          resolve("");
+          return;
+        }}
+        try {{
+          const parsed = JSON.parse(stdout);
+          const ctx = parsed?.hookSpecificOutput?.additionalContext;
+          resolve(typeof ctx === "string" ? ctx : "");
+        }} catch {{
+          resolve("");
+        }}
+      }},
+    );
+    try {{
+      child.stdin?.end(JSON.stringify(payload));
+    }} catch {{
+      resolve("");
+    }}
+  }});
+}}
+
+export const AmbTriggersPlugin = async ({{ directory, worktree }}) => {{
+  const cwd = worktree || directory || process.cwd();
+  const pendingContext = new Map();
+  const startedSessions = new Set();
+
+  function queueContext(sessionID, text) {{
+    if (!sessionID || !text) return;
+    if (pendingContext.size >= MAX_TRACKED_SESSIONS && !pendingContext.has(sessionID)) {{
+      const oldest = pendingContext.keys().next().value;
+      if (oldest !== undefined) pendingContext.delete(oldest);
+    }}
+    const existing = pendingContext.get(sessionID) || [];
+    if (!existing.includes(text)) {{
+      existing.push(text);
+      pendingContext.set(sessionID, existing);
+    }}
+  }}
+
+  function drainContext(sessionID) {{
+    if (!sessionID) return [];
+    const items = pendingContext.get(sessionID) || [];
+    pendingContext.delete(sessionID);
+    return items;
+  }}
+
+  return {{
+    event: async ({{ event }}) => {{
+      if (!event || typeof event !== "object") return;
+      if (event.type === "session.created") {{
+        const sessionID = event.properties?.info?.id;
+        if (!sessionID || startedSessions.has(sessionID)) return;
+        startedSessions.add(sessionID);
+        const ctx = await runTriggerHook({{
+          hook_event_name: "SessionStart",
+          session_id: sessionID,
+          cwd,
+        }});
+        queueContext(sessionID, ctx);
+      }} else if (event.type === "session.deleted") {{
+        const sessionID = event.properties?.info?.id;
+        if (sessionID) {{
+          pendingContext.delete(sessionID);
+          startedSessions.delete(sessionID);
+        }}
+      }}
+    }},
+
+    "chat.message": async (input, output) => {{
+      const sessionID = input?.sessionID;
+      if (!sessionID) return;
+      const prompt = extractPromptText(output?.parts);
+      if (!prompt) return;
+      const ctx = await runTriggerHook({{
+        hook_event_name: "UserPromptSubmit",
+        session_id: sessionID,
+        prompt,
+        cwd,
+      }});
+      queueContext(sessionID, ctx);
+    }},
+
+    "tool.execute.before": async (input, output) => {{
+      const sessionID = input?.sessionID;
+      if (!sessionID || !input?.tool) return;
+      const ctx = await runTriggerHook({{
+        hook_event_name: "PreToolUse",
+        session_id: sessionID,
+        tool_name: input.tool,
+        tool_input: output?.args && typeof output.args === "object" ? output.args : {{}},
+        cwd,
+      }});
+      queueContext(sessionID, ctx);
+    }},
+
+    "tool.execute.after": async (input, output) => {{
+      const sessionID = input?.sessionID;
+      if (!sessionID) return;
+      if (isToolFailure(output)) {{
+        const ctx = await runTriggerHook({{
+          hook_event_name: "PostToolUseFailure",
+          session_id: sessionID,
+          tool_name: input?.tool || "",
+          error: String(output?.metadata?.error || output?.output || ""),
+          cwd,
+        }});
+        queueContext(sessionID, ctx);
+      }}
+      const items = drainContext(sessionID);
+      if (items.length > 0 && output && typeof output.output === "string") {{
+        output.output = output.output + "\\n\\n" + items.join("\\n");
+      }}
+    }},
+
+    "experimental.chat.system.transform": async (input, output) => {{
+      const sessionID = input?.sessionID;
+      if (!sessionID || !Array.isArray(output?.system)) return;
+      if (!startedSessions.has(sessionID)) {{
+        startedSessions.add(sessionID);
+        const startCtx = await runTriggerHook({{
+          hook_event_name: "SessionStart",
+          session_id: sessionID,
+          cwd,
+        }});
+        queueContext(sessionID, startCtx);
+      }}
+      for (const item of drainContext(sessionID)) {{
+        output.system.push(item);
+      }}
+    }},
+  }};
+}};
+
+export default AmbTriggersPlugin;
+"""
+
+
 def _installed_hook_config_path(
-    client: ConnectorClient,
+    client: TriggerClient,
     *,
     scope: ConnectorScope,
     cwd: Path,
@@ -1111,6 +1368,12 @@ def _installed_hook_config_path(
         return cwd / ".cursor" / "hooks.json" if scope == "project" else home / ".cursor" / "hooks.json"
     if client == "codex":
         return cwd / ".codex" / "hooks.json" if scope == "project" else home / ".codex" / "hooks.json"
+    if client == "opencode":
+        return (
+            cwd / ".opencode" / "plugins" / "amb-triggers.js"
+            if scope == "project"
+            else home / ".config" / "opencode" / "plugins" / "amb-triggers.js"
+        )
     if client == "vscode":
         if scope == "project":
             return cwd / ".github" / "hooks" / "amb-triggers.json"
@@ -1133,7 +1396,7 @@ def _collect_trigger_hook_commands(node: Any, marker: str, found: list[str]) -> 
 
 
 def _installed_trigger_commands(
-    client: ConnectorClient,
+    client: TriggerClient,
     *,
     scope: ConnectorScope,
     cwd: Path,
@@ -1142,11 +1405,24 @@ def _installed_trigger_commands(
     config_path = _installed_hook_config_path(client, scope=scope, cwd=cwd, home=home)
     if config_path is None or not config_path.is_file():
         return []
+    marker = f"trigger-hook --client {client}"
+    if config_path.suffix == ".js":
+        try:
+            text = config_path.read_text(encoding="utf-8")
+        except OSError:
+            return []
+        match = re.search(r"const AMB_TRIGGER_HOOK_CMD = (\"(?:\\.|[^\"\\])*\");", text)
+        if not match:
+            return []
+        try:
+            cmd = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            return []
+        return [cmd] if isinstance(cmd, str) and marker in cmd else []
     try:
         parsed = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
-    marker = f"trigger-hook --client {client}"
     found: list[str] = []
     _collect_trigger_hook_commands(parsed, marker, found)
     distinct: list[str] = []
@@ -1156,13 +1432,13 @@ def _installed_trigger_commands(
     return distinct
 
 
-def _session_start_hook_payload(client: ConnectorClient) -> dict[str, str]:
-    if client in {"claude-code", "codex"}:
+def _session_start_hook_payload(client: TriggerClient) -> dict[str, str]:
+    if client in {"claude-code", "codex", "opencode"}:
         return {"hook_event_name": "SessionStart", "session_id": f"verify-{client}"}
     return {"hook_event_name": "sessionStart", "session_id": f"verify-{client}"}
 
 
-def _hook_output_has_session_context(client: ConnectorClient, payload: Any) -> bool:
+def _hook_output_has_session_context(client: TriggerClient, payload: Any) -> bool:
     if not isinstance(payload, dict):
         return False
     if client == "cursor":
@@ -1186,7 +1462,7 @@ def _split_hook_command(command: str) -> list[str]:
 
 
 def _verify_installed_hook_command(
-    client: ConnectorClient,
+    client: TriggerClient,
     *,
     scope: ConnectorScope,
     cwd: Path,
@@ -1249,7 +1525,7 @@ def verify_client_triggers(
     cwd: Path | None = None,
     home: Path | None = None,
 ) -> dict[str, Any]:
-    normalized = normalize_connector_client(client)
+    normalized = normalize_trigger_client(client)
     resolved_cwd = (cwd or Path.cwd()).expanduser()
     resolved_home = (home or Path.home()).expanduser()
     with tempfile.TemporaryDirectory(prefix=f"amb-trigger-test-{normalized}-") as temp_dir:
@@ -1269,7 +1545,7 @@ def verify_client_triggers(
                 "checks": checks,
             }
 
-        if normalized in {"claude-code", "codex"}:
+        if normalized in {"claude-code", "codex", "opencode"}:
             start_out = run_trigger_hook(
                 normalized, {"hook_event_name": "SessionStart", "session_id": sid}, bridge_home=temp_home
             )
