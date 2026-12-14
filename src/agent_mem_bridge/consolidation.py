@@ -713,14 +713,6 @@ class ConsolidationEngine:
     def _row_has_tag(self, row: sqlite3.Row, tag: str) -> bool:
         return tag in self._tags_for_row(row)
 
-    def _count_contradictions(self, rows: list[sqlite3.Row]) -> int:
-        contradiction_count = 0
-        for row in rows:
-            claim = self._parse_fields(str(row["content"])).get("claim", "")
-            if assess_contradiction_claim(claim).counts_as_contradiction:
-                contradiction_count += 1
-        return contradiction_count
-
     def _collect_contradiction_reason_counts(self, rows: list[sqlite3.Row]) -> dict[str, int]:
         counts: Counter[str] = Counter()
         for row in rows:

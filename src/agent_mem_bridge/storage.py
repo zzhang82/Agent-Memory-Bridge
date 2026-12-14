@@ -1143,12 +1143,6 @@ class MemoryStore:
             )
             return payload
 
-    def store_memory(self, **kwargs: Any) -> dict[str, Any]:
-        return self.store(**kwargs)
-
-    def recall_memory(self, **kwargs: Any) -> dict[str, Any]:
-        return self.recall(**kwargs)
-
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         try:

@@ -29,7 +29,6 @@ RESERVED_POLICY_TAG_PREFIXES = (
     "status:",
     "validity:",
 )
-RESERVED_ANNOTATION_TAG_PREFIXES = RESERVED_POLICY_TAG_PREFIXES
 
 
 def annotate_entry(

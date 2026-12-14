@@ -30,12 +30,6 @@ TriggerMoment = Literal[
     "subagent_handoff",
     "session_stop",
 ]
-TriggerSupportLevel = Literal[
-    "native_hook",
-    "deferred_hook",
-    "trust_gated_hook",
-    "instruction_rule",
-]
 
 TRIGGER_MOMENTS: tuple[TriggerMoment, ...] = (
     "session_start",

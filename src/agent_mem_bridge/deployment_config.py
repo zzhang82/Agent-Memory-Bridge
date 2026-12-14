@@ -209,12 +209,6 @@ def config_from_namespace(namespace: argparse.Namespace) -> HttpTransportConfig:
     return config
 
 
-def config_from_env() -> HttpTransportConfig:
-    """Compatibility-shaped explicit name for doctor and verify call sites."""
-
-    return HttpTransportConfig.from_env()
-
-
 def validate_secure_config_file(path: Path) -> None:
     """Validate that a sensitive configuration file is a private regular file."""
 

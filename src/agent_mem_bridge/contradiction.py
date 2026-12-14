@@ -61,14 +61,6 @@ def assess_contradiction_claim(claim: str) -> ContradictionAssessment:
     return ContradictionAssessment(True, "marker-contrast")
 
 
-def claim_counts_as_contradiction(claim: str) -> bool:
-    return assess_contradiction_claim(claim).counts_as_contradiction
-
-
-def is_boundary_only_scope_contrast(normalized_claim: str) -> bool:
-    return boundary_only_scope_reason(normalized_claim) is not None
-
-
 def boundary_only_scope_reason(normalized_claim: str) -> str | None:
     if not any(verb in normalized_claim for verb in BOUNDARY_SCOPE_VERBS):
         return None

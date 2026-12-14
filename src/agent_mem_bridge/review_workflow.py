@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -246,7 +245,3 @@ def _summary(items: list[dict[str, Any]], *, source_item_count: int) -> dict[str
         "priority_counts": dict(sorted(priority_counts.items())),
         "outcome_counts": dict(sorted(outcome_counts.items())),
     }
-
-
-def dumps_report(report: dict[str, Any]) -> str:
-    return json.dumps(report, indent=2, sort_keys=True)

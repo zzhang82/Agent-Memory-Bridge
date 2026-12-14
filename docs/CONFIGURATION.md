@@ -144,7 +144,6 @@ Controls recall ranking mode. The default remains conservative:
 ```toml
 [retrieval]
 mode = "lexical"
-semantic_scan_limit = 1000
 hybrid_semantic_weight = 18.0
 recall_receipt_secret_path = "recall-receipt-secret.json"
 embedding_provider = "hash"
@@ -227,9 +226,9 @@ sidecar health check. The raw command string is config only and is not stored in
 the `memory_embeddings` table.
 
 Semantic scoring is full-store and exact, so its CPU cost is `O(N)` in the
-eligible namespace. `semantic_scan_limit` is retained for compatibility but now
-controls the provider batch size used to fill missing or stale sidecar rows; it
-does not truncate recall to the newest records.
+eligible namespace; recall is never truncated to the newest records. Missing or
+stale sidecar rows are filled by the embedding scheduler, whose batch size is
+`AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_BATCH_SIZE`.
 
 Like classifier commands, embedding commands are trusted local code. They use
 `shell=False`, sanitized environment variables, bounded I/O, timeout, and
@@ -473,7 +472,6 @@ section alone if you only want the basic bridge runtime.
 | `AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT` | optional transport default, usually `stdio` |
 | `AGENT_MEMORY_BRIDGE_AUTHORITY_URL` | optional remote Streamable HTTP authority URL; when set, the lifecycle hook does not open a local database |
 | `AGENT_MEMORY_BRIDGE_RETRIEVAL_MODE` | `lexical`, `semantic`, or `hybrid` |
-| `AGENT_MEMORY_BRIDGE_SEMANTIC_SCAN_LIMIT` | provider batch size while exact semantic recall fills missing/stale embeddings |
 | `AGENT_MEMORY_BRIDGE_HYBRID_SEMANTIC_WEIGHT` | fusion weight used when hybrid combines semantic sidecar scores with lexical results |
 | `AGENT_MEMORY_BRIDGE_RECALL_RECEIPT_SECRET_PATH` | path to the local HMAC secret used for short-lived recall receipts |
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_PROVIDER` | `hash` or `command` |
