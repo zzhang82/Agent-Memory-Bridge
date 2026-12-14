@@ -1,0 +1,64 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx agent-memory-bridge@0.39.1 trigger-hook --client claude-code"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx agent-memory-bridge@0.39.1 trigger-hook --client claude-code"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx agent-memory-bridge@0.39.1 trigger-hook --client claude-code"
+          }
+        ],
+        "matcher": "Edit|Write|NotebookEdit|MultiEdit|Bash"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx agent-memory-bridge@0.39.1 trigger-hook --client claude-code"
+          }
+        ],
+        "matcher": "Task|Agent"
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx agent-memory-bridge@0.39.1 trigger-hook --client claude-code"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uvx agent-memory-bridge@0.39.1 trigger-hook --client claude-code"
+          }
+        ]
+      }
+    ]
+  }
+}

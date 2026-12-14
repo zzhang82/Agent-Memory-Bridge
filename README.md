@@ -69,11 +69,14 @@ You need [uv](https://docs.astral.sh/uv/) (or see [other install options](#going
 
 **1. Add the server to your agent**
 
-Claude Code:
+Claude Code, as a plugin (the server plus hooks that remind the agent when to check):
 
-```bash
-claude mcp add amb -- uvx agent-memory-bridge serve
+```text
+/plugin marketplace add zzhang82/Agent-Memory-Bridge
+/plugin install amb@agent-memory-bridge
 ```
+
+Or the server alone: `claude mcp add amb -- uvx agent-memory-bridge serve`.
 
 Cursor (`.cursor/mcp.json`), and most other MCP clients:
 
@@ -97,7 +100,7 @@ More clients, remote setups and the exact command shape: [Integrations](docs/INT
 
 **2. Tell the agent when to use it**
 
-An MCP server only adds tools. Paste this into `CLAUDE.md`, `AGENTS.md` or your Cursor rules so the agent actually checks:
+Skip this step if you installed the Claude Code plugin; its hooks do it. An MCP server on its own only adds tools. Paste this into `CLAUDE.md`, `AGENTS.md` or your Cursor rules so the agent actually checks:
 
 ```markdown
 ## Project decisions (Agent Memory Bridge)
