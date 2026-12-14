@@ -340,6 +340,20 @@ def test_hook_command_string_preserves_symlinked_venv_python(tmp_path: Path) -> 
     assert not command.startswith(str(Path(sys.executable).resolve()))
 
 
+def test_hook_command_string_uses_uvx_when_running_from_uv_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "uv" / "archive-v0" / "abc" / "bin" / "python"))
+    uvx = tmp_path / "bin" / "uvx"
+    uvx.parent.mkdir()
+    uvx.write_text("#!/bin/sh\n", encoding="utf-8")
+    uvx.chmod(0o755)
+    monkeypatch.setenv("PATH", str(uvx.parent))
+    command = _hook_command_string(None, "claude-code")
+    assert command.startswith(f"{uvx.resolve()} agent-memory-bridge@")
+    assert command.endswith(" trigger-hook --client claude-code")
+
+
 def test_verify_client_triggers_fails_when_installed_hook_command_is_broken(tmp_path: Path) -> None:
     workspace = tmp_path / "repo"
     hooks_path = workspace / ".cursor" / "hooks.json"
