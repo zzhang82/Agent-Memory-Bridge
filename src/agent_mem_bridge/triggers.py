@@ -6,13 +6,18 @@ import os
 import re
 import shlex
 import subprocess
-import sys
 import tempfile
 import tomllib
 from pathlib import Path
 from typing import Any, Literal, Mapping
 
-from .connectors import SUPPORTED_CONNECTOR_CLIENTS, ConnectorClient, ConnectorScope, normalize_connector_client
+from .connectors import (
+    SUPPORTED_CONNECTOR_CLIENTS,
+    ConnectorClient,
+    ConnectorScope,
+    bridge_launch_argv,
+    normalize_connector_client,
+)
 from .paths import resolve_bridge_home, resolve_repository_snapshot_root
 from .project_resolution import namespace_for_host_adapter, resolve_project_context
 from .service_lock import ServiceFileLock, ServiceLockConflict
@@ -807,13 +812,13 @@ def _upsert_managed_block(target: Path, block: str) -> str:
 
 
 def _hook_command_string(python_path: str | Path | None, client: ConnectorClient) -> str:
-    raw = Path(python_path or sys.executable).expanduser()
-    abs_path = Path(os.path.abspath(raw))
+    launcher, *launch_args = bridge_launch_argv(python_path)
+    abs_path = Path(os.path.abspath(launcher))
     executable = str(abs_path.parent.resolve() / abs_path.name)
     if "\n" in executable or "\r" in executable or '"' in executable:
         raise ValueError("Python executable path must not contain quotes or newline characters.")
     quoted_exec = f'"{executable}"' if " " in executable else executable
-    return f"{quoted_exec} -I -m agent_mem_bridge trigger-hook --client {client}"
+    return " ".join([quoted_exec, *launch_args, "trigger-hook", "--client", client])
 
 
 def install_client_triggers(
