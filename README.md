@@ -1,22 +1,17 @@
 <p align="center">
-  <img src="assets/amb-hero.png" alt="Agent Memory Bridge — governed project memory across sessions and tools" width="100%" />
+  <img src="assets/amb-hero.png" alt="Agent Memory Bridge — project decisions that stay current across sessions and tools" width="100%" />
 </p>
-
-<p align="center">
-  <a href="https://frankzhang.ca/amb"><img src="assets/readme-loop-v2.gif" alt="Replay of a captured AMB v0.39.1 MCP session: session 1 stores a decision with its reason and source, the session ends, and a cold session 2 recalls the same record with lineage intact and recheck current." width="880" /></a>
-</p>
-
-<p align="center"><a href="https://frankzhang.ca/amb"><strong>Try the loop live → frankzhang.ca/amb</strong></a> · <a href="assets/readme-loop-v2.mp4">MP4</a></p>
 
 <h1 align="center">Agent Memory Bridge</h1>
 
-<p align="center"><strong>Teach one decision and its reason. The next session can recall that reason when it recalls at the start.</strong></p>
+<p align="center"><strong>Project decisions your coding agent won't get stale.</strong></p>
 
 <p align="center">
-  AMB keeps a confirmed project decision in a local store. A later session gets it back by recalling, not by rereading the old chat.
+  Store a decision and its reason once. Every later session in Claude Code, Cursor or Codex gets the current version back.<br />
+  Change your mind, and the old rule stops coming back.
 </p>
 
-<p align="center"><a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Live demo</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
 
 <p align="center">
   <a href="https://pypi.org/project/agent-memory-bridge/"><img src="https://img.shields.io/pypi/v/agent-memory-bridge?logo=pypi&logoColor=white" alt="PyPI" /></a>
@@ -27,44 +22,132 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+" /></a>
 </p>
 
-## The loop
+## The problem
 
-One process stores a decision. A second process, on the same AMB home, recalls the claim and the reason. The cast below is that local stdio proof. Neither it nor the animation is a filmed coding-agent session or an adoption measurement.
+Coding agents forget *why* the code is the way it is. So you write the rule down: in `CLAUDE.md`, in a memory tool, in chat.
 
-The source is [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast). The block below is an abridged transcript of that cast. Regenerating it runs the two processes, then writes generated playback: the header time and the line delays are fixed, not a measurement of the run. Command: `python ./scripts/build_first_win_cast.py`. The animation at the top is a different capture: a replay of an MCP session from the installed AMB v0.39.1 server, recorded from [frankzhang.ca/amb](https://frankzhang.ca/amb).
+Then the decision changes. The old rule is still there, next to the new one, and the agent follows whichever it finds first. Most agent memory tools make this worse: they add facts and rarely retire them.
 
-```text
-# Session A: store one explicit decision
-namespace: project:checkout-app
-claim: Merge pull requests only after CI is green on the target branch.
-reason: Broken main blocked two releases this month.
-stored: true
+AMB keeps a short list of **confirmed decisions, each with its reason**. When a decision changes, the new one **replaces** the old one. A fresh session gets back only what is true now, and can say why.
 
-# Session B: a second stdio process, same home, recall at start
-query: What is required before we merge a pull request?
-claim: Merge pull requests only after CI is green on the target branch.
-reason: Broken main blocked two releases this month.
-same_record: true
-fresh_process: true
+## See it in 60 seconds
+
+Three separate processes share one throwaway store. Nothing touches your real memory:
+
+```bash
+uv run --no-project --with agent-memory-bridge python examples/quickstart/changed_decision.py
 ```
 
-## Recall at the start
-
-Connecting the server is not enough. The next session has to recall on purpose. This page does not claim that connecting MCP, or leaving a skill where it can be found, makes that happen by itself. There is no automatic learning.
-
-Put this rule where the next session will actually follow it:
-
 ```text
-Before changing code, recall this project's Agent Memory Bridge decisions and their reasons.
-Use the namespace from `project resolve`. Call the public `recall` tool.
-Store a decision only after it is confirmed. Do not treat chat history as already stored.
+Session 1: the team decides on an error format
+  stored 20261214074930154371-0bf62bf6
+
+Session 2: mobile v1 is retired, so the decision changes
+  20261214074930154371-0bf62bf6 replaced by 20261214074931059664-5aa1f7ff
+
+Session 3: a cold session asks in plain words
+  records returned: 1
+  record_type: decision
+  claim: API errors return RFC 9457 problem+json.
+  reason: Mobile v1 is retired and every client now parses problem+json.
+  supersedes: 20261214074930154371-0bf62bf6
+  lineage: intact
+
+Old rule returned: no
 ```
 
-## Install, then bind the project
+The cold session asked in plain words and got one answer: the current rule, its reason, and a pointer to the rule it replaced.
+
+<p align="center">
+  <a href="https://frankzhang.ca/amb"><img src="assets/readme-loop-v2.gif" alt="Replay of a captured AMB MCP session: session 1 stores a decision with its reason and source, the session ends, and a cold session 2 recalls the same record with lineage intact and recheck current." width="880" /></a>
+</p>
+<p align="center"><a href="https://frankzhang.ca/amb"><strong>Try it in the browser → frankzhang.ca/amb</strong></a> · <a href="assets/readme-loop-v2.mp4">MP4</a></p>
+
+## Quickstart
+
+You need [uv](https://docs.astral.sh/uv/) (or see [other install options](#going-further)). Every client below shares one local store in `~/.local/share/agent-memory-bridge`, so a decision made in Claude Code is there in Cursor and Codex too.
+
+**1. Add the server to your agent**
+
+Claude Code:
+
+```bash
+claude mcp add amb -- uvx agent-memory-bridge serve
+```
+
+Cursor (`.cursor/mcp.json`), and most other MCP clients:
+
+```json
+{
+  "mcpServers": {
+    "agent-memory-bridge": { "command": "uvx", "args": ["agent-memory-bridge", "serve"] }
+  }
+}
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.agent-memory-bridge]
+command = "uvx"
+args = ["agent-memory-bridge", "serve"]
+```
+
+More clients, remote setups and the exact command shape: [Integrations](docs/INTEGRATIONS.md).
+
+**2. Tell the agent when to use it**
+
+An MCP server only adds tools. Paste this into `CLAUDE.md`, `AGENTS.md` or your Cursor rules so the agent actually checks:
+
+```markdown
+## Project decisions (Agent Memory Bridge)
+- Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
+- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`.
+- When I change a decision, call `revise` on the old record instead of storing a second one.
+```
+
+Want the reminder wired into hooks instead of a rules file? `triggers install <client>` does that; see [Going further](#going-further).
+
+**3. Try it**
+
+In one session: *"We use pnpm, not npm, because lockfile drift broke CI twice. Remember that."*
+
+Open a new session and ask the agent to add a dependency. It should recall the rule and use pnpm. Later, change your mind (*"We're moving to bun; revise the package manager decision"*) and a new session gets only the bun rule.
+
+## How it compares
+
+`CLAUDE.md` is still the right place for how to build and test. AMB is for the decisions that change. Summary of each project's own docs as of December 2026; sources and details are in the [comparison](docs/COMPARISON.md).
+
+| | `CLAUDE.md` / rules files | Claude Code auto memory | mem0 / OpenMemory | claude-mem | **AMB** |
+|---|---|---|---|---|---|
+| Who decides what is kept | You, by editing a file | Claude | An LLM extracts facts | Automatic capture of every session | **You confirm; the agent stores** |
+| When a decision changes | Edit by hand; if two rules conflict the agent may pick either | Claude is asked to merge or drop stale notes | New facts are added; old ones stay | Not documented | **`revise` replaces it; the old rule is no longer recalled, history is kept** |
+| Reason kept with the rule | If you write it | Sometimes | No | In summaries | **Always: claim + reason + source** |
+| Shared across Claude Code, Cursor, Codex | One file per tool | Claude Code only | Yes, over MCP | Claude Code first | **Yes, one local store over MCP** |
+| Where it lives | Your repo | `~/.claude` | Hosted, or self-hosted Docker | Local SQLite | **Local SQLite, no account** |
+
+AMB never writes on its own. That is on purpose: nothing goes in that you did not confirm, so recall stays short and nothing has to be cleaned up later.
+
+## What else it does
+
+1. **Decisions and rules**: one confirmed decision and its reason, so the next session knows *why* the code is written that way.
+2. **Replacing outdated decisions**: replaced rules stop surfacing by default but stay in the change history.
+3. **Agent handoffs with timeouts**: one worker claims a short-lived handoff item so parallel agents do not step on the same task.
+4. **Tracked work runs and receipts**: multi-step run progress, verified outcomes, and receipts showing which memories surfaced.
+5. **Client setup and reminders**: `connect` configures Claude Code, Cursor, Codex, Cline and VS Code and checks the connection; `triggers install` adds per-client reminders.
+
+Reading the Python source or raw MCP JSON? The [Plain-Words to Code Glossary](docs/GLOSSARY.md) maps these names to code and wire terms (`namespace`, `supersedes`, `signal`, `lease_seconds`, `episode`, `attestation`).
+
+## Going further
+
+<details>
+<summary>Other install options, project binding, and the original two-process loop</summary>
 
 AMB requires **Python 3.11+** and Git.
 
 Current package/source version: `0.39.1`.
+
+Without uv, install into a virtual environment and point your client at it:
 
 ```bash
 python3 -m venv .amb-venv
@@ -85,17 +168,26 @@ claim: Merge pull requests only after CI is green on the target branch.
 reason: Broken main blocked two releases this month.
 ```
 
-Free-form `kind="memory"` notes still recall, while `explore` and `inspect` list records that declare `record_type: decision` or `record_type: constraint`. In the next session, use the startup rule above and ask for that decision.
+Free-form `kind="memory"` notes still recall, while `explore` and `inspect` list records that declare `record_type: decision` or `record_type: constraint`.
 
-## What you can do with AMB
+The original proof is a local stdio recording: one process stores a decision, a second process on the same AMB home recalls the claim and the reason. Its source is [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast), regenerated with `python ./scripts/build_first_win_cast.py`. The animation above is a replay of an MCP session from the installed server, recorded from [frankzhang.ca/amb](https://frankzhang.ca/amb).
 
-1. **Decisions and Rules**: Teach one confirmed project decision and its reason so the next session recalls *why* the code is written that way instead of guessing from chat history.
-2. **Replacing Outdated Decisions**: When a decision changes, replace the older record cleanly so outdated rules stop surfacing by default while remaining in change history.
-3. **Agent Handoffs and Claim Timeouts**: Post a short-lived handoff item that one worker claims with a timeout so parallel agents do not step on the same task.
-4. **Tracked Work Runs and Proof Receipts**: Record multi-step run progress, verified outcomes, and tamper-evident receipts showing which memories surfaced.
-5. **Connected Clients and Trigger Reminders**: Configure Claude Code, Cursor, Codex, Cline, and VS Code with a three-tier connection check (`config_valid`, `server_spawn_verified`, and `host_cli_verified` / `host_reload_required`), and install per-client reminders for the six workflow trigger moments.
+```text
+# Session A: store one explicit decision
+namespace: project:checkout-app
+claim: Merge pull requests only after CI is green on the target branch.
+reason: Broken main blocked two releases this month.
+stored: true
 
-Reading the Python source or raw MCP JSON? See the [Plain-Words to Code Glossary](docs/GLOSSARY.md) for the exact code and wire names (`namespace`, `supersedes`, `signal`, `lease_seconds`, `episode`, `attestation`).
+# Session B: a second stdio process, same home, recall at start
+query: What is required before we merge a pull request?
+claim: Merge pull requests only after CI is green on the target branch.
+reason: Broken main blocked two releases this month.
+same_record: true
+fresh_process: true
+```
+
+</details>
 
 <details>
 <summary>Clients, triggers, an existing home, and optional review</summary>
@@ -174,7 +266,7 @@ The useful part is not remembering more. It is knowing where a decision came fro
 
 Code tells the next session what exists. AMB retains the confirmed reasons the code does not explain.
 
-## What AMB is — and is not
+## What AMB is, and is not
 
 AMB is a governed local project-memory layer for coding agents. Durable knowledge, derived repository facts, provenance, and corrections stay distinguishable.
 
