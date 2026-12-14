@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -598,7 +599,7 @@ def _fake_uvx_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, with_uvx: 
     monkeypatch.setattr(sys, "executable", str(ephemeral_python))
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    uvx = bin_dir / "uvx"
+    uvx = bin_dir / ("uvx.exe" if os.name == "nt" else "uvx")  # shutil.which needs a PATHEXT suffix on Windows
     if with_uvx:
         uvx.write_text("#!/bin/sh\n", encoding="utf-8")
         uvx.chmod(0o755)
