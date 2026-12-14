@@ -50,6 +50,8 @@ _CLIENT_ALIASES: dict[str, ConnectorClient] = {
 }
 
 _UNEXPANDED_VAR_RE = re.compile(r"\$\{(?:workspaceFolder|input:|env:|command:)[^}]*\}")
+# uv keeps `uvx` environments under <cache>/archive-vN/<hash>/; `uv cache clean` deletes them.
+_UV_EPHEMERAL_SEGMENT_RE = re.compile(r"^archive-v\d+$")
 
 
 def normalize_connector_client(raw: str) -> ConnectorClient:
@@ -143,6 +145,39 @@ def _vscode_global_storage_cline_paths(home: Path, env: Mapping[str, str]) -> tu
     return (user_dir / "globalStorage" / "saoudrizwan.claude-dev" / "settings" / "cline_mcp_settings.json",)
 
 
+def _find_uvx(environ: Mapping[str, str]) -> str | None:
+    found = shutil.which("uvx", path=environ.get("PATH"))
+    if found:
+        return str(Path(found).resolve())
+    uv = environ.get("UV", "").strip()  # uv exports its own path to the processes it starts
+    if uv:
+        sibling = Path(uv).with_name("uvx" + Path(uv).suffix)
+        if sibling.is_file():
+            return str(sibling.resolve())
+    return None
+
+
+def bridge_launch_argv(
+    python_path: str | Path | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> list[str]:
+    """Return the argv that starts AMB, usable after this process has exited.
+
+    Under `uvx`, `sys.executable` lives in uv's cache and can be deleted, so a
+    client config written from there launches AMB through `uvx` instead.
+    """
+    if python_path is None and any(_UV_EPHEMERAL_SEGMENT_RE.match(part) for part in Path(sys.executable).parts):
+        uvx = _find_uvx(os.environ if environ is None else environ)
+        if uvx is None:
+            raise ValueError(
+                "AMB is running from a temporary uvx environment and `uvx` is not on PATH; "
+                "install uv or pass --python with a stable interpreter."
+            )
+        return [uvx, f"agent-memory-bridge@{package_version()}"]
+    return [str(Path(python_path or sys.executable).expanduser()), "-I", "-m", "agent_mem_bridge"]
+
+
 def build_server_entry(
     client: ConnectorClient,
     *,
@@ -166,7 +201,7 @@ def build_server_entry(
             entry["headers"] = {"Authorization": f"Bearer {bearer_token.strip()}"}
         return entry
 
-    executable = str(Path(python_path or sys.executable).expanduser())
+    executable, *args = bridge_launch_argv(python_path)
     if _UNEXPANDED_VAR_RE.search(executable):
         raise ValueError(f"Unexpanded editor variable in command is not allowed: {executable}")
     if "<venv-python>" in executable or not Path(executable).is_absolute():
@@ -181,8 +216,6 @@ def build_server_entry(
         "AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT": client,
         "AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT": "stdio",
     }
-    args = ["-I", "-m", "agent_mem_bridge"]
-
     if client == "cline":
         return {
             "command": executable,

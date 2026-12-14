@@ -14,6 +14,7 @@ from agent_mem_bridge.connectors import (
     SERVER_ENTRY_NAME,
     SUPPORTED_CONNECTOR_CLIENTS,
     _is_healthy_cli_mcp_line,
+    build_server_entry,
     check_client_connection,
     connect_client,
     normalize_connector_client,
@@ -21,6 +22,7 @@ from agent_mem_bridge.connectors import (
     resolve_connector_config_path,
     run_bridge_check,
 )
+from agent_mem_bridge.mcp_boundary import package_version
 
 
 def test_normalize_connector_client_accepts_supported_names_and_rejects_unknown() -> None:
@@ -589,3 +591,34 @@ def test_cli_connect_project_token_requires_allow_flag(
     allowed = capsys.readouterr().out
     assert "super-secret-token" not in allowed
     assert not config_path.exists()
+
+
+def _fake_uvx_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, with_uvx: bool) -> Path:
+    ephemeral_python = tmp_path / "cache" / "uv" / "archive-v0" / "abc123" / "bin" / "python"
+    monkeypatch.setattr(sys, "executable", str(ephemeral_python))
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    uvx = bin_dir / "uvx"
+    if with_uvx:
+        uvx.write_text("#!/bin/sh\n", encoding="utf-8")
+        uvx.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.delenv("UV", raising=False)
+    return uvx
+
+
+def test_build_server_entry_launches_through_uvx_when_running_from_uv_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uvx = _fake_uvx_run(tmp_path, monkeypatch, with_uvx=True)
+    entry = build_server_entry("claude-code", bridge_home=tmp_path / "home")
+    assert entry["command"] == str(uvx.resolve())
+    assert entry["args"] == [f"agent-memory-bridge@{package_version()}"]
+
+
+def test_build_server_entry_rejects_uv_cache_python_when_uvx_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_uvx_run(tmp_path, monkeypatch, with_uvx=False)
+    with pytest.raises(ValueError, match="temporary uvx environment"):
+        build_server_entry("cursor", bridge_home=tmp_path / "home")
