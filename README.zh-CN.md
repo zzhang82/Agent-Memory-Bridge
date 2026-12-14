@@ -69,11 +69,14 @@ Old rule returned: no
 
 **1. 把服务器加到你的 agent**
 
-Claude Code：
+Claude Code，装插件（服务器加上提醒 agent 什么时候去查的 hooks）：
 
-```bash
-claude mcp add amb -- uvx agent-memory-bridge serve
+```text
+/plugin marketplace add zzhang82/Agent-Memory-Bridge
+/plugin install amb@agent-memory-bridge
 ```
+
+只装服务器：`claude mcp add amb -- uvx agent-memory-bridge serve`。
 
 Cursor（`.cursor/mcp.json`），以及大多数其他 MCP 客户端：
 
@@ -97,7 +100,7 @@ args = ["agent-memory-bridge", "serve"]
 
 **2. 告诉 agent 什么时候用它**
 
-MCP 服务器只是多了几个工具。把下面这段贴进 `CLAUDE.md`、`AGENTS.md` 或 Cursor 规则里，agent 才会真的去查：
+装了 Claude Code 插件可以跳过这一步，插件的 hooks 会做这件事。只装 MCP 服务器的话，它只是多了几个工具。把下面这段贴进 `CLAUDE.md`、`AGENTS.md` 或 Cursor 规则里，agent 才会真的去查：
 
 ```markdown
 ## Project decisions (Agent Memory Bridge)
