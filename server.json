@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.zzhang82/agent-memory-bridge",
   "title": "Agent Memory Bridge",
-  "description": "Local MCP memory for coding agents: store decisions with their reasons, recall them on request.",
+  "description": "Local MCP memory that keeps your coding agent's project decisions current, with their reasons.",
   "repository": {
     "url": "https://github.com/zzhang82/Agent-Memory-Bridge",
     "source": "github"
   },
-  "version": "0.39.1",
+  "version": "0.40.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "agent-memory-bridge",
-      "version": "0.39.1",
+      "version": "0.40.0",
       "transport": {
         "type": "stdio"
       }

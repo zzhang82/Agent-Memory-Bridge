@@ -9,7 +9,7 @@ Agent Memory Bridge is a local-first stdio MCP server. The generic installer and
 
 Connecting a specific coding client can be done either with AMB's `connect` CLI command (for Claude Code, Cursor, Codex, Cline, and VS Code) or by writing the client's native MCP stdio configuration manually. The historical `v0.35.0` tag still contains the older v0.35 notes.
 
-The current source/package line is `0.39.1` with exactly 17 public MCP tools. The normal install route is `pip install agent-memory-bridge`; GitHub Releases remains the publication authority for source tags and release notes. Published release availability is listed in GitHub Releases; the published v0.30.0 source archive is `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`. The pinned `v0.27.0` route is a historical published baseline.
+The current source/package line is `0.40.0` with exactly 17 public MCP tools. The normal install route is `pip install agent-memory-bridge`; GitHub Releases remains the publication authority for source tags and release notes. Published release availability is listed in GitHub Releases; the published v0.30.0 source archive is `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`. The pinned `v0.27.0` route is a historical published baseline.
 
 ## One-Command Client Connectors and Three-Tier Check
 
@@ -33,9 +33,9 @@ Use `connect` to merge the `agent-memory-bridge` entry into a supported client's
 2. `tier2_server_spawn_verified`: Spawns the exact configured command over MCP stdio and confirms `store` and `recall` are listed among the 17 tools.
 3. `tier3_host_registration_status`: Reports `host_cli_verified` when a non-interactive host CLI confirms registration, or `host_reload_required` when the client application must be reloaded to pick up the file.
 
-## Per-Client Trigger Reminders (6×5 Capability Matrix)
+## Per-Client Trigger Reminders (6×6 Capability Matrix)
 
-Use `triggers` to inspect the 6 moments × 5 clients support matrix (`native_hook`, `deferred_hook`, `trust_gated_hook`, `instruction_rule`), install per-client reminders, or run the synthetic multi-turn self-test:
+Use `triggers` to inspect the 6 moments × 6 clients support matrix (`native_hook`, `deferred_hook`, `trust_gated_hook`, `instruction_rule`), install per-client reminders, or run the synthetic multi-turn self-test:
 
 ```bash
 <venv-python> -m agent_mem_bridge triggers matrix
@@ -44,7 +44,7 @@ Use `triggers` to inspect the 6 moments × 5 clients support matrix (`native_hoo
 <venv-python> -m agent_mem_bridge triggers test claude-code
 ```
 
-`triggers install` writes `.claude/settings.json`, `.cursor/hooks.json`, `.codex/hooks.json`, `AGENTS.md`, `.github/hooks/amb-triggers.json`, `.github/copilot-instructions.md`, `.clinerules/amb-triggers.md`, and `.cline/rules/amb-triggers.md`. New untracked project files from `connect` or `triggers install` mark the Git worktree dirty. `explore` and `inspect` report `dirty_worktree` until those files are committed or gitignored.
+`triggers install` writes `.claude/settings.json`, `.cursor/hooks.json`, `.codex/hooks.json`, `AGENTS.md`, `.github/hooks/amb-triggers.json`, `.github/copilot-instructions.md`, `.clinerules/amb-triggers.md`, `.cline/rules/amb-triggers.md`, and `.opencode/plugins/amb-triggers.js`. New untracked project files from `connect` or `triggers install` mark the Git worktree dirty. `explore` and `inspect` report `dirty_worktree` until those files are committed or gitignored.
 
 Host hook entries invoke `<venv-python> -m agent_mem_bridge trigger-hook --client <client>`, which translates vendor hook payloads outside `lifecycle-hook` and never auto-writes to SQLite. See the [Plain-Words to Code Glossary](GLOSSARY.md) for the exact vocabulary mapping.
 
