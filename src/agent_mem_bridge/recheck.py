@@ -6,8 +6,6 @@ from typing import Any
 
 from .relation_metadata import parse_relation_metadata
 
-RECHECK_STATUSES = ("current", "needs_recheck", "unknown")
-
 
 def dependency_recheck_status(
     content: str,

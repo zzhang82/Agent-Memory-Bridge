@@ -185,10 +185,6 @@ def resolve_profile_source_root() -> Path:
     return _default_profile_source_root()
 
 
-def resolve_cole_source_root() -> Path:
-    return resolve_profile_source_root()
-
-
 def resolve_profile_namespace() -> str:
     return _resolve_str("AGENT_MEMORY_BRIDGE_PROFILE_NAMESPACE", ("profile", "namespace"), "global")
 
@@ -332,14 +328,6 @@ def resolve_telemetry_service_name() -> str:
 
 def resolve_retrieval_mode() -> str:
     return _resolve_str("AGENT_MEMORY_BRIDGE_RETRIEVAL_MODE", ("retrieval", "mode"), "lexical").lower()
-
-
-def resolve_semantic_scan_limit() -> int:
-    return _resolve_int(
-        "AGENT_MEMORY_BRIDGE_SEMANTIC_SCAN_LIMIT",
-        ("retrieval", "semantic_scan_limit"),
-        1000,
-    )
 
 
 def resolve_hybrid_semantic_weight() -> float:

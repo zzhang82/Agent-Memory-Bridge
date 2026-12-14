@@ -19,14 +19,6 @@ from .relation_metadata import parse_content_fields, parse_relation_metadata
 from .repository import MemoryRow, fetch_row_by_id, fetch_tombstone_metadata
 from .storage import MemoryStore
 
-SECTION_LIMIT_KEYS = {
-    "procedure": "procedure_limit",
-    "decision": "decision_limit",
-    "constraint": "constraint_limit",
-    "concept": "concept_limit",
-    "belief": "belief_limit",
-    "domain": "domain_limit",
-}
 SECTION_TAGS = {
     "procedure": "kind:procedure",
     "concept": "kind:concept-note",
@@ -55,7 +47,6 @@ SECTION_PRIORITY = {
     "domain": 5,
     "support": 6,
 }
-ELIGIBLE_VALIDITY_STATUSES = {"unbounded", "current"}
 INELIGIBLE_VALIDITY_STATUSES = {"expired", "future", "invalid"}
 DEPENDENCY_BLOCKING_REASONS = {
     "depends_on:ineligible",

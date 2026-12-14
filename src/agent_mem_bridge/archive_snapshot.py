@@ -87,7 +87,6 @@ def create_profile_archive_snapshot(
 
 
 # Legacy compatibility alias for older migration helpers.
-create_cole_archive_snapshot = create_profile_archive_snapshot
 
 
 def write_live_source_manifest(

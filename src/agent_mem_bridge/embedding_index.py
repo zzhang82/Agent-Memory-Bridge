@@ -401,25 +401,6 @@ def upsert_prepared_embeddings(
     return changed
 
 
-def upsert_embedding(
-    conn: sqlite3.Connection,
-    *,
-    memory_id: str,
-    content_hash: str,
-    title: str | None,
-    content: str,
-    model: str = DEFAULT_EMBEDDING_MODEL,
-    dim: int = DEFAULT_EMBEDDING_DIM,
-    config: EmbeddingConfig | None = None,
-) -> None:
-    resolved = config or EmbeddingConfig(model=model, dim=dim)
-    prepared = prepare_embeddings_for_rows(
-        [{"id": memory_id, "content_hash": content_hash, "title": title, "content": content}],
-        config=resolved,
-    )
-    upsert_prepared_embeddings(conn, prepared, config=resolved)
-
-
 def ensure_embeddings_for_rows(
     conn: sqlite3.Connection,
     rows: list[sqlite3.Row],

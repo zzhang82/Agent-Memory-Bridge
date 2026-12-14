@@ -63,17 +63,6 @@ PROCEDURE_FIELDS = frozenset(
         "applies_to_domains",
     }
 )
-PROCEDURE_STRUCTURE_FIELDS = (
-    "goal",
-    "when_to_use",
-    "when_not_to_use",
-    "prerequisites",
-    "steps",
-    "failure_mode",
-    "rollback_path",
-    "applies_to_domains",
-    "observed_conditions",
-)
 OPPOSITION_REASON_CODES = frozenset(
     {
         "evidence_conflict",
