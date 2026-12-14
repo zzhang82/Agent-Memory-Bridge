@@ -149,20 +149,6 @@ def parse_lineage(content: str) -> Lineage:
     )
 
 
-def parse_lineage_metadata(content: str) -> Lineage:
-    return parse_lineage(content)
-
-
-def extract_lineage_references(content: str) -> tuple[LineageReference, ...]:
-    return parse_lineage(content).references
-
-
-def _parse_structured_fields(content: str) -> dict[str, tuple[str, ...]]:
-    record = parse_structured_content(content)
-    supported = _SINGLETON_FIELDS | _PLAIN_LIST_FIELDS
-    return {key: record.values(key) for key in supported if record.values(key)}
-
-
 def _deduplicate(values: Iterable[str]) -> tuple[str, ...]:
     seen: set[str] = set()
     result: list[str] = []

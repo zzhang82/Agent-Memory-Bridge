@@ -166,7 +166,6 @@ def test_task_brief_report_does_not_call_mutating_store_methods(tmp_path: Path, 
 
     for method_name in (
         "store",
-        "store_memory",
         "forget",
         "promote",
         "claim_signal",

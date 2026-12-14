@@ -9,6 +9,7 @@ It is intentionally limited to sanitized examples that show the shape of:
 - a durable memory note
 - a handoff signal note
 - a reusable terminal demo source in [demo](demo/README.md)
+- a runnable "change your mind" demo in [quickstart/changed_decision.py](quickstart/changed_decision.py)
 - sanitized harness preview packet shapes in [harness-preview](harness-preview/README.md)
 
 The public demo is the first-win cast in `demo/first-win-demo.cast`.

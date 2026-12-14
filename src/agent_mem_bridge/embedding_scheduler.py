@@ -14,7 +14,6 @@ from .embedding_index import (
     prepare_embeddings_for_rows,
     upsert_prepared_embeddings,
 )
-from .index_health import inspect_indexes
 from .paths import (
     resolve_embedding_scheduler_backlog_delay_seconds,
     resolve_embedding_scheduler_batch_size,
@@ -261,8 +260,3 @@ def _parse_datetime(value: Any) -> datetime | None:
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
-
-
-def embedding_sidecar_snapshot(store: MemoryStore, *, config: EmbeddingConfig | None = None) -> dict[str, Any]:
-    with store._connect() as conn:
-        return inspect_indexes(conn, embedding_config=config or active_embedding_config())

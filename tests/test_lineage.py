@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agent_mem_bridge.lineage import LineageRelation, extract_lineage_references, parse_lineage
+from agent_mem_bridge.lineage import LineageRelation, parse_lineage
 
 
 def test_parse_lineage_reads_only_supported_structured_id_fields() -> None:
@@ -65,7 +65,7 @@ def test_parse_lineage_does_not_infer_ids_from_prose_or_malformed_typed_fields()
     lineage = parse_lineage(content)
 
     assert lineage.target_ids == ()
-    assert extract_lineage_references(content) == ()
+    assert lineage.references == ()
 
 
 def test_parse_lineage_preserves_exact_structured_id_values() -> None:

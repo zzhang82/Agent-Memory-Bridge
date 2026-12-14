@@ -36,7 +36,6 @@ PROCEDURE_STATUS_ALIASES = {
     "blocked": "unsafe",
     "invalid": "unsafe",
 }
-ELIGIBLE_PROCEDURE_STATUSES = {"validated", "draft", "unspecified"}
 INELIGIBLE_PROCEDURE_STATUSES = {"stale", "replaced", "unsafe"}
 RECOMMENDED_PROCEDURE_FIELDS = (
     "goal",

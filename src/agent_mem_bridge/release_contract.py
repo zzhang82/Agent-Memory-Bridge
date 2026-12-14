@@ -219,7 +219,6 @@ KV_PATTERN = re.compile(
     r"(?P<key>[A-Za-z_][A-Za-z0-9_]+)\s*=\s*(?P<value>true|false|\d+(?:\.\d+)?)",
     re.IGNORECASE,
 )
-TEST_COUNT_CLAIM_PATTERN = re.compile(r"(\d+)\s+(?:passed|tests collected)")
 PUBLIC_TOOL_COUNT_PATTERN = re.compile(r"`?(\d+)`?\s+public MCP tools", re.IGNORECASE)
 TOOL_TOKEN_PATTERN = re.compile(r"`([a-z_][a-z0-9_]*)`")
 
@@ -381,15 +380,6 @@ def build_version_check(pyproject_version: str, readme_paths: list[Path]) -> dic
         "readmes": readmes,
         "mismatches": mismatches,
     }
-
-
-def extract_release_versions(text: str) -> list[str]:
-    versions: set[str] = set()
-    for match in SEMVER_PATTERN.finditer(text):
-        if match.start() > 0 and text[match.start() - 1] in {"=", "@"}:
-            continue
-        versions.add(match.group(1))
-    return sorted(versions)
 
 
 def extract_current_release_versions(text: str) -> list[str]:
@@ -1713,10 +1703,6 @@ def extract_key_values(text: str) -> dict[str, list[int | float | bool]]:
         value = coerce_value(match.group("value"))
         values.setdefault(key, []).append(value)
     return values
-
-
-def extract_pass_counts(text: str) -> list[int]:
-    return [int(match) for match in TEST_COUNT_CLAIM_PATTERN.findall(text)]
 
 
 def extract_current_test_counts(text: str) -> list[int]:

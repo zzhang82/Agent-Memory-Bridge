@@ -1,22 +1,17 @@
 <p align="center">
-  <img src="assets/amb-hero.png" alt="Agent Memory Bridge — 跨会话与工具的受治理项目记忆" width="100%" />
+  <img src="assets/amb-hero.png" alt="Agent Memory Bridge — 跨会话、跨工具都保持最新的项目决策" width="100%" />
 </p>
-
-<p align="center">
-  <a href="https://frankzhang.ca/amb"><img src="assets/readme-loop-v2.gif" alt="一次 AMB v0.39.1 MCP 会话的回放：会话 1 存下一条带理由和来源的决策，会话结束，冷启动的会话 2 召回同一条记录，lineage 完整，recheck 为 current。" width="880" /></a>
-</p>
-
-<p align="center"><a href="https://frankzhang.ca/amb"><strong>在线体验这个闭环 → frankzhang.ca/amb</strong></a>（页面为英文） · <a href="assets/readme-loop-v2.mp4">MP4</a></p>
 
 <h1 align="center">Agent Memory Bridge</h1>
 
-<p align="center"><strong>教一次决策和它的理由。下一次会话在开始时召回，就能带回那条理由。</strong></p>
+<p align="center"><strong>让 agent 记住为什么，也忘掉你推翻过的。</strong></p>
 
 <p align="center">
-  AMB 把已确认的项目决策放在本地存储里。后来的会话要靠召回拿回它，而不是靠重读旧聊天。
+  一条决策和它的理由只存一次。之后在 Claude Code、Cursor 或 Codex 里的每一次会话，拿回的都是当前版本。<br />
+  你改了主意，旧规则就不会再冒出来。
 </p>
 
-<p align="center"><a href="README.md">English</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="https://frankzhang.ca/amb">在线演示</a>（英文） · <a href="docs/COMPARISON.md">对比</a>（英文）</p>
 
 <p align="center">
   <a href="https://pypi.org/project/agent-memory-bridge/"><img src="https://img.shields.io/pypi/v/agent-memory-bridge?logo=pypi&logoColor=white" alt="PyPI" /></a>
@@ -27,44 +22,135 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+" /></a>
 </p>
 
-## 这一次闭环
+## 要解决的问题
 
-一个进程存下一条决策。同一个 AMB home 上的第二个进程召回主张和理由。下面这段 cast 是本地 stdio 证明。它和顶部的动画都不是编码智能体的屏幕录像，也不是采用率测量。
+编码 agent 会忘记代码*为什么*是现在这样。于是你把规则写下来：写进 `CLAUDE.md`、写进某个记忆工具、或者在聊天里说一遍。
 
-来源是 [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast)。下面的文本块是这段 cast 的节选。重新生成会先跑两个进程，再写入生成的回放：文件头时间和逐行延迟是固定的，不是这次运行的耗时测量。命令是 `python ./scripts/build_first_win_cast.py`。顶部的动画是另一段记录：从已安装的 AMB v0.39.1 服务器捕获的一次 MCP 会话的回放，录自 [frankzhang.ca/amb](https://frankzhang.ca/amb)。
+然后决策变了。旧规则还在，和新规则摆在一起，agent 先看到哪条就按哪条做。大多数 agent 记忆工具会让情况更糟：它们只往里加事实，很少让旧的退场。
 
-```text
-# Session A: store one explicit decision
-namespace: project:checkout-app
-claim: Merge pull requests only after CI is green on the target branch.
-reason: Broken main blocked two releases this month.
-stored: true
+AMB 只保存一份简短的**已确认决策清单，每条都带理由**。决策变了，新的会**替换**旧的。新会话拿回的只有现在成立的规则，并且说得出为什么。
 
-# Session B: a second stdio process, same home, recall at start
-query: What is required before we merge a pull request?
-claim: Merge pull requests only after CI is green on the target branch.
-reason: Broken main blocked two releases this month.
-same_record: true
-fresh_process: true
+## 60 秒看效果
+
+三个独立进程共用一个临时存储，不会碰你真正的记忆：
+
+```bash
+uv run --no-project --with agent-memory-bridge python examples/quickstart/changed_decision.py
 ```
 
-## 在会话开始时召回
-
-只连上服务器不够。下一次会话必须主动召回。本页不声称连上 MCP，或把技能放在可发现的位置，就会自己完成这一步。没有自动学习。
-
-把下面这条规则放在下一次会话真正会遵守的地方：
-
 ```text
-改代码之前，先召回这个项目在 Agent Memory Bridge 里的决策和理由。
-使用 `project resolve` 得到的 namespace。调用公开的 `recall` 工具。
-只在决策被确认之后再 store。不要把聊天记录当成已经保存的记忆。
+Session 1: the team decides on an error format
+  stored 20261214074930154371-0bf62bf6
+
+Session 2: mobile v1 is retired, so the decision changes
+  20261214074930154371-0bf62bf6 replaced by 20261214074931059664-5aa1f7ff
+
+Session 3: a cold session asks in plain words
+  records returned: 1
+  record_type: decision
+  claim: API errors return RFC 9457 problem+json.
+  reason: Mobile v1 is retired and every client now parses problem+json.
+  supersedes: 20261214074930154371-0bf62bf6
+  lineage: intact
+
+Old rule returned: no
 ```
 
-## 安装，然后绑定项目
+冷启动的第三个会话用大白话提问，只拿到一个答案：当前规则、它的理由，以及它替换掉的是哪一条。
+
+<p align="center">
+  <a href="https://frankzhang.ca/amb"><img src="assets/readme-loop-v2.gif" alt="一次 AMB MCP 会话的回放：会话 1 存下一条带理由和来源的决策，会话结束，冷启动的会话 2 召回同一条记录，lineage 完整，recheck 为 current。" width="880" /></a>
+</p>
+<p align="center"><a href="https://frankzhang.ca/amb"><strong>在浏览器里试一下 → frankzhang.ca/amb</strong></a>（页面为英文） · <a href="assets/readme-loop-v2.mp4">MP4</a></p>
+
+## 快速上手
+
+需要先装 [uv](https://docs.astral.sh/uv/)（不用 uv 的话见[进阶用法](#进阶用法)里的其他安装方式）。下面所有客户端共用 `~/.local/share/agent-memory-bridge` 里的同一个本地存储，所以在 Claude Code 里定下的决策，在 Cursor 和 Codex 里也认。
+
+**1. 把服务器加到你的 agent**
+
+Claude Code，装插件（服务器加上提醒 agent 什么时候去查的 hooks）：
+
+```text
+/plugin marketplace add zzhang82/Agent-Memory-Bridge
+/plugin install amb@agent-memory-bridge
+```
+
+只装服务器：`claude mcp add amb -- uvx agent-memory-bridge serve`。
+
+Cursor（`.cursor/mcp.json`），以及大多数其他 MCP 客户端：
+
+```json
+{
+  "mcpServers": {
+    "agent-memory-bridge": { "command": "uvx", "args": ["agent-memory-bridge", "serve"] }
+  }
+}
+```
+
+Codex（`~/.codex/config.toml`）：
+
+```toml
+[mcp_servers.agent-memory-bridge]
+command = "uvx"
+args = ["agent-memory-bridge", "serve"]
+```
+
+更多客户端、远程部署和准确的命令形式见[集成文档](docs/INTEGRATIONS.md)。
+
+**2. 告诉 agent 什么时候用它**
+
+装了 Claude Code 插件可以跳过这一步，插件的 hooks 会做这件事。只装 MCP 服务器的话，它只是多了几个工具。把下面这段贴进 `CLAUDE.md`、`AGENTS.md` 或 Cursor 规则里，agent 才会真的去查：
+
+```markdown
+## Project decisions (Agent Memory Bridge)
+- Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
+- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`.
+- When I change a decision, call `revise` on the old record instead of storing a second one.
+```
+
+想用 hook 自动提醒、而不是写在规则文件里？用 `triggers install <client>`，见[进阶用法](#进阶用法)。
+
+**3. 试一下**
+
+在一个会话里说：*“我们用 pnpm，不用 npm，因为 lockfile 漂移让 CI 挂过两次。记住这条。”*
+
+开一个新会话，让 agent 加一个依赖。它应该会召回这条规则并使用 pnpm。之后改主意（*“我们换成 bun 了，更新包管理器那条决策”*），新会话就只会拿到 bun 那条。
+
+## 和其他方案的对比
+
+`CLAUDE.md` 仍然适合放构建和测试方法。AMB 用来放会变的决策。下表根据各项目自己的文档整理，截至 2026 年 12 月；来源和细节见[对比文档](docs/COMPARISON.md)（英文）。
+
+| | `CLAUDE.md` / 规则文件 | Claude Code auto memory | mem0 / OpenMemory | claude-mem | **AMB** |
+|---|---|---|---|---|---|
+| 谁决定记什么 | 你，手动改文件 | Claude 自己 | LLM 自动抽取 | 自动记录整个会话 | **你确认，agent 存** |
+| 决策变了怎么办 | 手动改；两条冲突时 agent 可能随便挑一条 | 提醒 Claude 合并或删掉过时笔记 | 只增不改，旧的一直在 | 没有说明 | **`revise` 替换，旧规则不再被召回，历史保留** |
+| 规则带不带理由 | 看你写没写 | 有时候 | 不带 | 在摘要里 | **总是带：claim + reason + 来源** |
+| Claude Code、Cursor、Codex 共用 | 每个工具一份文件 | 只有 Claude Code | 可以，走 MCP | 以 Claude Code 为主 | **可以，一个本地存储走 MCP** |
+| 存在哪 | 你的仓库 | `~/.claude` | 云端，或自建 Docker | 本地 SQLite | **本地 SQLite，不用账号** |
+
+AMB 从不自己写入。这是刻意的：没经过你确认的东西不会进去，所以召回结果很短，以后也不用清理。
+
+## 还能做什么
+
+1. **决策与规则**：一条已确认的决策和它的理由，让下一次会话知道代码*为什么*这样写。
+2. **替换过时决策**：被替换的规则默认不再浮出，但保留在变更历史里。
+3. **带超时的 agent 交接**：一个工作进程认领短期交接项，避免并行 agent 争抢同一任务。
+4. **工作运行记录与回执**：记录多步任务进展、验证结果，以及哪些记忆曾被展示的回执。
+5. **客户端配置与提醒**：`connect` 一键配置 Claude Code、Cursor、Codex、Cline 和 VS Code 并检查连接；`triggers install` 安装各客户端的提醒。
+
+如果你在阅读 Python 源码或原始 MCP JSON，请参阅[日常用语与代码术语对照表](docs/GLOSSARY.md)了解精确的代码与协议字段名（如 `namespace`、`supersedes`、`signal`、`lease_seconds`、`episode`、`attestation`）。
+
+## 进阶用法
+
+<details>
+<summary>其他安装方式、项目绑定，以及最初的双进程闭环</summary>
 
 AMB 需要 **Python 3.11+** 和 Git。
 
 当前包/源码版本：`0.39.1`。
+
+不用 uv 的话，装进一个虚拟环境，再让客户端指向它：
 
 ```bash
 python3 -m venv .amb-venv
@@ -85,17 +171,26 @@ claim: Merge pull requests only after CI is green on the target branch.
 reason: Broken main blocked two releases this month.
 ```
 
-自由格式的 `kind="memory"` 笔记依然可以被 `recall` 召回，而 `explore` 和 `inspect` 会列出声明了 `record_type: decision` 或 `record_type: constraint` 的记录。下一次会话按上面的启动规则询问这条决策。
+自由格式的 `kind="memory"` 笔记依然可以被 `recall` 召回，而 `explore` 和 `inspect` 会列出声明了 `record_type: decision` 或 `record_type: constraint` 的记录。
 
-## 用 AMB 可以做什么
+最初的证明是一段本地 stdio 录制：一个进程存下一条决策，同一个 AMB home 上的第二个进程召回主张和理由。来源是 [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast)，用 `python ./scripts/build_first_win_cast.py` 重新生成。上面的动画是从已安装的服务器捕获的一次 MCP 会话的回放，录自 [frankzhang.ca/amb](https://frankzhang.ca/amb)。
 
-1. **决策与规则（Decisions and Rules）**：教一次已确认的项目决策和理由，让后续会话召回代码背后的“为什么”，而不是靠翻旧聊天记录猜测。
-2. **替换过时决策（Replacing Outdated Decisions）**：当规则变化时干净地替换旧记录，旧版本默认不再浮出，同时完整保留变更历史。
-3. **智能体交接与认领超时（Agent Handoffs and Claim Timeouts）**：发布短期交接项并由单个工作进程带超时认领，避免并行智能体争抢同一任务。
-4. **工作运行记录与证明回执（Tracked Work Runs and Proof Receipts）**：记录多步任务的执行进展、验证结果，以及证明哪些记忆曾被展示的防篡改回执。
-5. **多客户端连接与触发提醒（Connected Clients and Trigger Reminders）**：一键配置 Claude Code、Cursor、Codex、Cline 和 VS Code（带三层连接检查：`config_valid`、`server_spawn_verified` 与 `host_cli_verified` / `host_reload_required`），并为 6 个关键时机安装客户端提醒。
+```text
+# Session A: store one explicit decision
+namespace: project:checkout-app
+claim: Merge pull requests only after CI is green on the target branch.
+reason: Broken main blocked two releases this month.
+stored: true
 
-如果你在阅读 Python 源码或原始 MCP JSON，请参阅[日常用语与代码术语对照表](docs/GLOSSARY.md)了解精确的代码与协议字段名（如 `namespace`、`supersedes`、`signal`、`lease_seconds`、`episode`、`attestation`）。
+# Session B: a second stdio process, same home, recall at start
+query: What is required before we merge a pull request?
+claim: Merge pull requests only after CI is green on the target branch.
+reason: Broken main blocked two releases this month.
+same_record: true
+fresh_process: true
+```
+
+</details>
 
 <details>
 <summary>客户端、触发器、已有 home，以及可选审阅</summary>
@@ -174,7 +269,7 @@ npx skills add zzhang82/Agent-Memory-Skills --skill amb-connect
 
 代码告诉下一次会话现在有什么。AMB 保留代码解释不了的、已经确认的理由。
 
-## AMB 是什么——以及不是什么
+## AMB 是什么，以及不是什么
 
 AMB 是面向编码智能体的、受治理的本地项目记忆层。持久知识、仓库派生事实、provenance 和后续修正保持可区分。
 

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "agent-memory-bridge": {
+      "command": "uvx",
+      "args": ["agent-memory-bridge@0.39.1"],
+      "env": {
+        "AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT": "claude-code",
+        "AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT": "stdio"
+      }
+    }
+  }
+}

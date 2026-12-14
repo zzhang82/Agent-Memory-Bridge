@@ -6,7 +6,6 @@ from typing import Any
 from .structured_record import RELATION_FIELDS, parse_structured_content
 
 RELATION_KEYS = RELATION_FIELDS
-VALIDITY_STATUSES = ("unbounded", "current", "future", "expired", "invalid")
 
 
 def parse_relation_metadata(content: str, *, now: datetime | None = None) -> dict[str, Any]:

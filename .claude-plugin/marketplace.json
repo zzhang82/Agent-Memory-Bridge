@@ -1,0 +1,16 @@
+{
+  "name": "agent-memory-bridge",
+  "owner": {
+    "name": "zzhang82"
+  },
+  "metadata": {
+    "description": "Agent Memory Bridge (AMB) for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "amb",
+      "source": "./plugins/amb",
+      "description": "Project decisions your coding agent won't get stale: the AMB MCP server plus hooks that recall them at the right moments."
+    }
+  ]
+}
