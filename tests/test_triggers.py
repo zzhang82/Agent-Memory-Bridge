@@ -346,7 +346,7 @@ def test_hook_command_string_uses_uvx_when_running_from_uv_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(sys, "executable", str(tmp_path / "uv" / "archive-v0" / "abc" / "bin" / "python"))
-    uvx = tmp_path / "bin" / "uvx"
+    uvx = tmp_path / "bin" / ("uvx.exe" if os.name == "nt" else "uvx")  # shutil.which needs a PATHEXT suffix on Windows
     uvx.parent.mkdir()
     uvx.write_text("#!/bin/sh\n", encoding="utf-8")
     uvx.chmod(0o755)
