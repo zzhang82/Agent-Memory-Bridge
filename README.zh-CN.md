@@ -148,13 +148,13 @@ AMB 从不自己写入。这是刻意的：没经过你确认的东西不会进�
 
 AMB 需要 **Python 3.11+** 和 Git。
 
-当前包/源码版本：`0.39.1`。
+当前包/源码版本：`0.40.0`。
 
 不用 uv 的话，装进一个虚拟环境，再让客户端指向它：
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.39.1
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.40.0
 .amb-venv/bin/python -m agent_mem_bridge project init . --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
 ```
@@ -208,7 +208,7 @@ fresh_process: true
 
 `connect` 写入 `.mcp.json`（Claude Code 项目范围，或 VS Code Copilot 项目格式）、`.cursor/mcp.json`、`.codex/config.toml`、`.vscode/mcp.json`，或 Cline 设置（`cline_mcp_settings.json`）。用 `connect <client> --url <url> --token-file <path> --scope user` 把客户端指向远程 HTTP 权威。项目范围的令牌写入需要 `--allow-project-token`，该配置文件必须加入 gitignore，且不得提交。
 
-安装各客户端的触发提醒，并查看诚实的 6×5 客户端支持矩阵（`native_hook`、`deferred_hook`、`trust_gated_hook`、`instruction_rule`）：
+安装各客户端的触发提醒，并查看诚实的 6×6 客户端支持矩阵（`native_hook`、`deferred_hook`、`trust_gated_hook`、`instruction_rule`）：
 
 ```bash
 <venv-python> -m agent_mem_bridge triggers matrix
@@ -217,7 +217,7 @@ fresh_process: true
 <venv-python> -m agent_mem_bridge triggers test claude-code
 ```
 
-`triggers install` 写入 `.claude/settings.json`、`.cursor/hooks.json`、`.codex/hooks.json`、`AGENTS.md`、`.github/hooks/amb-triggers.json`、`.github/copilot-instructions.md`、`.clinerules/amb-triggers.md` 和 `.cline/rules/amb-triggers.md`。`connect` 或 `triggers install` 新建的未跟踪项目文件会把 Git 工作区标成脏。在这些文件被提交或加入 gitignore 之前，`explore` 和 `inspect` 会报告 `dirty_worktree`。
+`triggers install` 写入 `.claude/settings.json`、`.cursor/hooks.json`、`.codex/hooks.json`、`AGENTS.md`、`.github/hooks/amb-triggers.json`、`.github/copilot-instructions.md`、`.clinerules/amb-triggers.md`、`.cline/rules/amb-triggers.md` 和 `.opencode/plugins/amb-triggers.js`。`connect` 或 `triggers install` 新建的未跟踪项目文件会把 Git 工作区标成脏。在这些文件被提交或加入 gitignore 之前，`explore` 和 `inspect` 会报告 `dirty_worktree`。
 
 如果已有 bridge 位于 `~/.codex/mem-bridge`，v0.36+ 不会自动打开它。把 `AGENT_MEMORY_BRIDGE_HOME` 指到该目录，或把目录复制到 `~/.local/share/agent-memory-bridge`。具体切换见[配置说明](docs/CONFIGURATION.md)。
 
@@ -347,7 +347,7 @@ AMB 暴露 **17 个公开 MCP 工具**：
 
 ## 当前成熟度
 
-当前包/源码版本是 `0.39.1`。schema 仍为 v12，公开 MCP 接口仍是恰好 17 个工具。没有自动学习，也没有 MCP 工具 #18。`project init` 是首选的首次项目路径。默认 Explore 是覆盖现有仓库派生上下文与受治理项目知识的 Human-first 视图。当前证据与非声明位于[生产状态](docs/PRODUCTION-STATUS.md)，已发布工件位于 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
+当前包/源码版本是 `0.40.0`。schema 仍为 v12，公开 MCP 接口仍是恰好 17 个工具。没有自动学习，也没有 MCP 工具 #18。`project init` 是首选的首次项目路径。默认 Explore 是覆盖现有仓库派生上下文与受治理项目知识的 Human-first 视图。当前证据与非声明位于[生产状态](docs/PRODUCTION-STATUS.md)，已发布工件位于 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
 
 ## 参与贡献
 

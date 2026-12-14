@@ -6,7 +6,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 
 | Field | Current fact |
 |---|---|
-| Package/source version | `0.39.1` |
+| Package/source version | `0.40.0` |
 | Durable schema | v12 |
 | Public MCP surface | Exactly 17 public MCP tools |
 | Public tool-schema digest | `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8` |
@@ -20,7 +20,9 @@ Default local home is `~/.local/share/agent-memory-bridge`. Current source does 
 
 ## Distribution Status
 
-The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.39.1` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.40.0` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+
+The `0.40.0` source line ships AMB as a Claude Code plugin pinned to `uvx agent-memory-bridge@0.40.0` (#128), adds OpenCode to per-client triggers with `.opencode/plugins/amb-triggers.js` and a 6 moments × 6 clients matrix (#125, #130), makes `connect` and `triggers install` launch through `uvx` instead of writing uv's temporary cache Python when AMB runs under `uvx` (#127), rewrites the bilingual README around the stale-decision problem (#126), and removes uncalled code including the unused `semantic_scan_limit` setting (#129). Schema remains v12 and the public MCP surface remains exactly 17 tools. Existing data is not migrated or deleted. Upgrading an existing deployment remains a separate operator step.
 
 The `0.39.1` source line changes `memory list` to omit superseded records by default, including after a successor is forgotten, adds `--include-superseded`, aligns remote `--url` listing with that default, breaks `first-run` titles and claim labels on word boundaries, and shows the claim instead of `record_type:` in the `memory list` TITLE column (#115). It also preserves a venv symlink in `triggers install`, checks the installed command with `triggers test --scope` and reports the checked command under `--json`, merges `connect codex` TOML while keeping backups and unchanged files, protects differing stdio and HTTP entries with `--force` (`existing_entry_requires_force`), notes a failed connection check, and guards `--url --token-file` with `--allow-project-token` plus redaction (#116). `compile-index` omits superseded records, labels claims, and enforces `--max-lines` and `--max-bytes` minimums and the byte ceiling; `lifecycle-hook` truncates on word boundaries and flags `needs_recheck`; `memory show` reports `Status: superseded` and suppresses `Offer Revise` in `Live Repo Drift`; `triggers install` path output lists each `file=` path and notes a dirty worktree; onboarding, README, and integration docs match (#117). Schema remains v12 and the public MCP surface remains exactly 17 tools.
 
