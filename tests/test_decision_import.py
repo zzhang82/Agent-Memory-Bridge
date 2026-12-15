@@ -173,7 +173,7 @@ def test_parse_selection_reads_ranges_and_rejects_bad_numbers() -> None:
 
 
 def test_preview_saves_nothing_and_numbers_each_rule(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["import"]) == 0
+    assert main(["decisions", "import"]) == 0
     out = capsys.readouterr().out
 
     assert "Found 6 rules" in out
@@ -188,7 +188,7 @@ def test_preview_saves_nothing_and_numbers_each_rule(project: Path, capsys: pyte
 def test_only_saves_picked_rules_as_decisions_and_rerun_is_idempotent(
     project: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(["import", "--only", "1,5", "--format", "json"]) == 0
+    assert main(["decisions", "import", "--only", "1,5", "--format", "json"]) == 0
     first = json.loads(capsys.readouterr().out)
     assert first["namespace"] == "project:checkout-app"
     assert [item["number"] for item in first["saved"]] == [1, 5]
@@ -204,25 +204,25 @@ def test_only_saves_picked_rules_as_decisions_and_rerun_is_idempotent(
     assert record.values("evidence_refs") == ("docs/adr/0001-use-postgres.md:14",)
     assert "imported" in postgres["tags"]
 
-    assert main(["import", "--yes"]) == 0
+    assert main(["decisions", "import", "--yes"]) == 0
     out = capsys.readouterr().out
     assert "Saved 4 decisions to project:checkout-app. 2 were already there." in out
     assert len(store.browse(namespace="project:checkout-app", limit=10)["items"]) == 6
 
 
 def test_explicit_paths_and_namespace(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["import", "docs/adr", "--namespace", "Project:Payments", "--format", "json"]) == 0
+    assert main(["decisions", "import", "docs/adr", "--namespace", "Project:Payments", "--format", "json"]) == 0
     report = json.loads(capsys.readouterr().out)
 
     assert report["namespace"] == "project:payments"
-    assert report["rerun"] == "agent-memory-bridge import docs/adr --namespace project:payments"
+    assert report["rerun"] == "agent-memory-bridge decisions import docs/adr --namespace project:payments"
     assert [d["number"] for d in report["decisions"]] == [1, 2]
 
 
 def test_bad_input_fails_without_saving(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["import", "--only", "99"]) == 2
+    assert main(["decisions", "import", "--only", "99"]) == 2
     assert "outside 1-6" in capsys.readouterr().err
-    assert main(["import", "missing.md"]) == 2
+    assert main(["decisions", "import", "missing.md"]) == 2
     assert "file not found: missing.md" in capsys.readouterr().err
     assert not (project.parent / "home").exists()
 
@@ -233,5 +233,5 @@ def test_empty_folder_explains_what_it_looks_for(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(tmp_path / "home"))
 
-    assert main(["import"]) == 0
+    assert main(["decisions", "import"]) == 0
     assert "No CLAUDE.md, AGENTS.md or ADR folder" in capsys.readouterr().out

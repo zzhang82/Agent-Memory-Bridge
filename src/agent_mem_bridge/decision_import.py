@@ -1,6 +1,6 @@
 """Turn rules a project already wrote down into decisions AMB can recall.
 
-``agent-memory-bridge import`` reads CLAUDE.md, AGENTS.md and ADR files,
+``agent-memory-bridge decisions import`` reads CLAUDE.md, AGENTS.md and ADR files,
 shows each rule it found with its source line, and saves only what the user
 confirms. Re-running it is safe: a decision that is already stored is reported
 as a duplicate, not stored twice.
@@ -216,7 +216,7 @@ def _display_path(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
-def default_import_namespace(root: Path) -> str:
+def default_decision_namespace(root: Path) -> str:
     """Use the bound namespace, else ``project:<folder name>`` as the README suggests."""
     resolved = resolve_project_context(root, snapshot_root=resolve_repository_snapshot_root())
     return namespace_for_host_adapter(resolved) or propose_project_namespace(root.resolve().name)
@@ -269,7 +269,7 @@ def run_import(args: argparse.Namespace) -> int:
         paths = find_source_files(root)
 
     decisions = _unique_claims(decision for path in paths for decision in extract_decisions(path, root))
-    namespace = canonical_namespace(args.namespace) if args.namespace else default_import_namespace(root)
+    namespace = canonical_namespace(args.namespace) if args.namespace else default_decision_namespace(root)
 
     selected: list[int] = []
     if args.only:
@@ -301,7 +301,7 @@ def run_import(args: argparse.Namespace) -> int:
             )
 
     rerun = " ".join(
-        ["agent-memory-bridge import", *args.paths, *(["--namespace", namespace] if args.namespace else [])]
+        ["agent-memory-bridge decisions import", *args.paths, *(["--namespace", namespace] if args.namespace else [])]
     )
     report = {
         "schema": "memory.decision_import.v1",
@@ -325,7 +325,7 @@ def render_import_markdown(report: dict) -> str:
     if not report["files"]:
         return (
             "No CLAUDE.md, AGENTS.md or ADR folder (docs/adr, docs/decisions) found here.\n"
-            "Run this from your project root, or name the files: agent-memory-bridge import NOTES.md"
+            "Run this from your project root, or name the files: agent-memory-bridge decisions import NOTES.md"
         )
     if not decisions:
         return f"Read {', '.join(report['files'])} but found no rules to import."
@@ -357,5 +357,5 @@ def _fail(message: str, as_json: bool) -> int:
     if as_json:
         print(json.dumps({"ok": False, "error": message}))
     else:
-        print(f"agent-memory-bridge import: {message}", file=sys.stderr)
+        print(f"agent-memory-bridge decisions import: {message}", file=sys.stderr)
     return 2

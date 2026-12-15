@@ -105,7 +105,7 @@ Skip this step if you installed the Claude Code plugin; its hooks do it. An MCP 
 ```markdown
 ## Project decisions (Agent Memory Bridge)
 - Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
-- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`.
+- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
 - When I change a decision, call `revise` on the old record instead of storing a second one.
 ```
 
@@ -119,7 +119,33 @@ Open a new session and ask the agent to add a dependency. It should recall the r
 
 **4. Bring in the rules you already wrote**
 
-From your project root, `uvx agent-memory-bridge import` lists the rules it finds in `CLAUDE.md`, `AGENTS.md` and ADRs (`docs/adr`, `docs/decisions`), each with its file and line. Nothing is saved until you pick: `--only 1,3,5-7` saves those, `--yes` saves all. Running it again skips what is already saved.
+From your project root, `uvx agent-memory-bridge decisions import` lists the rules it finds in `CLAUDE.md`, `AGENTS.md` and ADRs (`docs/adr`, `docs/decisions`), each with its file and line. Nothing is saved until you pick: `--only 1,3,5-7` saves those, `--yes` saves all. Running it again skips what is already saved.
+
+## Check pull requests against your decisions
+
+Give a decision the paths it covers, as `applies_to:` or `forbids:` globs (the pnpm decision above could say `forbids: package-lock.json | yarn.lock`). Export the current decisions into the repo and commit the file:
+
+```bash
+uvx agent-memory-bridge decisions export   # writes .amb/decisions.md
+```
+
+Then add the GitHub Action. On each pull request it leaves one comment when the PR adds or edits a file a decision forbids, and it reminds reviewers of the decisions that cover the files it changes, each with its reason. It stays silent when nothing applies.
+
+```yaml
+# .github/workflows/decisions.yml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  decisions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: zzhang82/Agent-Memory-Bridge@main
+```
+
+Before you push, `agent-memory-bridge decisions check --base origin/main` prints the same report. Matching rules and options: [Decision check](docs/DECISION-CHECK.md).
 
 ## How it compares
 
