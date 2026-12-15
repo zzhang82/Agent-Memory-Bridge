@@ -6,7 +6,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from agent_mem_bridge import task_memory as task_memory_module
-from agent_mem_bridge.context_manifest import compile_context, render_context
 from agent_mem_bridge.database_maintenance import rebuild_database_projections
 from agent_mem_bridge.evidence_inspect import build_memory_inspect_report, render_memory_inspect_markdown
 from agent_mem_bridge.knowledge_explorer import build_explorer_projection
@@ -84,13 +83,6 @@ def _assert_path_selects(store: MemoryStore, *, memory_id: str, query: str, sect
     selected = next(item for item in inspect["selected"] if item["memory_id"] == memory_id)
     assert any("matches this task" in reason for reason in selected["why"])
     assert any("project namespace" in reason for reason in selected["why"])
-
-    manifest = compile_context(task_memory=report, budget_tokens=2048)
-    rendered = render_context(manifest)
-    label = "[Project Decision]" if section == "decision_hits" else "[Project Constraint]"
-    assert label in rendered
-    assert memory_id in {item.item_id for item in manifest.items}
-    assert "[Dynamic State]" not in rendered or "Project Decision" in rendered
 
     projection = build_explorer_projection(
         namespace=NAMESPACE,
@@ -239,41 +231,13 @@ def test_existing_procedure_behavior_unchanged(tmp_path: Path) -> None:
     assert report["procedure_hits"][0]["task_memory"]["selected_as"] == "procedure-anchor"
 
 
-def test_repository_what_remains_separate_derived_input(tmp_path: Path) -> None:
-    store = _store(tmp_path)
-    stored = _store_decision(store)
-    report = assemble_task_memory(store, query=QUERY, project_namespace=NAMESPACE)
-    repository_items = [
-        {
-            "fact_kind": "test_command",
-            "value": "pytest",
-            "source": "pyproject.toml",
-            "commit": "abc123",
-        }
-    ]
-    before = store.stats(NAMESPACE)["total_count"]
-    manifest = compile_context(
-        task_memory=report,
-        repository_items=repository_items,
-        budget_tokens=2048,
-    )
-    rendered = render_context(manifest)
-    assert "[Repository WHAT]" in rendered
-    assert "[Project Decision]" in rendered
-    assert any(item.source == "derived_repository" for item in manifest.items)
-    assert any(item.source == "task_memory" and item.section == "decision" for item in manifest.items)
-    assert store.stats(NAMESPACE)["total_count"] == before
-    assert stored["id"] in {item.item_id for item in manifest.items if item.source == "task_memory"}
-
-
-def test_no_automatic_durable_write_from_inspect_or_context(tmp_path: Path) -> None:
+def test_no_automatic_durable_write_from_inspect(tmp_path: Path) -> None:
     store = _store(tmp_path)
     stored = _store_decision(store)
     before_count = store.stats(NAMESPACE)["total_count"]
     before_ids = {item["id"] for item in store.browse(NAMESPACE, limit=20)["items"]}
-    report = assemble_task_memory(store, query=QUERY, project_namespace=NAMESPACE)
+    assemble_task_memory(store, query=QUERY, project_namespace=NAMESPACE)
     build_memory_inspect_report(store, namespace=NAMESPACE, query=QUERY)
-    compile_context(task_memory=report, budget_tokens=2048)
     assert store.stats(NAMESPACE)["total_count"] == before_count
     after_ids = {item["id"] for item in store.browse(NAMESPACE, limit=20)["items"]}
     assert after_ids == before_ids
@@ -329,12 +293,6 @@ def _assert_governed_why_selected(
     assert any(item["memory_id"] == memory_id for item in inspect["selected"])
     markdown = render_memory_inspect_markdown(inspect)
     assert "No governed memories surfaced" not in markdown
-
-    manifest = compile_context(task_memory=report, budget_tokens=2048)
-    rendered = render_context(manifest)
-    label = "[Project Decision]" if section == "decision_hits" else "[Project Constraint]"
-    assert label in rendered
-    assert memory_id in {item.item_id for item in manifest.items}
 
 
 def test_mixed_hits_beyond_initial_window_still_select_project_decision(tmp_path: Path) -> None:
@@ -404,8 +362,6 @@ def test_project_why_beyond_hard_ceiling_is_not_scanned(tmp_path: Path, monkeypa
     assert buried["id"] not in {item["id"] for item in report["decision_hits"]}
     inspect = build_memory_inspect_report(store, namespace=NAMESPACE, query=QUERY)
     assert buried["id"] not in {item["memory_id"] for item in inspect["selected"]}
-    rendered = render_context(compile_context(task_memory=report, budget_tokens=2048))
-    assert buried["id"] not in rendered
 
     why_limits = [limit for limit in requested_limits if limit == PROJECT_WHY_CANDIDATE_CEILING]
     assert why_limits
@@ -469,15 +425,6 @@ def test_relation_expanded_invalid_project_why_is_suppressed(tmp_path: Path, mon
     assert source["id"] in selected_ids
     assert invalid_target["id"] not in selected_ids
 
-    manifest = compile_context(task_memory=report, budget_tokens=2048)
-    rendered = render_context(manifest)
-    assert "[Project Decision]" in rendered
-    context_ids = {item.item_id for item in manifest.items}
-    assert source["id"] in context_ids
-    assert valid_target["id"] in context_ids
-    assert invalid_target["id"] not in context_ids
-    assert "[Project Constraint]" not in rendered
-
     monkeypatch.setattr("agent_mem_bridge.knowledge_explorer.resolve_bridge_db_path", lambda: store.db_path)
     projection = build_explorer_projection(
         namespace=NAMESPACE,
@@ -524,10 +471,6 @@ def test_dogfood_amb_graph_database_decision(tmp_path: Path) -> None:
     inspect = build_memory_inspect_report(reader, namespace=namespace, query=query, technical=True)
     assert any(item["memory_id"] == stored["id"] for item in inspect["selected"])
     assert "No governed memories surfaced" not in render_memory_inspect_markdown(inspect)
-
-    rendered = render_context(compile_context(task_memory=report, budget_tokens=2048))
-    assert "[Project Decision]" in rendered
-    assert "graph database" in rendered.lower()
 
     projection = build_explorer_projection(
         namespace=namespace,

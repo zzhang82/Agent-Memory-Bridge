@@ -371,9 +371,7 @@ def test_changelog_durable_references_exist() -> None:
 
 def test_public_surface_and_schema_facts_remain_stable() -> None:
     status = (ROOT / "docs" / "PRODUCTION-STATUS.md").read_text(encoding="utf-8")
-    architecture = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
     boundary = (ROOT / "src" / "agent_mem_bridge" / "mcp_boundary.py").read_text(encoding="utf-8")
-    compiler = (ROOT / "src" / "agent_mem_bridge" / "context_manifest.py").read_text(encoding="utf-8")
     assert CURRENT_SCHEMA_VERSION == 12
     assert len(PUBLIC_TOOL_ORDER) == 17
     assert PUBLIC_TOOL_SCHEMA_SHA256 == PUBLIC_TOOL_DIGEST
@@ -381,9 +379,6 @@ def test_public_surface_and_schema_facts_remain_stable() -> None:
     assert "v12" in status
     assert PUBLIC_TOOL_DIGEST in status
     assert f'PUBLIC_TOOL_SCHEMA_SHA256 = "{PUBLIC_TOOL_DIGEST}"' in boundary
-    assert "The Context Compiler accepts four explicit inputs:" in architecture
-    assert "Repository Knowledge / WHAT" in architecture
-    assert "bounded repository facts supplied as a distinct derived" in compiler
 
 
 def test_v0274_compatible_schema12_database_remains_readable(tmp_path: Path, monkeypatch) -> None:

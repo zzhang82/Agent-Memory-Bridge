@@ -333,18 +333,13 @@ AMB 是面向编码智能体的、受治理的本地项目记忆层。持久知�
 ```mermaid
 flowchart LR
     A[Decisions & Rules / WHY] --> C[Current-Version Recall]
-    B[Code Facts / WHAT] --> D[Context Compiler]
-    S[Runtime State] --> D
+    B[Code Facts / WHAT] --> C
     C --> E[Task Memory]
-    E --> D
-    D --> F[In-Memory Context]
-    F --> G[Context Proof Receipt]
-    G --> H[Tracked Work Runs]
-    H --> I[Verification Receipt]
+    H[Tracked Work Runs] --> I[Verification Receipt]
     I --> J[Verified Outcome]
 ```
 
-SQLite/WAL 记录是持久权威。仓库 snapshot、FTS 记录、embedding sidecar、编译上下文、报告和 Explorer 视图都是派生内容。Context Compiler 只在进程内渲染上下文正文，不会将其持久保存。
+SQLite/WAL 记录是持久权威。仓库 snapshot、FTS 记录、embedding sidecar、报告和 Explorer 视图都是派生内容。
 
 ## 可选 HTTP 网关与部署
 
