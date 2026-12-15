@@ -142,7 +142,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@main
+      - uses: zzhang82/Agent-Memory-Bridge@v0.41.0
 ```
 
 Before you push, `agent-memory-bridge decisions check --base origin/main` prints the same report. Matching rules and options: [Decision check](docs/DECISION-CHECK.md).
@@ -178,13 +178,13 @@ Reading the Python source or raw MCP JSON? The [Plain-Words to Code Glossary](do
 
 AMB requires **Python 3.11+** and Git.
 
-Current package/source version: `0.40.0`.
+Current package/source version: `0.41.0`.
 
 Without uv, install into a virtual environment and point your client at it:
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.40.0
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.41.0
 .amb-venv/bin/python -m agent_mem_bridge project init . --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
 ```
@@ -372,7 +372,7 @@ The local protocol cache contract is `300000/public` for discovery and `0/privat
 
 ## Current maturity
 
-Current package/source version is `0.40.0`. Schema remains v12 and the public MCP surface remains exactly 17 tools. There is no automatic learning and no MCP tool #18. `project init` is the preferred first-project path. Default Explore is a Human-first view over existing repository-derived context and governed project knowledge. Current evidence and non-claims live in [Production Status](docs/PRODUCTION-STATUS.md); published artifacts live in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases).
+Current package/source version is `0.41.0`. Schema remains v12 and the public MCP surface remains exactly 17 tools. There is no automatic learning and no MCP tool #18. `project init` is the preferred first-project path. Default Explore is a Human-first view over existing repository-derived context and governed project knowledge. Current evidence and non-claims live in [Production Status](docs/PRODUCTION-STATUS.md); published artifacts live in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases).
 
 ## Contributing
 
