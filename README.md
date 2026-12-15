@@ -117,6 +117,10 @@ In one session: *"We use pnpm, not npm, because lockfile drift broke CI twice. R
 
 Open a new session and ask the agent to add a dependency. It should recall the rule and use pnpm. Later, change your mind (*"We're moving to bun; revise the package manager decision"*) and a new session gets only the bun rule.
 
+**4. Bring in the rules you already wrote**
+
+From your project root, `uvx agent-memory-bridge import` lists the rules it finds in `CLAUDE.md`, `AGENTS.md` and ADRs (`docs/adr`, `docs/decisions`), each with its file and line. Nothing is saved until you pick: `--only 1,3,5-7` saves those, `--yes` saves all. Running it again skips what is already saved.
+
 ## How it compares
 
 `CLAUDE.md` is still the right place for how to build and test. AMB is for the decisions that change. Summary of each project's own docs as of December 2026; sources and details are in the [comparison](docs/COMPARISON.md).

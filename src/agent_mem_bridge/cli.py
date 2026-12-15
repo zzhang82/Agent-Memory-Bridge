@@ -19,6 +19,7 @@ from .database_maintenance import (
     restore_database,
     verify_backup,
 )
+from .decision_import import run_import
 from .evidence_inspect import build_memory_inspect_report, render_memory_inspect_markdown
 from .first_run import build_first_run_report, render_first_run_markdown
 from .index_health import inspect_indexes, rebuild_embedding_index, rebuild_fts_index
@@ -158,6 +159,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_compile_index(namespace)
     if namespace.command == "audit-logs":
         return run_log_audit(namespace)
+    if namespace.command == "import":
+        return run_import(namespace)
     if namespace.command == "connect":
         return _run_connect(namespace)
     if namespace.command == "triggers":
@@ -947,6 +950,23 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Stage candidates into the review queue with candidate_status=needs_review.",
     )
     audit_logs_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
+
+    import_parser = subparsers.add_parser(
+        "import",
+        help="Turn rules in CLAUDE.md, AGENTS.md and ADRs into decisions (preview first, save what you pick).",
+    )
+    import_parser.add_argument(
+        "paths",
+        nargs="*",
+        help="Files or ADR folders to read (default: CLAUDE.md, AGENTS.md and docs/adr or docs/decisions here).",
+    )
+    import_parser.add_argument(
+        "--namespace", help="Target namespace (default: bound namespace, else project:<folder>)."
+    )
+    import_choice = import_parser.add_mutually_exclusive_group()
+    import_choice.add_argument("--yes", action="store_true", help="Save every rule found.")
+    import_choice.add_argument("--only", metavar="1,3,5-7", help="Save only these numbers from the preview.")
+    import_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
 
     connect_parser = subparsers.add_parser(
         "connect",
