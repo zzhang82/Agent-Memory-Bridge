@@ -12,7 +12,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 | Public tool-schema digest | `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8` |
 | Runtime model | Default local stdio and optional standard Streamable HTTP over one host-local SQLite/WAL authority; FTS5 and optional embeddings are derived indexes |
 
-Current source test collection: `1407 tests`
+Current source test collection: `1384 tests`
 
 Default local home is `~/.local/share/agent-memory-bridge`. Current source does not discover `~/.codex/mem-bridge`. Set `AGENT_MEMORY_BRIDGE_HOME` to keep the old directory, or copy it to the neutral home. AMB does not migrate or delete it.
 
@@ -108,7 +108,7 @@ Current source can also read that binding back. `project resolve [path]` returns
 
 ### Project WHY Alignment
 
-V0.31.1 made explicit project decisions and constraints first-class governed task-memory lanes. The same active WHY that recall can see reaches Task Memory, Inspect, the Context Compiler, and Knowledge Explorer. Revision, supersession, validity, lineage, and structured-metadata governance remain in force.
+V0.31.1 made explicit project decisions and constraints first-class governed task-memory lanes. The same active WHY that recall can see reaches Task Memory, Inspect, and Knowledge Explorer. Revision, supersession, validity, lineage, and structured-metadata governance remain in force.
 
 ### Knowledge Explorer
 
@@ -126,9 +126,7 @@ Dynamic State is separate from semantic memory, retrieval, ranking, embeddings, 
 
 ### Context and episode evidence
 
-The Context Compiler is a transient derived-view layer. It accepts explicit bounded Repository Knowledge / WHAT with `derived_repository` authority, relation-aware governed task memory, exact Dynamic State read snapshots, and explicit session-local items. It does not query storage, rerun recall, rank records, persist a manifest, or add an MCP tool. Repository WHAT remains separate from durable WHY, and rendered context remains in process; manifest serialization retains metadata and digests rather than prompt-facing bodies.
-
-A bounded context attestation can be recorded through the existing episode artifact path. It stores metadata and digests, not raw task text, rendered context, memory bodies, or session bodies. Read-only evaluation linkage can report whether valid context-attestation evidence is bound to the current strong verified outcome. It does not claim that selected context caused an outcome.
+Repository WHAT remains separate from durable WHY.
 
 Run, event, outcome, artifact, and link rows are **durable episode authority**; projections and **downstream learning/consolidation effects are shadow-only**. Strong verification continues to depend on the existing governed episode and verification-receipt authority.
 
@@ -137,11 +135,10 @@ Run, event, outcome, artifact, and link rows are **durable episode authority**; 
 | Boundary | Current behavior |
 |---|---|
 | Durable authority | SQLite/WAL holds memory, state, run, work-item, event, artifact, outcome, and receipt authority under their existing contracts. |
-| Derived views | Repository knowledge snapshots, FTS5, optional embedding sidecars, task-memory assembly, projections, reports, and evaluation linkage are rebuildable and non-authoritative. |
-| Context persistence | Compiled and rendered context bodies are transient. An attestation is metadata-only and is not a prompt archive. |
+| Derived views | Repository knowledge snapshots, FTS5, optional embedding sidecars, task-memory assembly, projections, and reports are rebuildable and non-authoritative. |
 | Artifact privacy | Episode artifact metadata rejects inline body fields including `body`, `file_body`, and `fileBody`; receipt-shaped values are rejected before durable persistence. |
 | Memory improvement | Feedback, utility, consolidation, and candidate evidence do not automatically change ranking, policy, prompts, durable memory, or procedures. |
-| Public interface | The existing 17-tool MCP surface remains the public boundary; Context Compiler and Dynamic State are internal layers. |
+| Public interface | The existing 17-tool MCP surface remains the public boundary; Dynamic State is an internal layer. |
 
 ## Validation Status
 

@@ -333,18 +333,13 @@ Internally, AMB keeps code facts read from Git (`derived_repository`) separate f
 ```mermaid
 flowchart LR
     A[Decisions & Rules / WHY] --> C[Current-Version Recall]
-    B[Code Facts / WHAT] --> D[Context Compiler]
-    S[Runtime State] --> D
+    B[Code Facts / WHAT] --> C
     C --> E[Task Memory]
-    E --> D
-    D --> F[In-Memory Context]
-    F --> G[Context Proof Receipt]
-    G --> H[Tracked Work Runs]
-    H --> I[Verification Receipt]
+    H[Tracked Work Runs] --> I[Verification Receipt]
     I --> J[Verified Outcome]
 ```
 
-SQLite/WAL rows are durable authority. Repository snapshots, FTS rows, embedding sidecars, compiled context, reports, and Explorer views are derived. Context bodies are rendered in process and are not durably persisted by the compiler.
+SQLite/WAL rows are durable authority. Repository snapshots, FTS rows, embedding sidecars, reports, and Explorer views are derived.
 
 ## Optional HTTP gateway & deployment
 

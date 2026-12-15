@@ -13,17 +13,10 @@ A host may optionally run `lifecycle-hook` with kind `session_start`, `task_prom
 ```mermaid
 flowchart TD
     A[Durable engineering memory<br/>records, revisions, lifecycle history] --> C[Lifecycle-aware recall]
-    R[Repository Knowledge / WHAT<br/>derived, bounded, rebuildable] --> F
-    B[Dynamic State authority<br/>exact-key mutable release state] --> D
+    R[Repository Knowledge / WHAT<br/>derived, bounded, rebuildable] --> C
     C --> E[Governed task-memory assembly]
-    E --> F[Context Compiler]
-    D[Exact Dynamic State read snapshots] --> F
-    S[Explicit session-local items] --> F
-    F --> G[Transient bounded context manifest]
-    G --> H[Rendered prompt-facing context<br/>in process only]
-    G --> I[Metadata-only context attestation]
-    I --> J[Episode / run authority]
-    J --> K[Verification receipt]
+    B[Dynamic State authority<br/>exact-key mutable release state]
+    J[Episode / run authority] --> K[Verification receipt]
     K --> L[Current verified outcome]
     L --> M[Reviewable evidence for future improvement]
 
@@ -37,8 +30,7 @@ The diagram shows an authority chain, not an automatic-learning loop. A selected
 | Kind | What it contains | Authority and retention boundary |
 |---|---|---|
 | **Durable authority** | Engineering-memory records and their revision/lifecycle history; exact-key Dynamic State mutations and state-head authority; run, work-item, event, artifact, outcome, and verification-receipt authority. | Stored through the existing SQLite/WAL authority boundaries. These records determine what can be recovered, evaluated, or corrected later. |
-| **Derived / rebuildable views** | Repository knowledge snapshots, FTS5 and optional embedding indexes, lifecycle-aware recall results, governed task-memory assembly, projections, reports, and read-only evaluation linkage. | Rebuildable from repository source or durable authority and code. They assist inspection or selection but do not own memory, mutable state, or outcome authority. |
-| **Transient data** | Rendered compiled context, prompt-facing context bodies, and explicit in-process session-local material used for one compilation. | The Context Compiler does not persist rendered context or introduce a prompt archive. A manifest serializes selection metadata, not context bodies. |
+| **Derived / rebuildable views** | Repository knowledge snapshots, FTS5 and optional embedding indexes, lifecycle-aware recall results, governed task-memory assembly, projections, and reports. | Rebuildable from repository source or durable authority and code. They assist inspection or selection but do not own memory, mutable state, or outcome authority. |
 | **Historical evidence** | Release announcements, benchmark snapshots, proof artifacts, and prior acceptance evidence. | Useful for provenance and review, but not current runtime authority or a substitute for the current product documentation. |
 
 ## Durable Authority
@@ -53,7 +45,7 @@ This does not make stored memory immutable or universally applicable. Humans can
 
 Dynamic State is an internal, exact-key release-state lane over the existing local store. It owns typed state transitions, owner assignment, restore-as-a-new-version, optimistic version and database-epoch preconditions, idempotency outcomes, immutable accepted mutations, and a rebuildable current-head projection.
 
-It is **not** semantic memory, retrieval ranking, an embedding index, or a second recall system. Context compilation receives exact `DynamicStateStore.read()` snapshots—identity, version, value hash, and database epoch—rather than duplicating or inferring state from memory.
+It is **not** semantic memory, retrieval ranking, an embedding index, or a second recall system.
 
 ### Episode and verification authority are durable evidence
 
@@ -65,34 +57,9 @@ Detailed behavior, privacy constraints, and outcome rules remain in the [episode
 
 ### Lifecycle-aware recall and governed task memory
 
-Recall and task-memory assembly are responsible for governed selection over durable memory. Lifecycle-aware eligibility and relation-aware suppression happen before the Context Compiler receives its task-memory report. This preserves one governed memory-selection path instead of creating a second retrieval or ranking system.
+Recall and task-memory assembly are responsible for governed selection over durable memory. Lifecycle-aware eligibility and relation-aware suppression happen before anything is returned as task context. This preserves one governed memory-selection path instead of creating a second retrieval or ranking system.
 
 Task-memory assembly is therefore a derived view: it can be rendered, inspected, and regenerated, but it does not replace the stored record, revision, lifecycle, or relation authority. See [Context Assembly](CONTEXT-ASSEMBLY.md) for the detailed startup and task-time assembly reference.
-
-### Context Compiler is a transient derived-view layer
-
-The Context Compiler accepts four explicit inputs:
-
-| Input | What the compiler uses | What the compiler does not do |
-|---|---|---|
-| Repository Knowledge / WHAT | Explicit bounded repository facts supplied with `authority=derived_repository`, source provenance, and deterministic fingerprints. | It does not query repository storage, rank repository records, turn repository facts into durable memory, or claim commit authority when eligibility fails closed. |
-| Governed task-memory report | Already relation-aware, lifecycle-filtered procedures, concepts, beliefs, support, corrective items, and suppression facts. | It does not query storage, re-run recall, rank records, or bypass governed eligibility. |
-| Dynamic State read snapshots | Exact state identity, version, value hash, database epoch, and sanitized authoritative value when present. | It does not mutate, infer, or duplicate Dynamic State authority. |
-| Session-local items | Explicit in-process material supplied for this compilation. | It does not turn session content into durable memory or archive it. |
-
-The compiler deterministically applies the existing bounded selection policy, token accounting, sanitization, duplicate handling, and omission reasons. Required Dynamic State context fails closed when it cannot fit the declared budget. Its output is a `ContextManifest` plus an in-process rendered context string.
-
-The manifest is reproducible and auditable through source references, canonical digests, governance metadata, selection information, token accounting, and omissions. Its serialization deliberately excludes titles and rendered text. **Compiled/rendered context bodies are transient and are not persisted merely because a context attestation exists.**
-
-### Context attestation is metadata-only
-
-A context attestation converts a transient manifest into bounded metadata that can be recorded through the existing `artifact_created` episode path. It retains digests, version labels, item/omission counts, and budget accounting. It does not retain the raw task text, rendered context, memory bodies, session bodies, or a prompt archive.
-
-The attestation recognizer accepts only the closed, bounded context-attestation schema. The episode ledger still owns artifact identity, event sequencing, and durable storage rules. See the [episode authority contract](CLOSED-LOOP-EPISODE.md) and [authority contract](AUTHORITY-CONTRACT.md) for the underlying artifact and durable-data boundaries.
-
-### Evaluation linkage is read-only evidence linkage
-
-The context-evaluation linkage is a read-only view over valid context-attestation artifacts, the current outcome head, and the associated verification receipt. It reports whether an attestation is bound to the current strong verified outcome. It does **not** assert that the compiled context caused the outcome, that any recalled memory was applied, or that the result demonstrates productivity or model improvement.
 
 ## What May Improve Only Through Review
 

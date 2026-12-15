@@ -8,7 +8,7 @@ The human-facing Project Learning journey lives in the [README Quick Start](../R
 
 Repository knowledge is a **derived, rebuildable, non-authoritative** view. A snapshot may be commit-bound only when Git reports a clean worktree. Dirty worktrees and unavailable Git status fail closed, and their content is not attributed to `HEAD`. Repository facts are never inserted into the authoritative `memories` table.
 
-The existing governed task-memory assembly remains the authority for durable project WHY. The Context Compiler may receive selected repository facts as an additional derived input, but it does not rerun retrieval, rank repository records, or persist prompt/context bodies.
+The existing governed task-memory assembly remains the authority for durable project WHY.
 
 ## Local Snapshot Store
 
@@ -63,8 +63,6 @@ the directory name.
 ## Context and Inspect
 
 Read-only `inspect` shows repository WHAT in a separate `Repository knowledge (WHAT)` section and governed durable WHY in `Durable project memory (WHY)`. Repository entries retain source path, commit, and `derived_repository` authority. Durable entries retain their existing memory identity and governance explanations. A stale or unavailable repository source is reported as unavailable rather than relabeled as durable memory.
-
-The Context Compiler supports the same separation for transient rendered context. Repository inputs use `source=derived_repository`, carry deterministic value fingerprints, and participate in the existing token budget without changing MCP tools or public schemas.
 
 ## Security and Non-Goals
 

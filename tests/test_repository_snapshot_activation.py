@@ -11,7 +11,6 @@ import pytest
 from agent_mem_bridge import repository_snapshot_store as snapshot_store_module
 from agent_mem_bridge import server
 from agent_mem_bridge.cli import main
-from agent_mem_bridge.context_manifest import compile_context, render_context
 from agent_mem_bridge.evidence_inspect import build_memory_inspect_report, render_memory_inspect_markdown
 from agent_mem_bridge.repository_bootstrap import compile_repository_snapshot
 from agent_mem_bridge.repository_snapshot_store import RepositorySnapshotStore
@@ -317,39 +316,6 @@ def test_unbind_cli_is_reversible_and_memory_preserving(tmp_path: Path, monkeypa
     result = json.loads(capsys.readouterr().out)
     assert result == {"memory_unchanged": True, "namespace": "project:demo", "unbound": True}
     assert RepositorySnapshotStore(bridge_home / "repository").load_bound_snapshot("project:demo") is None
-
-
-def test_context_compiler_accepts_repository_what_as_derived_input() -> None:
-    empty_report = {
-        "assembly_mode": "relation-aware",
-        "query": "pytest",
-        "project_namespace": "project:demo",
-        "global_namespace": "global",
-        "summary": "",
-        "procedure_hits": [],
-        "decision_hits": [],
-        "constraint_hits": [],
-        "concept_hits": [],
-        "belief_hits": [],
-        "domain_hits": [],
-        "supporting_hits": [],
-        "corrective_items": [],
-        "suppressed_items": [],
-    }
-    repository_items = [
-        {"fact_kind": "test_command", "value": "pytest", "source": "pyproject.toml", "commit": "abc123"}
-    ]
-    manifest = compile_context(task_memory=empty_report, repository_items=repository_items, budget_tokens=100)
-    assert manifest.items[0].source == "derived_repository"
-    assert manifest.items[0].provenance[0] == ("authority", "derived_repository")
-    assert manifest.used_tokens <= 100
-    assert "[Repository WHAT]" in render_context(manifest)
-    changed = compile_context(
-        task_memory=empty_report,
-        repository_items=[{**repository_items[0], "value": "python -m pytest"}],
-        budget_tokens=100,
-    )
-    assert changed.input_fingerprint != manifest.input_fingerprint
 
 
 def test_inspect_keeps_repository_what_separate_from_durable_why(tmp_path: Path) -> None:
