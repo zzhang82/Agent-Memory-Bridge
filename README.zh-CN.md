@@ -117,6 +117,10 @@ args = ["agent-memory-bridge", "serve"]
 
 开一个新会话，让 agent 加一个依赖。它应该会召回这条规则并使用 pnpm。之后改主意（*“我们换成 bun 了，更新包管理器那条决策”*），新会话就只会拿到 bun 那条。
 
+**4. 导入你已经写下的规则**
+
+在项目根目录运行 `uvx agent-memory-bridge import`，它会列出 `CLAUDE.md`、`AGENTS.md` 和 ADR（`docs/adr`、`docs/decisions`）里的规则，每条带文件和行号。你挑之前什么都不保存：`--only 1,3,5-7` 保存这几条，`--yes` 全部保存。重复运行会跳过已经保存的。
+
 ## 和其他方案的对比
 
 `CLAUDE.md` 仍然适合放构建和测试方法。AMB 用来放会变的决策。下表根据各项目自己的文档整理，截至 2026 年 12 月；来源和细节见[对比文档](docs/COMPARISON.md)（英文）。
