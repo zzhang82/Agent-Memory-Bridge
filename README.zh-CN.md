@@ -105,7 +105,7 @@ args = ["agent-memory-bridge", "serve"]
 ```markdown
 ## Project decisions (Agent Memory Bridge)
 - Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
-- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`.
+- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
 - When I change a decision, call `revise` on the old record instead of storing a second one.
 ```
 
@@ -119,7 +119,33 @@ args = ["agent-memory-bridge", "serve"]
 
 **4. 导入你已经写下的规则**
 
-在项目根目录运行 `uvx agent-memory-bridge import`，它会列出 `CLAUDE.md`、`AGENTS.md` 和 ADR（`docs/adr`、`docs/decisions`）里的规则，每条带文件和行号。你挑之前什么都不保存：`--only 1,3,5-7` 保存这几条，`--yes` 全部保存。重复运行会跳过已经保存的。
+在项目根目录运行 `uvx agent-memory-bridge decisions import`，它会列出 `CLAUDE.md`、`AGENTS.md` 和 ADR（`docs/adr`、`docs/decisions`）里的规则，每条带文件和行号。你挑之前什么都不保存：`--only 1,3,5-7` 保存这几条，`--yes` 全部保存。重复运行会跳过已经保存的。
+
+## 在 PR 上检查决策
+
+给决策写上它覆盖的路径，用 `applies_to:` 或 `forbids:` 加路径通配（上面 pnpm 那条可以写 `forbids: package-lock.json | yarn.lock`）。把当前决策导出到仓库并提交：
+
+```bash
+uvx agent-memory-bridge decisions export   # 写入 .amb/decisions.md
+```
+
+再加上 GitHub Action。每个 PR 如果新增或修改了某条决策禁止的文件，它会留一条评论；改到某条决策覆盖的文件时，它会把这条决策和原因提醒给审阅的人。没有相关决策时不留评论。
+
+```yaml
+# .github/workflows/decisions.yml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  decisions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: zzhang82/Agent-Memory-Bridge@main
+```
+
+推送前运行 `agent-memory-bridge decisions check --base origin/main`，会打印同样的报告。匹配规则和选项见 [决策检查](docs/DECISION-CHECK.md)。
 
 ## 和其他方案的对比
 

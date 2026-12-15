@@ -19,6 +19,7 @@ from .database_maintenance import (
     restore_database,
     verify_backup,
 )
+from .decision_check import DEFAULT_DECISIONS_FILE, run_decisions_check, run_decisions_export
 from .decision_import import run_import
 from .evidence_inspect import build_memory_inspect_report, render_memory_inspect_markdown
 from .first_run import build_first_run_report, render_first_run_markdown
@@ -159,8 +160,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_compile_index(namespace)
     if namespace.command == "audit-logs":
         return run_log_audit(namespace)
-    if namespace.command == "import":
-        return run_import(namespace)
+    if namespace.command == "decisions":
+        return _run_decisions(namespace)
     if namespace.command == "connect":
         return _run_connect(namespace)
     if namespace.command == "triggers":
@@ -194,6 +195,18 @@ def _run_memory(parser: argparse.ArgumentParser, namespace: argparse.Namespace) 
         "Inspect, forget, revise, audit, compile index views, or audit logs for review candidates.",
         file=sys.stderr,
     )
+    return 2
+
+
+def _run_decisions(namespace: argparse.Namespace) -> int:
+    command = getattr(namespace, "decisions_command", None)
+    if command == "import":
+        return run_import(namespace)
+    if command == "export":
+        return run_decisions_export(namespace)
+    if command == "check":
+        return run_decisions_check(namespace)
+    print("usage: agent-memory-bridge decisions {import,export,check} ...", file=sys.stderr)
     return 2
 
 
@@ -951,7 +964,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     audit_logs_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
 
-    import_parser = subparsers.add_parser(
+    decisions_parser = subparsers.add_parser(
+        "decisions",
+        help="Import decisions from CLAUDE.md/AGENTS.md/ADRs, export them for the repo, or check a change against them.",
+    )
+    decisions_subparsers = decisions_parser.add_subparsers(dest="decisions_command")
+
+    import_parser = decisions_subparsers.add_parser(
         "import",
         help="Turn rules in CLAUDE.md, AGENTS.md and ADRs into decisions (preview first, save what you pick).",
     )
@@ -967,6 +986,30 @@ def _build_parser() -> argparse.ArgumentParser:
     import_choice.add_argument("--yes", action="store_true", help="Save every rule found.")
     import_choice.add_argument("--only", metavar="1,3,5-7", help="Save only these numbers from the preview.")
     import_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
+
+    export_parser = decisions_subparsers.add_parser(
+        "export",
+        help="Write the current decisions to a Markdown file to commit (default: .amb/decisions.md).",
+    )
+    export_parser.add_argument(
+        "--namespace", help="Source namespace (default: bound namespace, else project:<folder>)."
+    )
+    export_parser.add_argument("--output", default=DEFAULT_DECISIONS_FILE, help="File to write.")
+
+    check_parser = decisions_subparsers.add_parser(
+        "check",
+        help="Report changed files that a decision forbids or applies to.",
+    )
+    check_source = check_parser.add_mutually_exclusive_group(required=True)
+    check_source.add_argument("--base", help="Compare HEAD with this git ref, e.g. origin/main.")
+    check_source.add_argument(
+        "--changes", help="File of `git diff --name-status` lines, or - for stdin (used by the GitHub Action)."
+    )
+    check_parser.add_argument("--file", default=DEFAULT_DECISIONS_FILE, help="Exported decisions file.")
+    check_parser.add_argument(
+        "--fail-on-conflict", action="store_true", help="Exit 1 when a change adds or edits a forbidden file."
+    )
+    check_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
 
     connect_parser = subparsers.add_parser(
         "connect",

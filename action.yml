@@ -1,0 +1,80 @@
+name: Agent Memory Bridge decision check
+description: Comment on a pull request when it touches files that a recorded project decision forbids or applies to.
+author: zzhang82
+branding:
+  icon: book-open
+  color: blue
+
+inputs:
+  decisions-file:
+    description: Decisions file written by `agent-memory-bridge decisions export`.
+    default: .amb/decisions.md
+  comment:
+    description: Post or update one pull request comment with the findings ("true" or "false").
+    default: "true"
+  fail-on-conflict:
+    description: Fail the job when the pull request adds or edits a file a decision forbids ("true" or "false").
+    default: "false"
+  github-token:
+    description: Token used to read the pull request's files and write the comment.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - id: python
+      uses: actions/setup-python@v6
+      with:
+        python-version: "3.12"
+        update-environment: false
+
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        DECISIONS_FILE: ${{ inputs.decisions-file }}
+        COMMENT: ${{ inputs.comment }}
+        FAIL_ON_CONFLICT: ${{ inputs.fail-on-conflict }}
+      run: |
+        set -euo pipefail
+        if [ -z "$PR_NUMBER" ]; then
+          echo "::notice::The decision check runs on pull_request events only; skipping."
+          exit 0
+        fi
+
+        venv="$RUNNER_TEMP/amb-venv"
+        "$PYTHON" -m venv "$venv"
+        bin="$venv/bin"
+        [ -d "$bin" ] || bin="$venv/Scripts"
+        "$bin/python" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        amb="$bin/agent-memory-bridge"
+
+        changes="$RUNNER_TEMP/amb-changes.txt"
+        gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] |
+          if .status == "renamed" then "R\t\(.previous_filename)\t\(.filename)"
+          elif .status == "removed" then "D\t\(.filename)"
+          elif .status == "added" then "A\t\(.filename)"
+          else "M\t\(.filename)" end' > "$changes"
+
+        report="$RUNNER_TEMP/amb-decision-check.md"
+        args=(decisions check --file "$DECISIONS_FILE" --changes "$changes")
+        if [ "$FAIL_ON_CONFLICT" = "true" ]; then args+=(--fail-on-conflict); fi
+        status=0
+        "$amb" "${args[@]}" > "$report" || status=$?
+        if [ "$status" -ge 2 ]; then exit "$status"; fi
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+        if [ "$COMMENT" = "true" ]; then
+          existing=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.body | startswith("<!-- amb-decision-check -->")) | .id' | head -n 1)
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$report" > /dev/null \
+              || echo "::warning::Could not update the decision comment; the report is in the job summary."
+          elif ! grep -q "amb-decision-check:none" "$report"; then
+            gh api "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$report" > /dev/null \
+              || echo "::warning::Could not comment (pull requests from forks get a read-only token); the report is in the job summary."
+          fi
+        fi
+        exit "$status"
