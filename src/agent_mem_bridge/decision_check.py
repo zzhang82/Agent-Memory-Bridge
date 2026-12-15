@@ -27,7 +27,7 @@ from .namespaces import canonical_namespace
 from .storage import MemoryStore
 from .structured_record import parse_structured_content
 
-DEFAULT_DECISIONS_FILE = Path(".amb/decisions.md")
+DEFAULT_DECISIONS_FILE = ".amb/decisions.md"
 REPORT_MARKER = "<!-- amb-decision-check -->"
 EMPTY_REPORT_MARKER = "<!-- amb-decision-check:none -->"
 EXPORT_LIMIT = 1_000

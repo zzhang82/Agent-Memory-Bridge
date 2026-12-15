@@ -994,7 +994,7 @@ def _build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument(
         "--namespace", help="Source namespace (default: bound namespace, else project:<folder>)."
     )
-    export_parser.add_argument("--output", default=str(DEFAULT_DECISIONS_FILE), help="File to write.")
+    export_parser.add_argument("--output", default=DEFAULT_DECISIONS_FILE, help="File to write.")
 
     check_parser = decisions_subparsers.add_parser(
         "check",
@@ -1005,7 +1005,7 @@ def _build_parser() -> argparse.ArgumentParser:
     check_source.add_argument(
         "--changes", help="File of `git diff --name-status` lines, or - for stdin (used by the GitHub Action)."
     )
-    check_parser.add_argument("--file", default=str(DEFAULT_DECISIONS_FILE), help="Exported decisions file.")
+    check_parser.add_argument("--file", default=DEFAULT_DECISIONS_FILE, help="Exported decisions file.")
     check_parser.add_argument(
         "--fail-on-conflict", action="store_true", help="Exit 1 when a change adds or edits a forbidden file."
     )
