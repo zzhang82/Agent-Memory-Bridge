@@ -254,7 +254,7 @@ def run_decisions_export(args: argparse.Namespace) -> int:
     output.write_text(render_decisions_file(decisions, namespace), encoding="utf-8")
     guarded = sum(1 for decision in decisions if decision.applies_to or decision.forbids)
     print(
-        f"Wrote {len(decisions)} decision{'s' if len(decisions) != 1 else ''} from {namespace} to {output}"
+        f"Wrote {len(decisions)} decision{'s' if len(decisions) != 1 else ''} from {namespace} to {args.output}"
         f" ({guarded} with applies_to or forbids paths). Commit it so `decisions check` can run in CI."
     )
     return 0
