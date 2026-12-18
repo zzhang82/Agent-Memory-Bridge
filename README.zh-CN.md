@@ -281,7 +281,7 @@ npx skills add zzhang82/Agent-Memory-Skills --skill amb-connect
 
 刷新仓库事实不会改动已保存的决策。Explore 只在 CLI 里，不是多出来的 MCP 工具。
 
-`doctor` 和 `verify` 检查服务端先决条件。它们不能证明客户端加载了 MCP 配置。`first-run` 是可选引导，不是第一次成功的路径。v0.35 系列的历史 Codex 观察记录见[首次成功验收](docs/FIRST-WIN-ACCEPTANCE.md)。
+`doctor` 和 `verify` 检查服务端先决条件。它们不能证明客户端加载了 MCP 配置。`first-run` 是可选引导，不是第一次成功的路径。
 
 </details>
 
@@ -316,7 +316,6 @@ AMB 是面向编码智能体的、受治理的本地项目记忆层。持久知�
 |---|---|
 | [术语对照表](docs/GLOSSARY.md) | 日常用语功能名称与代码、JSON 及 MCP 协议字段对照 |
 | [首次成功演示](examples/demo/README.md) | 本地双进程记录，以及更早的协作演示 |
-| [首次成功验收](docs/FIRST-WIN-ACCEPTANCE.md) | v0.35 系列的历史 Codex 观察记录 |
 | [架构](docs/ARCHITECTURE.md) | 系统形态与数据流 |
 | [权威模型](docs/AUTHORITY-CONTRACT.md) | 持久权威、派生视图、修正与审计规则 |
 | [Knowledge Explorer](docs/KNOWLEDGE-EXPLORER.md) | 面向人的只读项目视图 |

@@ -82,4 +82,4 @@ The [run-consolidation reference](RUN-CONSOLIDATION.md) describes the current sh
 | What is planned rather than implemented? | [Roadmap](ROADMAP.md) |
 | How should multiple machines share authority without network-sharing SQLite/WAL? | [Cross-machine authority ADR](adr/0001-cross-machine-authority.md) |
 
-[Capability History](../CHANGELOG.md) summarizes durable historical milestones; retained release announcements and benchmark/proof artifacts remain available as detailed evidence. They are no longer required reading for the current architecture story.
+[Capability History](../CHANGELOG.md) summarizes durable historical milestones; per-release notes live in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases), and benchmark/proof artifacts remain available as detailed evidence. They are no longer required reading for the current architecture story.

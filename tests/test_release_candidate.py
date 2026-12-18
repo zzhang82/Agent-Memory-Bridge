@@ -32,11 +32,6 @@ def test_current_source_contract_ignores_readme_presentation(tmp_path: Path, mon
     monkeypatch.setattr(
         release_contract, "run_release_contract_check", lambda *_args, **_kwargs: {"checks": [], "ok": True}
     )
-    monkeypatch.setattr(
-        release_contract,
-        "build_v027_episode_release_check",
-        lambda *_args, **_kwargs: {"name": "historical", "ok": True},
-    )
     (root / "README.md").write_text("# A different headline\n\n## Start here\n", encoding="utf-8")
 
     report = run_current_source_release_contract_check(root)
@@ -57,11 +52,6 @@ def test_current_source_contract_rejects_version_identity_drift(tmp_path: Path, 
     monkeypatch.setattr(
         release_contract, "run_release_contract_check", lambda *_args, **_kwargs: {"checks": [], "ok": True}
     )
-    monkeypatch.setattr(
-        release_contract,
-        "build_v027_episode_release_check",
-        lambda *_args, **_kwargs: {"name": "historical", "ok": True},
-    )
     status = root / "docs" / "PRODUCTION-STATUS.md"
     status.write_text(status.read_text(encoding="utf-8").replace(f"`{CURRENT}`", "`0.33.1`", 1), encoding="utf-8")
 
@@ -78,11 +68,6 @@ def test_current_source_contract_rejects_automatic_learning_claim_drift(tmp_path
     root = _copy_release_authorities(tmp_path)
     monkeypatch.setattr(
         release_contract, "run_release_contract_check", lambda *_args, **_kwargs: {"checks": [], "ok": True}
-    )
-    monkeypatch.setattr(
-        release_contract,
-        "build_v027_episode_release_check",
-        lambda *_args, **_kwargs: {"name": "historical", "ok": True},
     )
     announcement = root / "docs" / f"v{CURRENT}-announcement.md"
     announcement.write_text(
@@ -141,16 +126,10 @@ def test_current_package_and_source_docs_use_published_identity() -> None:
     assert "v0.41.0 — Decision Import and Pull Request Decision Check" in changelog
     assert "v0.41.0 source/release line" in changelog
     assert "ghcr.io/zzhang82/agent-memory-bridge:0.41.0" in announcement
-    previous_minor = (ROOT / "docs/v0.40.0-announcement.md").read_text(encoding="utf-8")
-    assert "v0.40.0 — Claude Code Plugin, OpenCode Triggers, and uvx-Safe Connect" in previous_minor
     assert "v0.40.0 — Claude Code Plugin, OpenCode Triggers, and uvx-Safe Connect" in changelog
     assert "v0.40.0 source/release line" in changelog
-    previous = (ROOT / "docs/v0.39.1-announcement.md").read_text(encoding="utf-8")
-    assert "v0.39.1 — Connector, Trigger, and Operator CLI Fixes" in previous
     assert "v0.39.1 — Connector, Trigger, and Operator CLI Fixes" in changelog
     assert "v0.39.1 source/release line" in changelog
-    historical = (ROOT / "docs/v0.39.0-announcement.md").read_text(encoding="utf-8")
-    assert "v0.39.0 — Plain-Words Pass, Verified Client Connectors, and Per-Client Triggers" in historical
     assert "v0.39.0 — Plain-Words Pass, Verified Client Connectors, and Per-Client Triggers" in changelog
     assert "v0.39.0 source/release line" in changelog
     assert "v0.38.10 — Session Index Compiler and Operator Log Audit" in changelog
@@ -189,35 +168,6 @@ def test_current_package_and_source_docs_use_published_identity() -> None:
     assert PUBLIC_TOOL_DIGEST in contract
     assert "NOT_RUN" in contract
     assert "release merge SHA" in contract
-
-
-def test_historical_v0274_evidence_remains_historical() -> None:
-    status = (ROOT / "docs" / "PRODUCTION-STATUS.md").read_text(encoding="utf-8")
-    announcement = (ROOT / "docs/v0.27.4-announcement.md").read_text(encoding="utf-8")
-    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "The `v0.27.4` tag identifies the historical source snapshot" in status
-    assert "c6e3568a59852c5b589d6aba00b89ab580c228e6" in status
-    assert "unpublished source candidate" in announcement
-    assert "v0.27.3–v0.27.4" in changelog
-    assert "v0.28.0 source/release line" in changelog
-    assert "v0.29.0 source/release line" in changelog
-    assert "v0.30.0 source/release line" in changelog
-    assert "v0.31.0 source/release line" in changelog
-    assert "v0.31.1 source/release line" in changelog
-    assert "[v0.31.1 announcement](docs/v0.31.1-announcement.md)" in changelog
-    assert "v0.32.0 source/release line" in changelog
-    assert "[v0.32.0 announcement](docs/v0.32.0-announcement.md)" in changelog
-    assert "v0.32.1 source/release line" in changelog
-    assert "[v0.32.1 announcement](docs/v0.32.1-announcement.md)" in changelog
-    assert "v0.32.2 source/release line" in changelog
-    assert "[v0.32.2 announcement](docs/v0.32.2-announcement.md)" in changelog
-    assert "v0.33.0 source/release line" in changelog
-    assert "[v0.33.0 announcement](docs/v0.33.0-announcement.md)" in changelog
-    assert "v0.34.0 source/release line" in changelog
-    assert "[v0.34.0 announcement](docs/v0.34.0-announcement.md)" in changelog
-    assert "v0.34.1 source/release line" in changelog
-    assert "[v0.34.1 announcement](docs/v0.34.1-announcement.md)" in changelog
-    assert "v0.28.0 candidate" not in changelog
 
 
 _HISTORICAL_HOST_ADOPTION_REPORTS = (
@@ -312,27 +262,7 @@ def test_current_docs_record_published_source_without_hypothetical_wording() -> 
     assert "archive/refs/tags/v0.28.0.zip" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
-def test_v032_release_announcements_are_publication_invariant_and_bounded() -> None:
-    v0320 = (ROOT / "docs/v0.32.0-announcement.md").read_text(encoding="utf-8")
-    assert "Agent Memory Bridge v0.32.0 — Project Learning UX" in v0320
-    assert "Code tells AMB what the project is." in v0320
-    assert "Conversations teach AMB why it is that way." in v0320
-    assert "Repository WHAT refreshed; existing project WHY is unchanged." in v0320
-    assert "knowledge-explorer-v1" in v0320
-    assert "no MCP tool #18" in v0320
-    assert "no `pip install agent-memory-bridge==0.32.0` route" in v0320
-
-    v0321 = (ROOT / "docs/v0.32.1-announcement.md").read_text(encoding="utf-8")
-    assert "Agent Memory Bridge v0.32.1 — PyPI Distribution" in v0321
-    assert "pip install agent-memory-bridge==0.32.1" in v0321
-    assert "PyPI Trusted Publishing" in v0321
-    assert "GitHub OIDC" in v0321
-    assert "Durable schema remains v12" in v0321
-    assert "Public MCP surface remains exactly 17 tools" in v0321
-    assert "no MCP tool #18" in v0321
-    assert "no automatic learning" in v0321
-    assert "v0.32.0 release notes remain historical and unchanged" in v0321
-
+def test_current_release_announcement_is_publication_invariant_and_bounded() -> None:
     current = (ROOT / f"docs/v{CURRENT}-announcement.md").read_text(encoding="utf-8")
     assert f"Agent Memory Bridge v{CURRENT}" in current
     assert f"pip install agent-memory-bridge=={CURRENT}" in current
@@ -351,8 +281,7 @@ def test_v032_release_announcements_are_publication_invariant_and_bounded() -> N
         "github release is pending",
         "currently unreleased",
     )
-    for announcement in (v0320, v0321, current):
-        assert not any(phrase in announcement.casefold() for phrase in forbidden)
+    assert not any(phrase in current.casefold() for phrase in forbidden)
 
 
 def test_project_knowledge_identity_documentation_matches_clone_isolation() -> None:

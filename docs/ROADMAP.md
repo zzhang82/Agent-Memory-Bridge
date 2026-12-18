@@ -1,6 +1,6 @@
 # Roadmap
 
-This page describes **future direction**, not a release ledger. Current implementation facts belong in [Production Status](PRODUCTION-STATUS.md); the system story belongs in [Architecture](ARCHITECTURE.md); detailed historical evidence remains in the existing release announcements, benchmark snapshots, Git history, and GitHub Releases.
+This page describes **future direction**, not a release ledger. Current implementation facts belong in [Production Status](PRODUCTION-STATUS.md); the system story belongs in [Architecture](ARCHITECTURE.md); detailed historical evidence remains in benchmark snapshots, Git history, and GitHub Releases.
 
 > The sequence below is directional, not a release promise. Work advances only when its authority boundary, validation evidence, and review scope are clear.
 
@@ -28,4 +28,4 @@ This roadmap does not promise hosted execution, a scheduler, a queue, MCP Tasks,
 
 ## Historical Context
 
-Historical releases, proof artifacts, and benchmark snapshots remain part of the repository as evidence. They are intentionally not repeated here. Use the [release announcements](.) and [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases) when historical detail is needed.
+Historical releases, proof artifacts, and benchmark snapshots remain part of the repository as evidence. They are intentionally not repeated here. Use [Capability History](../CHANGELOG.md) and [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases) when historical detail is needed.

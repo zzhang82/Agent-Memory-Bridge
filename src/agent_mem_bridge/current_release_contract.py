@@ -34,7 +34,6 @@ def run_current_source_release_contract_check(
     report = release_contract.run_release_contract_check(
         project_root,
         test_count_provider=test_count_provider,
-        enforce_current_source_identity=False,
         include_host_adoption_proofs=False,
     )
 
@@ -47,18 +46,9 @@ def run_current_source_release_contract_check(
             "public_mcp_tool_count_matches_server_surface",
             "v020_proof_version_matches_pyproject",
             "v021_governed_change_proof_matches_release_gate",
-            "v027_episode_release_contract",
-            "historical_v027_episode_contract_retained_for_v028_candidate",
         }
     ]
 
-    proof = release_contract.build_v027_episode_release_check(
-        project_root,
-        release_contract.V027_EPISODE_RELEASE,
-    )
-    proof["name"] = "historical_v027_episode_contract_retained_for_current_source"
-    proof["current_source_version"] = version
-    checks.append(proof)
     checks.append(_current_source_identity_check(project_root, version))
     checks.append(_current_release_notes_check(project_root, version))
 

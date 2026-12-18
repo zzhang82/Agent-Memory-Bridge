@@ -20,10 +20,7 @@ log_backup_count = 3
 db_warn_bytes = 1000000000
 wal_warn_bytes = 256000000
 
-# Optional profile-source helpers for curated startup overlays or migration work.
-# Basic bridge usage does not require a populated source_root.
 [profile]
-source_root = "~/.config/agent-memory-bridge/profile-source"
 namespace = "global"
 reflex_actor = "bridge-reflex"
 consolidation_actor = "bridge-consolidation"

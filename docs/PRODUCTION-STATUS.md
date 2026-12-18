@@ -1,6 +1,6 @@
 # Production Status
 
-This page is the canonical reference for **checked-in current-source facts**: implementation version, public surface, capability boundaries, and validated source evidence. It deliberately does not snapshot the moving `main` commit, latest live CI result, latest published GitHub Release, or live PyPI availability. Consult [GitHub Actions](https://github.com/zzhang82/Agent-Memory-Bridge/actions), [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases), and PyPI for those live repository and distribution states. Historical release announcements and proof artifacts remain evidence, but they are not the current-source status record.
+This page is the canonical reference for **checked-in current-source facts**: implementation version, public surface, capability boundaries, and validated source evidence. It deliberately does not snapshot the moving `main` commit, latest live CI result, latest published GitHub Release, or live PyPI availability. Consult [GitHub Actions](https://github.com/zzhang82/Agent-Memory-Bridge/actions), [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases), and PyPI for those live repository and distribution states. Proof artifacts remain evidence, but they are not the current-source status record.
 
 ## Current Source Status
 
@@ -12,7 +12,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 | Public tool-schema digest | `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8` |
 | Runtime model | Default local stdio and optional standard Streamable HTTP over one host-local SQLite/WAL authority; FTS5 and optional embeddings are derived indexes |
 
-Current source test collection: `1390 tests`
+Current source test collection: `1346 tests`
 
 Default local home is `~/.local/share/agent-memory-bridge`. Current source does not discover `~/.codex/mem-bridge`. Set `AGENT_MEMORY_BRIDGE_HOME` to keep the old directory, or copy it to the neutral home. AMB does not migrate or delete it.
 
@@ -284,5 +284,5 @@ Caller-declared client, session, model, harness, and evaluator labels are proven
 | Trust, privacy, and non-goals | [Trust Boundary](TRUST-BOUNDARY.md) |
 | Run, artifact, receipt, and outcome contract | [Closed-Loop Episode Authority](CLOSED-LOOP-EPISODE.md) |
 | Task-time assembly detail | [Context Assembly](CONTEXT-ASSEMBLY.md) |
-| Historical proof and benchmark material | [Benchmark README](../benchmark/README.md) and existing versioned announcements |
+| Historical proof and benchmark material | [Benchmark README](../benchmark/README.md) and [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases) |
 | Published releases | [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases) |
