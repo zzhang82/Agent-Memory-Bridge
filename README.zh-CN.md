@@ -7,8 +7,8 @@
 <p align="center"><strong>你早就改了的规则，编码 agent 还在照旧执行。AMB 让它停下来。</strong></p>
 
 <p align="center">
-  一条决策和它的理由，跟 agent 说一次就行。之后在 Claude Code、Cursor 或 Codex 里的每次会话，拿到的都是当前版本。<br />
-  你改了主意，旧规则不会再回来。PR 违反了某条决策，AMB 会直接指出来。
+  AMB 是给编码 agent 用的决策日志。每条决策都带理由。新决策会取代旧决策。<br />
+  Claude Code、Cursor 和 Codex 读的是同一份当前日志，GitHub Action 用它检查每个 PR。
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="https://frankzhang.ca/amb">在线演示</a>（英文） · <a href="docs/COMPARISON.md">对比</a>（英文）</p>
@@ -33,15 +33,21 @@ Cursor、Codex 和其他客户端：见[快速上手](#快速上手)。
 
 ## 现在就能做到的
 
-- **记住你定了什么，以及为什么。** 说一句 *"我们用 pnpm 不用 npm，因为 lockfile 漂移把 CI 搞挂过"*，agent 就把它和你的原话一起存下，并用一句话告诉你。不会弹确认。
-- **你改主意，旧规则就退场。** 新决策替换旧的。只有当你说的和已存的决策冲突时，agent 才问你一次。下个会话只拿到一个答案。
-- **所有工具共用一份记忆。** Claude Code、Cursor、Codex、Cline、VS Code 和 OpenCode 共用一个本地 SQLite 存储，数据不离开你的机器。
-- **检查你的 PR。** GitHub Action 会在 PR 新增了某条决策禁止的文件时留言，附上理由。
+下面每一项在当前版本里都能用：
+
+- **记下你定了什么，以及为什么。** 说一句 *"我们用 pnpm 不用 npm，因为 lockfile 漂移把 CI 搞挂过"*。agent 会把这条决策和你的原话一起存下，并用一句话告诉你。它不会让你确认。
+- **你改主意，旧规则就退场。** 新决策取代旧决策。只有新决策和已存的决策冲突时，agent 才问你一次。下一个会话只拿到一个答案。
+- **每个工具读同一份日志。** Claude Code、Cursor、Codex、Cline、VS Code 和 OpenCode 读同一个本地 SQLite 存储。默认的本地设置下，数据不离开你的机器。
+- **检查你的 PR。** PR 新增了某条决策禁止的文件时，GitHub Action 会留言，并引用那条决策的理由。
 - **从你已经写好的规则开始。** `decisions import` 把 `CLAUDE.md`、`AGENTS.md` 和 ADR 里的规则变成决策。
 
 ## 为什么不直接用 CLAUDE.md？
 
-构建和测试命令继续放在 `CLAUDE.md`。但规则文件只会越写越长：决策变了，旧的那行还在，除非你自己找出来删掉；理由很少写下来；每个工具读自己的文件；也没人拿它去检查 PR。AMB 管的是会变的决策：新的替换旧的，在每个工具里、在 PR 审查里都一样生效。和 Claude Code 自带记忆、mem0、claude-mem 的完整对比见[和其他方案的对比](#和其他方案的对比)。
+构建和测试命令继续放在 `CLAUDE.md`。决策不一样，因为决策会变。
+
+决策变了，规则文件里的旧那行还在，要你自己找出来删掉。理由很少写下来。每个工具读自己的文件，也没人拿它去检查 PR。
+
+AMB 记决策的方式和[架构决策记录（ADR）](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)一样。被推翻的决策标记为"已取代"，留在历史里，但不再作为当前决策返回。agent 在每个工具里读这份日志，GitHub Action 在每个 PR 上读这份日志。和 Claude Code 自带记忆、mem0、claude-mem 的对比见[和其他方案的对比](#和其他方案的对比)。
 
 ## 60 秒看效果
 
