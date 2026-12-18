@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-hero.png" alt="Agent Memory Bridge — project decisions that stay current across sessions and tools" width="100%" />
+  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-hero.png" alt="Change a rule once. Every agent follows the new one. AMB keeps the current decision and its reason, and Claude Code, Cursor, Codex and pull request checks all read it." width="100%" />
 </p>
 
 <h1 align="center">Agent Memory Bridge</h1>

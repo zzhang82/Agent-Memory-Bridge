@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-hero.png" alt="Agent Memory Bridge — 跨会话、跨工具都保持最新的项目决策" width="100%" />
+  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-hero.zh-CN.png" alt="规则只改一次，每个 agent 都按新的来。AMB 保存当前决策和理由，Claude Code、Cursor、Codex 和 PR 检查都读同一份。" width="100%" />
 </p>
 
 <h1 align="center">Agent Memory Bridge</h1>
