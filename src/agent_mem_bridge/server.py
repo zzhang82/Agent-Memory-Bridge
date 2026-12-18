@@ -1289,7 +1289,7 @@ def complete_run(
     )
 
 
-_PUBLIC_TOOL_HANDLERS = (
+_PUBLIC_TOOL_HANDLERS: tuple[Callable[..., dict[str, Any]], ...] = (
     store,
     recall,
     browse,
@@ -1304,7 +1304,7 @@ _PUBLIC_TOOL_HANDLERS = (
     extend_signal_lease,
     ack_signal,
 )
-_RUN_LEDGER_TOOL_HANDLERS = (
+_RUN_LEDGER_TOOL_HANDLERS: tuple[Callable[..., dict[str, Any]], ...] = (
     begin_run,
     record_run_event,
     get_run,
