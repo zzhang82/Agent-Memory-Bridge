@@ -41,7 +41,8 @@ def test_trigger_capability_matrix_has_all_36_cells_and_honest_support_levels() 
     assert TRIGGER_CAPABILITY_MATRIX["codex"]["session_start"]["support"] == "trust_gated_hook"
     assert TRIGGER_CAPABILITY_MATRIX["codex"]["first_write"]["support"] == "instruction_rule"
     assert TRIGGER_CAPABILITY_MATRIX["opencode"]["session_start"]["support"] == "native_hook"
-    assert TRIGGER_CAPABILITY_MATRIX["opencode"]["session_stop"]["support"] == "instruction_rule"
+    assert TRIGGER_CAPABILITY_MATRIX["cline"]["decision_stated"]["support"] == "instruction_rule"
+    assert TRIGGER_CAPABILITY_MATRIX["cursor"]["decision_stated"]["support"] == "deferred_hook"
     for moment in TRIGGER_MOMENTS:
         assert TRIGGER_CAPABILITY_MATRIX["cline"][moment]["support"] == "instruction_rule"
 
@@ -463,3 +464,87 @@ def test_opencode_lowercase_tools_and_filepath_trigger_first_write_and_subagent_
         bridge_home=bridge_home,
     )
     assert "Before dispatching a subagent" in subagent["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize(
+    ("prompt", "is_decision"),
+    [
+        ("From now on use pnpm, npm breaks the lockfile.", True),
+        ("以后统一用 pnpm，npm 会把 lockfile 弄乱", True),
+        ("We decided to drop Python 3.10.", True),
+        ("把这个函数改成异步的", False),
+        ("Switch this call to the async client.", False),
+    ],
+)
+def test_decision_prompts_store_without_asking_and_edit_requests_do_not(
+    tmp_path: Path, prompt: str, is_decision: bool
+) -> None:
+    out = run_trigger_hook(
+        "claude-code",
+        {"hook_event_name": "UserPromptSubmit", "session_id": "s-decision", "prompt": prompt},
+        bridge_home=tmp_path,
+    )
+    context = str((out.get("hookSpecificOutput") or {}).get("additionalContext") or "")
+    assert ("lasting project decision" in context) is is_decision
+    if is_decision:
+        assert "without asking" in context
+        assert "ask the user once" in context
+
+
+def test_cursor_defers_the_decision_note_to_the_next_tool_event_once(tmp_path: Path) -> None:
+    base = {"conversation_id": "c-decision"}
+    run_trigger_hook(
+        "cursor",
+        {**base, "hook_event_name": "beforeSubmitPrompt", "prompt": "从现在起不要再用 npm"},
+        bridge_home=tmp_path,
+    )
+    tool_event = {**base, "hook_event_name": "postToolUse", "tool_name": "Read", "tool_input": {}}
+    first = run_trigger_hook("cursor", tool_event, bridge_home=tmp_path)
+    second = run_trigger_hook("cursor", tool_event, bridge_home=tmp_path)
+    assert "lasting project decision" in str(first.get("additional_context") or "")
+    assert "lasting project decision" not in str(second.get("additional_context") or "")
+
+
+def test_no_client_blocks_the_end_of_a_turn_to_ask_for_confirmation(tmp_path: Path) -> None:
+    assert run_trigger_hook("claude-code", {"hook_event_name": "Stop", "session_id": "s"}, bridge_home=tmp_path) == {}
+    assert run_trigger_hook("codex", {"hook_event_name": "Stop", "session_id": "s"}, bridge_home=tmp_path) == {}
+    assert run_trigger_hook("cursor", {"hook_event_name": "stop", "conversation_id": "s"}, bridge_home=tmp_path) == {}
+    assert run_trigger_hook("vscode", {"hook_event_name": "agentStop", "session_id": "s"}, bridge_home=tmp_path) == {}
+    block = render_managed_instruction_block("project:demo")
+    assert "wait for user confirmation" not in block
+    assert "without asking" in block
+
+
+def test_reinstall_removes_stop_hooks_left_by_older_installs(tmp_path: Path) -> None:
+    workspace = tmp_path / "repo"
+    user_home = tmp_path / "home"
+    workspace.mkdir()
+    user_home.mkdir()
+    settings = workspace / ".claude" / "settings.json"
+    settings.parent.mkdir(parents=True)
+    old_cmd = "agent-memory-bridge trigger-hook --client claude-code"
+    settings.write_text(
+        json.dumps(
+            {
+                "hooks": {
+                    "Stop": [
+                        {"hooks": [{"type": "command", "command": old_cmd}]},
+                        {"hooks": [{"type": "command", "command": "echo mine"}]},
+                    ]
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    install_client_triggers("claude-code", scope="project", cwd=workspace, home=user_home)
+    stop_entries = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["Stop"]
+    assert stop_entries == [{"hooks": [{"type": "command", "command": "echo mine"}]}]
+
+    cursor_hooks = workspace / ".cursor" / "hooks.json"
+    cursor_hooks.parent.mkdir(parents=True)
+    cursor_hooks.write_text(
+        json.dumps({"version": 1, "hooks": {"stop": [{"command": "x trigger-hook --client cursor", "loop_limit": 1}]}}),
+        encoding="utf-8",
+    )
+    install_client_triggers("cursor", scope="project", cwd=workspace, home=user_home)
+    assert "stop" not in json.loads(cursor_hooks.read_text(encoding="utf-8"))["hooks"]

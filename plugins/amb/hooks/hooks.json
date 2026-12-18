@@ -49,16 +49,6 @@
           }
         ]
       }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uvx agent-memory-bridge@0.41.0 trigger-hook --client claude-code"
-          }
-        ]
-      }
     ]
   }
 }
