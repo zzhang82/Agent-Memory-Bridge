@@ -38,46 +38,6 @@
       }
     },
     {
-      "id": "v025-trustworthy-retrieval-capability-flow",
-      "asset_path": "examples/diagrams/v0.25-trustworthy-retrieval.svg",
-      "asset_type": "svg",
-      "claim": "The trustworthy retrieval diagram distinguishes lexical, hashed-lexical, and declared semantic capability; shows semantic-provider gating, precomputed-valid-only vector use, explicit degradation, read-only recall, and optional signed recall receipts.",
-      "evidence_paths": [
-        "CHANGELOG.md",
-        "docs/CONFIGURATION.md",
-        "docs/PRODUCTION-STATUS.md",
-        "src/agent_mem_bridge/embedding_index.py",
-        "src/agent_mem_bridge/query.py",
-        "src/agent_mem_bridge/retrieval_feedback.py",
-        "tests/test_v0250_retrieval_capabilities.py",
-        "tests/test_v0250_recall_receipts.py"
-      ],
-      "release_applicability": {
-        "status": "historical",
-        "release": "0.25.1"
-      }
-    },
-    {
-      "id": "v025-feedback-shadow-loop",
-      "asset_path": "examples/diagrams/v0.25-feedback-shadow-loop.svg",
-      "asset_type": "svg",
-      "claim": "The feedback diagram presents receipt-bound outcome submission, canonical token and receipt validation, append-only idempotent storage, and the current boundary that feedback does not mutate memory, indexes, beliefs, review state, or ranking.",
-      "evidence_paths": [
-        "CHANGELOG.md",
-        "docs/AUTHORITY-CONTRACT.md",
-        "docs/TRUST-BOUNDARY.md",
-        "docs/PRODUCTION-STATUS.md",
-        "src/agent_mem_bridge/retrieval_feedback.py",
-        "src/agent_mem_bridge/schema.py",
-        "tests/test_v0250_feedback.py",
-        "tests/test_stdio_feedback.py"
-      ],
-      "release_applicability": {
-        "status": "historical",
-        "release": "0.25.1"
-      }
-    },
-    {
       "id": "v022-cross-client-activation-flow",
       "asset_path": "examples/diagrams/v0.22-cross-client-activation.svg",
       "asset_type": "svg",

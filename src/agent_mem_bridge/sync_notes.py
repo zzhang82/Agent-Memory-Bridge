@@ -1,21 +1,9 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from .storage import MemoryStore
-
-
-def sync_markdown_path(store: MemoryStore, path: Path) -> list[dict[str, Any]]:
-    target = Path(path)
-    if target.is_file():
-        return [sync_markdown_file(store, target)]
-
-    results: list[dict[str, Any]] = []
-    for note_path in sorted(target.rglob("*.md")):
-        results.append(sync_markdown_file(store, note_path))
-    return results
 
 
 def sync_markdown_file(store: MemoryStore, path: Path) -> dict[str, Any]:
@@ -102,15 +90,3 @@ def _optional_string(data: dict[str, Any], key: str) -> str | None:
         raise ValueError(f"{key} must be a string")
     stripped = value.strip()
     return stripped or None
-
-
-def summarize_sync_results(results: list[dict[str, Any]]) -> str:
-    return json.dumps(
-        {
-            "count": len(results),
-            "stored": sum(1 for item in results if item.get("stored")),
-            "duplicates": sum(1 for item in results if not item.get("stored")),
-            "items": results,
-        },
-        indent=2,
-    )
