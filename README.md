@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="assets/amb-hero.png" alt="Agent Memory Bridge — project decisions that stay current across sessions and tools" width="100%" />
+  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-before-after.png" alt="Without AMB, a new session reads two conflicting rules in CLAUDE.md and follows the old one. With AMB, the user's change replaces the old rule, and the next session follows the current rule." width="100%" />
 </p>
 
 <h1 align="center">Agent Memory Bridge</h1>
 
-<p align="center"><strong>Project decisions your coding agent won't get stale.</strong></p>
+<p align="center"><strong>Your coding agent keeps following rules you already changed. AMB makes it stop.</strong></p>
 
 <p align="center">
-  Store a decision and its reason once. Every later session in Claude Code, Cursor or Codex gets the current version back.<br />
-  Change your mind, and the old rule stops coming back.
+  Tell your agent a decision once, with the reason. Every later session in Claude Code, Cursor or Codex gets the current version.<br />
+  Change your mind, and the old rule never comes back. Open a pull request that breaks a decision, and AMB says so.
 </p>
 
 <p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Live demo</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
@@ -22,13 +22,26 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+" /></a>
 </p>
 
-## The problem
+**Install in Claude Code** (two commands, no account):
 
-Coding agents forget *why* the code is the way it is. So you write the rule down: in `CLAUDE.md`, in a memory tool, in chat.
+```text
+/plugin marketplace add zzhang82/Agent-Memory-Bridge
+/plugin install amb@agent-memory-bridge
+```
 
-Then the decision changes. The old rule is still there, next to the new one, and the agent follows whichever it finds first. Most agent memory tools make this worse: they add facts and rarely retire them.
+Cursor, Codex and other clients: [Quickstart](#quickstart).
 
-AMB keeps a short list of **confirmed decisions, each with its reason**. When a decision changes, the new one **replaces** the old one. A fresh session gets back only what is true now, and can say why.
+## What it does today
+
+- **Remembers what you decided, and why.** Say *"we use pnpm, not npm, because lockfile drift broke CI"*. The agent saves it with your words as the source and tells you in one line. No confirm prompts.
+- **Drops the old rule when you change your mind.** The new decision replaces the old one. The agent asks once, only when you contradict something already saved. Next session, there is one answer.
+- **One memory for every tool.** Claude Code, Cursor, Codex, Cline, VS Code and OpenCode share one local SQLite store. Nothing leaves your machine.
+- **Checks your pull requests.** A GitHub Action comments when a PR adds a file a decision forbids, with the reason.
+- **Starts from what you already wrote.** `decisions import` turns the rules in your `CLAUDE.md`, `AGENTS.md` and ADRs into decisions.
+
+## Why not just CLAUDE.md?
+
+Keep it for how to build and test. But a rules file only grows: when a decision changes, the old line stays until you find it, the reason is rarely written down, each tool reads its own file, and nobody checks a pull request against it. AMB keeps the decisions that change, replaces the old one, and works the same in every tool and in PR review. Full comparison with Claude Code auto memory, mem0 and claude-mem: [How it compares](#how-it-compares).
 
 ## See it in 60 seconds
 
@@ -59,9 +72,9 @@ Old rule returned: no
 The cold session asked in plain words and got one answer: the current rule, its reason, and a pointer to the rule it replaced.
 
 <p align="center">
-  <a href="https://frankzhang.ca/amb"><img src="assets/readme-loop-v2.gif" alt="Replay of a captured AMB MCP session: session 1 stores a decision with its reason and source, the session ends, and a cold session 2 recalls the same record with lineage intact and recheck current." width="880" /></a>
+  <a href="https://frankzhang.ca/amb"><img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/readme-loop-v2.gif" alt="Replay of a captured AMB MCP session: session 1 stores a decision with its reason and source, the session ends, and a cold session 2 recalls the same record with lineage intact and recheck current." width="880" /></a>
 </p>
-<p align="center"><a href="https://frankzhang.ca/amb"><strong>Try it in the browser → frankzhang.ca/amb</strong></a> · <a href="assets/readme-loop-v2.mp4">MP4</a></p>
+<p align="center"><a href="https://frankzhang.ca/amb"><strong>Try it in the browser → frankzhang.ca/amb</strong></a> · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/assets/readme-loop-v2.mp4">MP4</a></p>
 
 ## Quickstart
 
@@ -107,6 +120,7 @@ Skip this step if you installed the Claude Code plugin; its hooks do it. An MCP 
 - Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
 - When I state a decision ("from now on X, because Y"), `recall` the topic first. If nothing conflicts, `store` it right away as `record_type: decision`, `claim: ...`, `reason: ...` with my words as the source; don't ask. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
 - If it replaces or contradicts a current decision, ask me once, then call `revise` on the old record instead of storing a second one.
+- After a `store` or `revise`, tell me in one line what you saved or replaced.
 - Store a gotcha only after you reproduced and fixed it. Never store your own guesses.
 ```
 
@@ -167,7 +181,7 @@ AMB keeps only what you said and pitfalls that were reproduced, each with its so
 1. **Decisions and rules**: one confirmed decision and its reason, so the next session knows *why* the code is written that way.
 2. **Replacing outdated decisions**: replaced rules stop surfacing by default but stay in the change history.
 3. **Agent handoffs with timeouts**: one worker claims a short-lived handoff item so parallel agents do not step on the same task.
-4. **Tracked work runs and receipts**: multi-step run progress, verified outcomes, and receipts showing which memories surfaced.
+4. **Tracked work runs and receipts** (opt-in with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`): multi-step run progress, verified outcomes, and receipts showing which memories surfaced.
 5. **Client setup and reminders**: `connect` configures Claude Code, Cursor, Codex, Cline and VS Code and checks the connection; `triggers install` adds per-client reminders.
 
 Reading the Python source or raw MCP JSON? The [Plain-Words to Code Glossary](docs/GLOSSARY.md) maps these names to code and wire terms (`namespace`, `supersedes`, `signal`, `lease_seconds`, `episode`, `attestation`).
