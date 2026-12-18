@@ -3,15 +3,11 @@
 The adapter consumes the governed project resolver, applies the bounded
 activation policy, and makes at most one recall. It does not create bindings,
 read transcripts, or accept caller-declared scope.
-
-Capture may store one hidden review candidate from a structured visible artifact.
-It does not summarize prose, and it does not promote the candidate into ordinary memory.
 """
 
 from __future__ import annotations
 
 import asyncio
-import gc
 import hashlib
 import json
 import os
@@ -158,12 +154,6 @@ def run_hook_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     observation = activate(payload)
     _append_evidence(observation)
-    if observation.kind == "capture":
-        capture = _capture_lifecycle(payload, observation)
-        path = resolve_bridge_home() / "lifecycle" / "capture-evidence.jsonl"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(capture, sort_keys=True) + "\n")
     return render_hook_response(payload, observation)
 
 
@@ -183,7 +173,7 @@ def activate(payload: Mapping[str, Any]) -> ActivationObservation:
         kind = "ignore"
     else:
         raw_kind = _text(payload.get("kind"))
-        if raw_kind in {"session_start", "task_prompt", "compaction", "ignore", "capture"}:
+        if raw_kind in {"session_start", "task_prompt", "compaction", "ignore"}:
             kind = raw_kind
         else:
             kind = "ignore"
@@ -231,10 +221,6 @@ def activate(payload: Mapping[str, Any]) -> ActivationObservation:
             repeat_suppressed = True
             decision = "skip"
             rule_id = "exact-prompt-repeat"
-    elif kind == "capture":
-        policy_action = "skip"
-        rule_id = "visible-artifact-capture"
-        decision = "skip"
     elif kind == "ignore":
         policy_action = "skip"
         rule_id = "unsupported-event"
@@ -335,120 +321,6 @@ def activate(payload: Mapping[str, Any]) -> ActivationObservation:
         error_type=error_type,
         context=context[:_CONTEXT_LIMIT],
     )
-
-
-_CAPTURE_ARTIFACT_LIMIT = 4000
-_VISIBLE_ARTIFACT_SCHEMA = "memory.visible_artifact.v1"
-_PROVENANCE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,80}$")
-
-
-def _capture_lifecycle(payload: Mapping[str, Any], observation: ActivationObservation) -> dict[str, Any]:
-    """Store one hidden candidate from a lifecycle capture artifact, or leave the lane untouched."""
-
-    session_id = _provenance_token(_text(payload.get("session_id")), "session")
-    turn_id = _provenance_token(_text(payload.get("turn_id")), "turn")
-    receipt: dict[str, Any] = {
-        "schema": "amb.lifecycle-capture-evidence.v1",
-        "recorded_at": datetime.now(UTC).isoformat(),
-        "session_id": session_id,
-        "turn_id": turn_id,
-        "disposition": "no_capture",
-        "reason": "no_bounded_artifact",
-        "writes": 0,
-        "record_ids": [],
-        "automatic_promotion": False,
-    }
-    if observation.resolution_status != "bound" or not isinstance(observation.namespace, str):
-        return {**receipt, "reason": "unbound_or_ambiguous_scope"}
-    if observation.authority_mode != "local" or observation.availability != "available":
-        return {**receipt, "reason": "local_authority_not_selected"}
-    event = _lifecycle_capture_event(payload, namespace=observation.namespace, session_id=session_id, turn_id=turn_id)
-    if event is None:
-        return receipt
-    from .storage import MemoryStore
-    from .write_side_capture import capture_at_boundary
-
-    try:
-        store = MemoryStore(db_path=resolve_bridge_db_path(), log_dir=resolve_bridge_log_dir())
-        result = capture_at_boundary(store, "post_run", event)
-        del store
-    except Exception as exc:  # A failed capture is not a successful zero-write control.
-        return {
-            **receipt,
-            "disposition": "error",
-            "reason": type(exc).__name__,
-            "writes": None,
-            "automatic_promotion": None,
-        }
-    finally:
-        # Windows cannot delete the database until SQLite connections are collected.
-        gc.collect()
-
-    visible_artifact = payload.get("visible_artifact")
-    assert isinstance(visible_artifact, dict)
-    digest = hashlib.sha256(
-        json.dumps(visible_artifact, sort_keys=True, ensure_ascii=False).encode("utf-8")
-    ).hexdigest()
-    return {
-        **receipt,
-        "disposition": result["disposition"],
-        "reason": "capture_policy_evaluated",
-        "writes": result["writes"],
-        "automatic_promotion": result["automatic_promotion"],
-        "record_ids": [item["record_id"] for item in result["items"] if item.get("record_id")],
-        "artifact_sha256": digest,
-    }
-
-
-def _lifecycle_capture_event(
-    payload: Mapping[str, Any],
-    *,
-    namespace: str,
-    session_id: str | None,
-    turn_id: str | None,
-) -> dict[str, Any] | None:
-    if session_id is None or turn_id is None:
-        return None
-    artifact = _lifecycle_visible_artifact(payload)
-    if artifact is None:
-        return None
-    digest = hashlib.sha256(json.dumps(artifact, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
-    artifact_copy = {str(k): v for k, v in artifact.items()}
-    artifact_copy["evidence_refs"] = [f"lifecycle:sha256:{digest}"]
-    return {
-        "schema": "memory.lifecycle_capture_event.v1",
-        "boundary": "post_run",
-        "namespace": namespace,
-        "source_runtime": "lifecycle",
-        "source_session_id": session_id,
-        "source_task_id": turn_id,
-        "visible_artifacts": [artifact_copy],
-    }
-
-
-def _lifecycle_visible_artifact(payload: Mapping[str, Any]) -> dict[str, Any] | None:
-    artifact = payload.get("visible_artifact")
-    if not isinstance(artifact, dict):
-        return None
-    if _text(artifact.get("schema")) != _VISIBLE_ARTIFACT_SCHEMA:
-        return None
-    try:
-        encoded = json.dumps(artifact, sort_keys=True, ensure_ascii=False).encode("utf-8")
-        if len(encoded) > _CAPTURE_ARTIFACT_LIMIT:
-            return None
-    except (TypeError, ValueError):
-        return None
-    return {str(key): value for key, value in artifact.items()}
-
-
-def _provenance_token(value: str, prefix: str) -> str | None:
-    cleaned = value.strip()
-    if not cleaned:
-        return None
-    if _PROVENANCE_TOKEN_RE.fullmatch(cleaned):
-        return cleaned
-    digest = hashlib.sha256(cleaned.encode("utf-8")).hexdigest()[:32]
-    return f"{prefix}.{digest}"
 
 
 def resolve_project_scope(cwd: str, provenance: Mapping[str, Any] | None = None) -> dict[str, Any]:

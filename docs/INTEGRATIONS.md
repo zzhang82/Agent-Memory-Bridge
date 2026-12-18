@@ -176,7 +176,7 @@ To inspect an existing binding without writing or rebinding:
 
 ## Generic Lifecycle-Hook Input
 
-AMB provides an optional lifecycle hook for hosts that wish to invoke memory recall or review candidate capture directly. `lifecycle-hook` itself is the generic stdin/stdout adapter. `triggers install` writes per-client hook entries and instruction rules outside `lifecycle-hook`. The host invokes the generic hook command:
+AMB provides an optional lifecycle hook for hosts that wish to invoke memory recall directly. `lifecycle-hook` itself is the generic stdin/stdout adapter. `triggers install` writes per-client hook entries and instruction rules outside `lifecycle-hook`. The host invokes the generic hook command:
 
 ```bash
 <venv-python> -m agent_mem_bridge lifecycle-hook
@@ -193,11 +193,7 @@ The hook reads one generic JSON event on standard input:
 }
 ```
 
-Accepted `kind` values are `session_start`, `task_prompt`, `compaction`, `ignore`, and `capture`. A normal session start resolves the bound project without dumping memory; `session_start` with `source="compact"`, and `compaction`, maintain continuity without recall. A material task prompt may recall once; an exact repeated prompt is suppressed.
-
-`capture` may store one hidden `needs_review` candidate when `visible_artifact` is already a valid `memory.visible_artifact.v1` object and both `session_id` and `turn_id` are provided. It does not read transcripts or automatically promote candidates.
-
-Historical write-side capture checks from the v0.35 line are documented in historical reports; they do not establish external client acceptance of the current generic hook input.
+Accepted `kind` values are `session_start`, `task_prompt`, `compaction`, and `ignore`. A normal session start resolves the bound project without dumping memory; `session_start` with `source="compact"`, and `compaction`, maintain continuity without recall. A material task prompt may recall once; an exact repeated prompt is suppressed.
 
 ## Server Verification
 
