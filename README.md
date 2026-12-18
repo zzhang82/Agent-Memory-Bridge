@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-before-after.png" alt="Without AMB, a new session reads two conflicting rules in CLAUDE.md and follows the old one. With AMB, the user's change replaces the old rule, and the next session follows the current rule." width="100%" />
+  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-hero.png" alt="Agent Memory Bridge — project decisions that stay current across sessions and tools" width="100%" />
 </p>
 
 <h1 align="center">Agent Memory Bridge</h1>
