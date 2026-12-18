@@ -173,7 +173,6 @@ V023_PATCH_PATTERN = re.compile(r"0\.23\.\d+")
 V024_PATCH_PATTERN = re.compile(r"0\.24\.\d+")
 V025_PATCH_PATTERN = re.compile(r"0\.25\.\d+")
 V026_PATCH_PATTERN = re.compile(r"0\.26\.\d+")
-V027_PATCH_PATTERN = re.compile(r"0\.27\.\d+")
 V021_GOVERNED_CHANGE_FOUNDATION_PATTERNS = (
     V021_PATCH_PATTERN,
     V022_PATCH_PATTERN,
@@ -182,30 +181,6 @@ V021_GOVERNED_CHANGE_FOUNDATION_PATTERNS = (
     V025_PATCH_PATTERN,
     V026_PATCH_PATTERN,
 )
-V027_EPISODE_RELEASE = "0.27.4"
-CURRENT_SOURCE_RELEASE = "0.32.0"
-V027_EPISODE_FOUNDATION_PATTERNS = (V027_PATCH_PATTERN,)
-V027_SCHEMA_VERSION = 12
-V027_PUBLIC_TOOL_ORDER = (
-    "store",
-    "recall",
-    "browse",
-    "stats",
-    "forget",
-    "feedback",
-    "promote",
-    "annotate",
-    "revise",
-    "export",
-    "begin_run",
-    "record_run_event",
-    "get_run",
-    "complete_run",
-    "claim_signal",
-    "extend_signal_lease",
-    "ack_signal",
-)
-V027_PUBLIC_TOOL_SCHEMA_SHA256 = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
 SEMVER_PATTERN = re.compile(r"(?<![A-Za-z0-9-])v?(\d+\.\d+\.\d+)(?![A-Za-z0-9-])")
 CURRENT_RELEASE_IDENTITY_PATTERNS = (
     re.compile(r"(?m)^Current source (?:release|version):\s*`?v?(\d+\.\d+\.\d+)`?\s*$"),
@@ -227,7 +202,6 @@ def run_release_contract_check(
     root: Path,
     *,
     test_count_provider: Callable[[Path], int] | None = None,
-    enforce_current_source_identity: bool = False,
     include_host_adoption_proofs: bool = True,
 ) -> dict[str, Any]:
     project_root = root.resolve()
@@ -256,9 +230,6 @@ def run_release_contract_check(
             readme_paths=readme_paths,
         )
     )
-    if enforce_current_source_identity:
-        checks.append(build_current_source_release_identity_check(pyproject_version))
-        checks.append(build_current_source_release_notes_check(project_root, pyproject_version))
     checks.append(
         build_fact_check(
             fact_paths=[current_status_path],
@@ -304,56 +275,6 @@ def run_release_contract_check(
         "test_count": test_count,
         "test_count_source": "pytest_collect_only",
         "checks": checks,
-    }
-
-
-def build_current_source_release_identity_check(pyproject_version: str) -> dict[str, Any]:
-    return {
-        "name": "current_source_release_matches_contract",
-        "ok": pyproject_version == CURRENT_SOURCE_RELEASE,
-        "expected_version": CURRENT_SOURCE_RELEASE,
-        "actual_version": pyproject_version,
-    }
-
-
-def build_current_source_release_notes_check(project_root: Path, pyproject_version: str) -> dict[str, Any]:
-    path = project_root / "docs" / "v0.32.0-announcement.md"
-    required_markers = (
-        "Project Learning UX",
-        "Human-first Project Knowledge",
-        "CODE / WHAT",
-        "CONVERSATION / WHY",
-        "project init",
-        "Repository WHAT refreshed; existing project WHY is unchanged",
-        "no MCP tool #18",
-        "no `pip install agent-memory-bridge==0.32.0` route",
-    )
-    mismatches: list[dict[str, Any]] = []
-    if pyproject_version != CURRENT_SOURCE_RELEASE:
-        mismatches.append(
-            {
-                "field": "package_version",
-                "expected": CURRENT_SOURCE_RELEASE,
-                "actual": pyproject_version,
-            }
-        )
-    if not path.exists():
-        mismatches.append({"field": str(path), "expected": "present", "actual": "missing"})
-        return {
-            "name": "current_source_release_notes_match_v0320",
-            "ok": False,
-            "path": str(path),
-            "mismatches": mismatches,
-        }
-    text = path.read_text(encoding="utf-8")
-    missing = [marker for marker in required_markers if marker not in text]
-    if missing:
-        mismatches.append({"field": str(path), "expected_markers": missing, "actual": "missing"})
-    return {
-        "name": "current_source_release_notes_match_v0320",
-        "ok": not mismatches,
-        "path": str(path),
-        "mismatches": mismatches,
     }
 
 
@@ -451,13 +372,6 @@ def build_release_proof_check(
     *,
     include_host_adoption_proofs: bool = True,
 ) -> dict[str, Any] | None:
-    if pyproject_version == CURRENT_SOURCE_RELEASE:
-        result = build_v027_episode_release_check(project_root, V027_EPISODE_RELEASE)
-        result["name"] = "historical_v027_episode_contract_retained_for_v028_candidate"
-        result["candidate_version"] = pyproject_version
-        return result
-    if uses_v027_episode_foundation(pyproject_version):
-        return build_v027_episode_release_check(project_root, pyproject_version)
     if uses_v021_governed_change_foundation(pyproject_version):
         return build_v021_governed_change_proof_check(project_root, pyproject_version)
     if not include_host_adoption_proofs:
@@ -467,216 +381,6 @@ def build_release_proof_check(
 
 def uses_v021_governed_change_foundation(pyproject_version: str) -> bool:
     return any(pattern.fullmatch(pyproject_version) for pattern in V021_GOVERNED_CHANGE_FOUNDATION_PATTERNS)
-
-
-def uses_v027_episode_foundation(pyproject_version: str) -> bool:
-    return any(pattern.fullmatch(pyproject_version) for pattern in V027_EPISODE_FOUNDATION_PATTERNS)
-
-
-def build_v027_episode_release_check(
-    project_root: Path,
-    pyproject_version: str,
-) -> dict[str, Any]:
-    """Check the v0.27 episode contract without turning historical evidence current."""
-
-    mismatches: list[dict[str, Any]] = []
-    schema_version = load_literal_module_constant(
-        project_root / "src" / "agent_mem_bridge" / "schema.py",
-        "CURRENT_SCHEMA_VERSION",
-    )
-    tool_order = load_literal_module_constant(
-        project_root / "src" / "agent_mem_bridge" / "mcp_boundary.py",
-        "PUBLIC_TOOL_ORDER",
-    )
-    tool_digest = load_literal_module_constant(
-        project_root / "src" / "agent_mem_bridge" / "mcp_boundary.py",
-        "PUBLIC_TOOL_SCHEMA_SHA256",
-    )
-    server_tools = load_server_tool_names(project_root / "src" / "agent_mem_bridge" / "server.py")
-    required_documents = {
-        "docs/CLOSED-LOOP-EPISODE.md": (
-            "begin_run",
-            "record_run_event",
-            "get_run",
-            "complete_run",
-            "receipt-bound memory attribution",
-            "memory_utility_shadow",
-            "durable episode authority",
-            "downstream learning/consolidation effects are shadow-only",
-            "receipt-shaped values",
-            "fileBody",
-        ),
-        "docs/TRUST-BOUNDARY.md": (
-            "durable episode authority",
-            "downstream learning/consolidation effects are shadow-only",
-            "receipt-shaped values",
-            "fileBody",
-        ),
-        "docs/PRODUCTION-STATUS.md": (
-            "durable episode authority",
-            "downstream learning/consolidation effects are shadow-only",
-            "receipt-shaped values",
-            "fileBody",
-        ),
-        "docs/v0.27.2-announcement.md": (
-            "governed-v2",
-            "verification receipt",
-            "explicit close",
-            "continuation",
-            "17 public MCP tools",
-        ),
-        "docs/v0.27.3-announcement.md": (
-            "durable episode authority",
-            "downstream learning/consolidation effects are shadow-only",
-            "candidate_subject_id",
-            "evidence_revision_id",
-            "not_applicable",
-            "not_used",
-            "structured opposition",
-            "verified independence",
-        ),
-        "docs/v0.27.4-announcement.md": (
-            "Dynamic State authority MVP",
-            "exact-key release state",
-            "status_transition",
-            "owner_assignment",
-            "expected_version",
-            "expected_database_epoch",
-            "state_request_outcomes",
-            "rebuildable state-head projection",
-            "no new MCP public tools",
-        ),
-        "docs/RUN-CONSOLIDATION.md": (
-            "consolidate-runs --shadow",
-            "does not write",
-            "needs_review",
-        ),
-        "tests/test_run_memory_attribution.py": (
-            "test_memory_recalled_links_a_valid_receipt_without_persisting_the_token",
-            "test_invalid_receipt_attribution_is_atomic_and_memory_events_require_it",
-        ),
-        "tests/test_run_consolidation.py": (
-            "test_shadow_is_zero_write_and_observational_supports_stay_ineligible",
-            "test_candidate_subject_id_is_stable_while_evidence_revision_changes",
-            "test_governed_receipts_enable_verified_independence_and_exact_revision_dedupe",
-            "test_procedure_structure_conflict_is_contested_and_never_selects_a_variant",
-            "test_explicit_structured_opposition_contests_the_target_subject_only",
-            "test_keyset_pagination_scans_large_workspaces_without_a_500_run_dead_end",
-            "test_cli_requires_shadow_and_renders_json",
-        ),
-        "src/agent_mem_bridge/run_outcome_authority.py": (
-            "is_strong_verified_outcome",
-            "legacy_declared",
-            "governed-v2",
-        ),
-        "tests/test_v027_episode_schema.py": (
-            "test_v8_to_v10_backfills_terminal_times_without_mutating_episode_authority",
-            "test_injected_v10_failure_rolls_back_additive_schema_and_ledger",
-            "test_v10_run_identity_and_work_items_are_immutable_except_for_generation_increment",
-        ),
-        "tests/test_v0272_governed.py": (
-            "test_governed_receipt_is_required_and_evaluator_mismatch_is_atomic",
-            "test_governed_typed_events_preflight_blocked_resume_and_cas_replay",
-            "test_operator_cli_mints_receipt_and_database_inverse_regression_guard",
-        ),
-        "tests/test_mcp_raw_wire.py": (
-            "test_raw_wire_modern_and_legacy_contracts",
-            "test_raw_wire_modern_and_legacy_memory_attribution_contracts",
-            "server/discover",
-            "legacy_initialize",
-        ),
-        "src/agent_mem_bridge/durable_data_policy.py": (
-            "_RECEIPT_SHAPED_VALUE_RE",
-            "require_durable_text",
-            "normalize_durable_key",
-        ),
-        "src/agent_mem_bridge/run_ledger.py": (
-            '"file_body"',
-            '"filebody"',
-            "normalize_durable_key",
-            "_required_artifact_uri",
-            "urlsplit",
-        ),
-        "tests/test_run_ledger.py": (
-            "test_receipt_shaped_values_are_rejected_before_durable_run_writes",
-            "test_work_item_fsm_rejections_are_atomic_and_terminal_items_cannot_reopen",
-            "test_two_processes_competing_on_the_same_terminal_cas_allow_exactly_one_writer",
-            "test_projection_drift_blocks_writes_but_get_run_returns_authority_snapshot",
-            "test_get_run_uses_one_snapshot_during_a_concurrent_append",
-            "test_legacy_declared_verified_success_is_readable_but_not_regression_authority",
-            '"fileBody"',
-            '"file/body"',
-            '"data:text/plain;base64',
-        ),
-        "src/agent_mem_bridge/onboarding_contract.py": (
-            "PINNED_INSTALL_VERSION",
-            "RELEASE_INSTALL_GATE_NOTE",
-            "release_install_tool_count",
-            "versioned_install_tool_surface_is_explicit",
-        ),
-        "tests/test_onboarding_contract.py": (
-            "test_release_install_tool_count_tracks_the_release_cut",
-            "test_onboarding_contract_requires_source_checkout_wording_for_version_mismatch",
-            "RELEASE_INSTALL_GATE_NOTE",
-        ),
-    }
-
-    required_values = (
-        ("pyproject.version", V027_EPISODE_RELEASE, pyproject_version),
-        ("schema.CURRENT_SCHEMA_VERSION", V027_SCHEMA_VERSION, schema_version),
-        (
-            "mcp_boundary.PUBLIC_TOOL_ORDER",
-            V027_PUBLIC_TOOL_ORDER,
-            tuple(tool_order) if isinstance(tool_order, tuple | list) else tool_order,
-        ),
-        ("mcp_boundary.PUBLIC_TOOL_SCHEMA_SHA256", V027_PUBLIC_TOOL_SCHEMA_SHA256, tool_digest),
-        ("server.public_tool_set", set(V027_PUBLIC_TOOL_ORDER), server_tools),
-    )
-    for field, expected, actual in required_values:
-        if actual != expected:
-            mismatches.append({"field": field, "expected": expected, "actual": actual})
-
-    for relative_path, markers in required_documents.items():
-        path = project_root / relative_path
-        if not path.exists():
-            mismatches.append({"field": relative_path, "expected": "present", "actual": "missing"})
-            continue
-        text = path.read_text(encoding="utf-8")
-        missing_markers = [marker for marker in markers if marker not in text]
-        if missing_markers:
-            mismatches.append(
-                {
-                    "field": relative_path,
-                    "expected": "required episode evidence markers",
-                    "actual": {"missing_markers": missing_markers},
-                }
-            )
-
-    for readme_name in README_NAMES:
-        path = project_root / readme_name
-        if not path.exists():
-            mismatches.append(
-                {"field": f"{readme_name}.current_diagram_applicability", "expected": "present", "actual": "missing"}
-            )
-            continue
-        if "examples/diagrams/amb-overview.svg" in path.read_text(encoding="utf-8"):
-            mismatches.append(
-                {
-                    "field": f"{readme_name}.current_diagram_applicability",
-                    "expected": "historical overview omitted from current presentation",
-                    "actual": "current overview reference present",
-                }
-            )
-
-    return {
-        "name": "v027_episode_release_contract",
-        "ok": not mismatches,
-        "package_version": pyproject_version,
-        "schema_version": schema_version,
-        "public_tool_order": tool_order,
-        "public_tool_schema_sha256": tool_digest,
-        "mismatches": mismatches,
-    }
 
 
 def build_v021_governed_change_proof_check(

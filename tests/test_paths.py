@@ -24,7 +24,6 @@ from agent_mem_bridge.paths import (
     resolve_operating_profile,
     resolve_poll_seconds,
     resolve_profile_namespace,
-    resolve_profile_source_root,
     resolve_reflex_enabled,
     resolve_require_claim_before_ack,
     resolve_telemetry_log_dir,
@@ -59,7 +58,6 @@ def test_path_resolvers_read_from_config_file(tmp_path: Path, monkeypatch) -> No
         "\n".join(
             [
                 "[profile]",
-                'source_root = "./remote-cole"',
                 'namespace = "global"',
                 "",
                 "[bridge]",
@@ -102,11 +100,8 @@ def test_path_resolvers_read_from_config_file(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_CONFIG", str(config_path))
     monkeypatch.delenv("AGENT_MEMORY_BRIDGE_HOME", raising=False)
     monkeypatch.delenv("AGENT_MEMORY_BRIDGE_DB_PATH", raising=False)
-    monkeypatch.delenv("AGENT_MEMORY_BRIDGE_PROFILE_SOURCE_ROOT", raising=False)
-    monkeypatch.delenv("COLE_SOURCE_ROOT", raising=False)
     monkeypatch.delenv("AGENT_MEMORY_BRIDGE_POLL_SECONDS", raising=False)
 
-    assert resolve_profile_source_root() == tmp_path / "remote-cole"
     assert resolve_profile_namespace() == "global"
     assert resolve_bridge_home() == tmp_path / "bridge-home"
     assert resolve_bridge_db_path() == tmp_path / "bridge-home" / "custom.db"
@@ -143,7 +138,6 @@ def test_env_overrides_config_values(tmp_path: Path, monkeypatch) -> None:
 
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_CONFIG", str(config_path))
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(tmp_path / "env-home"))
-    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_PROFILE_SOURCE_ROOT", str(tmp_path / "env-cole"))
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_TELEMETRY_MODE", "jsonl")
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_TELEMETRY_SERVICE_NAME", "amb-env")
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_EMBEDDING_PROVIDER", "hash")
@@ -155,7 +149,6 @@ def test_env_overrides_config_values(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_BATCH_SIZE", "3")
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_REFLEX_ENABLED", "yes")
 
-    assert resolve_profile_source_root() == tmp_path / "env-cole"
     assert resolve_bridge_home() == tmp_path / "env-home"
     assert resolve_telemetry_mode() == "jsonl"
     assert resolve_telemetry_service_name() == "amb-env"
@@ -180,18 +173,6 @@ def test_service_automation_defaults_to_conservative_disabled(tmp_path: Path, mo
     assert resolve_reflex_enabled() is False
 
 
-def test_profile_source_root_defaults_to_neutral_config_path(tmp_path: Path, monkeypatch) -> None:
-    config_path = tmp_path / "config.toml"
-    config_path.write_text("", encoding="utf-8")
-
-    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_CONFIG", str(config_path))
-    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(tmp_path / "bridge-home"))
-    monkeypatch.delenv("AGENT_MEMORY_BRIDGE_PROFILE_SOURCE_ROOT", raising=False)
-    monkeypatch.delenv("COLE_SOURCE_ROOT", raising=False)
-
-    assert resolve_profile_source_root() == Path.home() / ".config" / "agent-memory-bridge" / "profile-source"
-
-
 def test_defaults_ignore_codex_home_and_legacy_bridge_directory(tmp_path: Path, monkeypatch) -> None:
     home = tmp_path / "home"
     legacy = home / ".codex" / "mem-bridge"
@@ -204,12 +185,9 @@ def test_defaults_ignore_codex_home_and_legacy_bridge_directory(tmp_path: Path, 
     for name in (
         "AGENT_MEMORY_BRIDGE_HOME",
         "AGENT_MEMORY_BRIDGE_CONFIG",
-        "AGENT_MEMORY_BRIDGE_PROFILE_SOURCE_ROOT",
-        "COLE_SOURCE_ROOT",
     ):
         monkeypatch.delenv(name, raising=False)
 
     assert resolve_bridge_home() == home / ".local" / "share" / "agent-memory-bridge"
     assert resolve_config_path() == home / ".config" / "agent-memory-bridge" / "config.toml"
-    assert resolve_profile_source_root() == home / ".config" / "agent-memory-bridge" / "profile-source"
     assert not hasattr(bridge_paths, "resolve_codex_home")

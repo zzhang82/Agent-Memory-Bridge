@@ -38,12 +38,6 @@ Run the stdio smoke test:
 python ./scripts/verify_stdio.py
 ```
 
-Run the health check:
-
-```bash
-python ./scripts/run_healthcheck.py --report-path ./.runtime/healthcheck-report.json
-```
-
 ## Project Shape
 
 - Keep the core bridge small.

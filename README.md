@@ -281,7 +281,7 @@ Code tells AMB what the repository contains. A confirmed decision tells it why. 
 
 Refreshing repository facts leaves stored decisions unchanged. Explore is CLI-only. It is not an extra MCP tool.
 
-`doctor` and `verify` check server prerequisites. They do not prove that a client loaded its MCP config. `first-run` is optional guided help, not the first-win path. Historical Codex observations from the v0.35 line are in [First-win acceptance](docs/FIRST-WIN-ACCEPTANCE.md).
+`doctor` and `verify` check server prerequisites. They do not prove that a client loaded its MCP config. `first-run` is optional guided help, not the first-win path.
 
 </details>
 
@@ -316,7 +316,6 @@ Do not treat memory as a prompt trash can for linter errors, directory conventio
 |---|---|
 | [Glossary](docs/GLOSSARY.md) | Plain-words feature names mapped to exact code, JSON, and MCP wire terms |
 | [First-win demo](examples/demo/README.md) | The local two-process recording, and the older coordination demo |
-| [First-win acceptance](docs/FIRST-WIN-ACCEPTANCE.md) | Historical Codex observation from the v0.35 line |
 | [Architecture](docs/ARCHITECTURE.md) | System shape and data flow |
 | [Authority model](docs/AUTHORITY-CONTRACT.md) | Durable authority, derived views, correction, and audit rules |
 | [Knowledge Explorer](docs/KNOWLEDGE-EXPLORER.md) | Human-first read-only project view |

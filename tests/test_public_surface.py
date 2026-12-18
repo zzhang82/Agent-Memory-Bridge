@@ -42,9 +42,6 @@ def test_public_surface_check_repository_passes() -> None:
         str(Path("benchmark/v0.21-governed-change-manifest.json")),
         str(Path("docs/ARCHITECTURE.md")),
         str(Path("docs/v0.20-clean-room-proof.md")),
-        str(Path("docs/v0.27.2-announcement.md")),
-        str(Path("docs/v0.27.3-announcement.md")),
-        str(Path("docs/v0.27.4-announcement.md")),
         str(Path("examples/diagrams/amb-overview.svg")),
         str(Path("examples/diagrams/v0.22-shared-memory-hero.png")),
         str(Path("llms-install.md")),
@@ -58,11 +55,6 @@ def test_public_surface_keeps_only_retained_versioned_history() -> None:
 
     assert versioned_public_docs == {
         Path("docs/v0.20-clean-room-proof.md"),
-        Path("docs/v0.27.2-announcement.md"),
-        Path("docs/v0.27.3-announcement.md"),
-        Path("docs/v0.27.4-announcement.md"),
-        Path("docs/v0.31.1-announcement.md"),
-        Path("docs/v0.32.0-announcement.md"),
         Path("docs/v0.32-release-proof.md"),
     }
 

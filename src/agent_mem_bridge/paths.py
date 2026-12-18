@@ -26,10 +26,6 @@ def _default_bridge_home() -> Path:
     return _default_neutral_bridge_home()
 
 
-def _default_profile_source_root() -> Path:
-    return _default_neutral_config_root() / "profile-source"
-
-
 def resolve_config_path() -> Path:
     raw = _first_env("AGENT_MEMORY_BRIDGE_CONFIG")
     if raw:
@@ -168,21 +164,6 @@ def _resolve_optional_env_str(*names: str) -> str | None:
 
 def resolve_bridge_home() -> Path:
     return _resolve_path("AGENT_MEMORY_BRIDGE_HOME", ("bridge", "home"), _default_bridge_home)
-
-
-def resolve_profile_source_root() -> Path:
-    raw = _first_env("AGENT_MEMORY_BRIDGE_PROFILE_SOURCE_ROOT", "COLE_SOURCE_ROOT")
-    if raw:
-        return Path(raw).expanduser()
-
-    configured = _config_value("profile", "source_root")
-    if not isinstance(configured, str) or not configured.strip():
-        # Legacy compatibility for older live configs that still use [cole].
-        configured = _config_value("cole", "source_root")
-    if isinstance(configured, str) and configured.strip():
-        return _resolve_config_path_value(configured.strip())
-
-    return _default_profile_source_root()
 
 
 def resolve_profile_namespace() -> str:

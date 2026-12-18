@@ -35,7 +35,6 @@ PUBLIC_DOC_PATHS = (
     Path("docs/CONTEXT-ASSEMBLY.md"),
     Path("docs/HARNESS-DESIGN.md"),
     Path("docs/INTEGRATIONS.md"),
-    Path("docs/FIRST-WIN-ACCEPTANCE.md"),
     Path("docs/GLOSSARY.md"),
     Path("docs/MEMORY-TAXONOMY.md"),
     Path("docs/MEMORY-HYGIENE.md"),
@@ -46,11 +45,6 @@ PUBLIC_DOC_PATHS = (
     Path("docs/RUN-CONSOLIDATION.md"),
     Path("docs/v0.20-clean-room-proof.md"),
     Path("docs/MCP-2026-COMPATIBILITY.md"),
-    Path("docs/v0.27.2-announcement.md"),
-    Path("docs/v0.27.3-announcement.md"),
-    Path("docs/v0.27.4-announcement.md"),
-    Path("docs/v0.31.1-announcement.md"),
-    Path("docs/v0.32.0-announcement.md"),
     Path("docs/v0.32-release-proof.md"),
     Path("examples/README.md"),
     Path("examples/demo/before-after-gotcha.cast.md"),
@@ -132,7 +126,6 @@ PUBLIC_CORE_NOTES = (
 )
 
 PRIVATE_LAB_NOTES = (
-    "profile migration and cutover helpers",
     "operator-specific startup doctrine and local rollout notes",
     "archived release framing and planning notes",
     "local replay / belief-lab tooling that is not part of the public product story",
