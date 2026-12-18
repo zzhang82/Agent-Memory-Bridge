@@ -1,5 +1,5 @@
 name: Agent Memory Bridge decision check
-description: Comment on a pull request when it touches files that a recorded project decision forbids or applies to.
+description: Comment on a pull request when it breaks a recorded project decision, like adding package-lock.json after choosing pnpm.
 author: zzhang82
 branding:
   icon: book-open

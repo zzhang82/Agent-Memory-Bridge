@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="assets/amb-hero.png" alt="Agent Memory Bridge — 跨会话、跨工具都保持最新的项目决策" width="100%" />
+  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-before-after.zh-CN.png" alt="没有 AMB 时，新会话读到 CLAUDE.md 里两条冲突的规则，照旧规则写了代码。有 AMB 时，你的改动替换了旧规则，下一个会话按当前规则写。" width="100%" />
 </p>
 
 <h1 align="center">Agent Memory Bridge</h1>
 
-<p align="center"><strong>让 agent 记住为什么，也忘掉你推翻过的。</strong></p>
+<p align="center"><strong>你早就改了的规则，编码 agent 还在照旧执行。AMB 让它停下来。</strong></p>
 
 <p align="center">
-  一条决策和它的理由只存一次。之后在 Claude Code、Cursor 或 Codex 里的每一次会话，拿回的都是当前版本。<br />
-  你改了主意，旧规则就不会再冒出来。
+  一条决策和它的理由，跟 agent 说一次就行。之后在 Claude Code、Cursor 或 Codex 里的每次会话，拿到的都是当前版本。<br />
+  你改了主意，旧规则不会再回来。PR 违反了某条决策，AMB 会直接指出来。
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="https://frankzhang.ca/amb">在线演示</a>（英文） · <a href="docs/COMPARISON.md">对比</a>（英文）</p>
@@ -22,13 +22,26 @@
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB.svg" alt="Python 3.11+" /></a>
 </p>
 
-## 要解决的问题
+**在 Claude Code 里安装**（两条命令，不用注册账号）：
 
-编码 agent 会忘记代码*为什么*是现在这样。于是你把规则写下来：写进 `CLAUDE.md`、写进某个记忆工具、或者在聊天里说一遍。
+```text
+/plugin marketplace add zzhang82/Agent-Memory-Bridge
+/plugin install amb@agent-memory-bridge
+```
 
-然后决策变了。旧规则还在，和新规则摆在一起，agent 先看到哪条就按哪条做。大多数 agent 记忆工具会让情况更糟：它们只往里加事实，很少让旧的退场。
+Cursor、Codex 和其他客户端：见[快速上手](#快速上手)。
 
-AMB 只保存一份简短的**已确认决策清单，每条都带理由**。决策变了，新的会**替换**旧的。新会话拿回的只有现在成立的规则，并且说得出为什么。
+## 现在就能做到的
+
+- **记住你定了什么，以及为什么。** 说一句 *"我们用 pnpm 不用 npm，因为 lockfile 漂移把 CI 搞挂过"*，agent 就把它和你的原话一起存下，并用一句话告诉你。不会弹确认。
+- **你改主意，旧规则就退场。** 新决策替换旧的。只有当你说的和已存的决策冲突时，agent 才问你一次。下个会话只拿到一个答案。
+- **所有工具共用一份记忆。** Claude Code、Cursor、Codex、Cline、VS Code 和 OpenCode 共用一个本地 SQLite 存储，数据不离开你的机器。
+- **检查你的 PR。** GitHub Action 会在 PR 新增了某条决策禁止的文件时留言，附上理由。
+- **从你已经写好的规则开始。** `decisions import` 把 `CLAUDE.md`、`AGENTS.md` 和 ADR 里的规则变成决策。
+
+## 为什么不直接用 CLAUDE.md？
+
+构建和测试命令继续放在 `CLAUDE.md`。但规则文件只会越写越长：决策变了，旧的那行还在，除非你自己找出来删掉；理由很少写下来；每个工具读自己的文件；也没人拿它去检查 PR。AMB 管的是会变的决策：新的替换旧的，在每个工具里、在 PR 审查里都一样生效。和 Claude Code 自带记忆、mem0、claude-mem 的完整对比见[和其他方案的对比](#和其他方案的对比)。
 
 ## 60 秒看效果
 
@@ -59,9 +72,9 @@ Old rule returned: no
 冷启动的第三个会话用大白话提问，只拿到一个答案：当前规则、它的理由，以及它替换掉的是哪一条。
 
 <p align="center">
-  <a href="https://frankzhang.ca/amb"><img src="assets/readme-loop-v2.gif" alt="一次 AMB MCP 会话的回放：会话 1 存下一条带理由和来源的决策，会话结束，冷启动的会话 2 召回同一条记录，lineage 完整，recheck 为 current。" width="880" /></a>
+  <a href="https://frankzhang.ca/amb"><img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/readme-loop-v2.gif" alt="一次 AMB MCP 会话的回放：会话 1 存下一条带理由和来源的决策，会话结束，冷启动的会话 2 召回同一条记录，lineage 完整，recheck 为 current。" width="880" /></a>
 </p>
-<p align="center"><a href="https://frankzhang.ca/amb"><strong>在浏览器里试一下 → frankzhang.ca/amb</strong></a>（页面为英文） · <a href="assets/readme-loop-v2.mp4">MP4</a></p>
+<p align="center"><a href="https://frankzhang.ca/amb"><strong>在浏览器里试一下 → frankzhang.ca/amb</strong></a>（页面为英文） · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/assets/readme-loop-v2.mp4">MP4</a></p>
 
 ## 快速上手
 
@@ -107,6 +120,7 @@ args = ["agent-memory-bridge", "serve"]
 - Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
 - When I state a decision ("from now on X, because Y"), `recall` the topic first. If nothing conflicts, `store` it right away as `record_type: decision`, `claim: ...`, `reason: ...` with my words as the source; don't ask. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
 - If it replaces or contradicts a current decision, ask me once, then call `revise` on the old record instead of storing a second one.
+- After a `store` or `revise`, tell me in one line what you saved or replaced.
 - Store a gotcha only after you reproduced and fixed it. Never store your own guesses.
 ```
 
@@ -167,7 +181,7 @@ AMB 只存你说过的话和复现过的坑，每条都带来源。agent 不存�
 1. **决策与规则**：一条已确认的决策和它的理由，让下一次会话知道代码*为什么*这样写。
 2. **替换过时决策**：被替换的规则默认不再浮出，但保留在变更历史里。
 3. **带超时的 agent 交接**：一个工作进程认领短期交接项，避免并行 agent 争抢同一任务。
-4. **工作运行记录与回执**：记录多步任务进展、验证结果，以及哪些记忆曾被展示的回执。
+4. **工作运行记录与回执**（需设置 `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` 开启）：记录多步任务进展、验证结果，以及哪些记忆曾被展示的回执。
 5. **客户端配置与提醒**：`connect` 一键配置 Claude Code、Cursor、Codex、Cline 和 VS Code 并检查连接；`triggers install` 安装各客户端的提醒。
 
 如果你在阅读 Python 源码或原始 MCP JSON，请参阅[日常用语与代码术语对照表](docs/GLOSSARY.md)了解精确的代码与协议字段名（如 `namespace`、`supersedes`、`signal`、`lease_seconds`、`episode`、`attestation`）。
