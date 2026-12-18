@@ -1289,7 +1289,7 @@ def complete_run(
     )
 
 
-_PUBLIC_TOOL_HANDLERS: tuple[Callable[..., dict[str, Any]], ...] = (
+_PUBLIC_TOOL_HANDLERS = (
     store,
     recall,
     browse,
@@ -1304,7 +1304,7 @@ _PUBLIC_TOOL_HANDLERS: tuple[Callable[..., dict[str, Any]], ...] = (
     extend_signal_lease,
     ack_signal,
 )
-_RUN_LEDGER_TOOL_HANDLERS: tuple[Callable[..., dict[str, Any]], ...] = (
+_RUN_LEDGER_TOOL_HANDLERS = (
     begin_run,
     record_run_event,
     get_run,
@@ -1384,7 +1384,9 @@ def create_mcp_server(
         middleware=[ProtocolObservabilityMiddleware()],
         run_ledger=run_ledger,
     )
-    handlers = _PUBLIC_TOOL_HANDLERS + (_RUN_LEDGER_TOOL_HANDLERS if run_ledger else ())
+    handlers: tuple[Callable[..., dict[str, Any]], ...] = _PUBLIC_TOOL_HANDLERS + (
+        _RUN_LEDGER_TOOL_HANDLERS if run_ledger else ()
+    )
     for handler in handlers:
         server.tool(structured_output=True)(_surface_validation_error(handler))
     return server
