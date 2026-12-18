@@ -10,7 +10,7 @@ _CURRENT_RELEASE_MARKERS = (
     "PyPI Trusted Publishing",
     "GitHub OIDC",
     "schema remains v12",
-    "exactly 17 tools",
+    "13 public MCP tools by default",
     "no MCP tool #18",
     "no automatic learning",
 )
