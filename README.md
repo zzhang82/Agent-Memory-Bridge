@@ -7,8 +7,8 @@
 <p align="center"><strong>Your coding agent keeps following rules you already changed. AMB makes it stop.</strong></p>
 
 <p align="center">
-  Tell your agent a decision once, with the reason. Every later session in Claude Code, Cursor or Codex gets the current version.<br />
-  Change your mind, and the old rule never comes back. Open a pull request that breaks a decision, and AMB says so.
+  AMB is a decision log for coding agents. Each decision keeps its reason. A new decision supersedes the old one.<br />
+  Claude Code, Cursor and Codex read the same current log, and the GitHub Action checks every pull request against it.
 </p>
 
 <p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Live demo</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
@@ -33,15 +33,21 @@ Cursor, Codex and other clients: [Quickstart](#quickstart).
 
 ## What it does today
 
-- **Remembers what you decided, and why.** Say *"we use pnpm, not npm, because lockfile drift broke CI"*. The agent saves it with your words as the source and tells you in one line. No confirm prompts.
-- **Drops the old rule when you change your mind.** The new decision replaces the old one. The agent asks once, only when you contradict something already saved. Next session, there is one answer.
-- **One memory for every tool.** Claude Code, Cursor, Codex, Cline, VS Code and OpenCode share one local SQLite store. Nothing leaves your machine.
-- **Checks your pull requests.** A GitHub Action comments when a PR adds a file a decision forbids, with the reason.
-- **Starts from what you already wrote.** `decisions import` turns the rules in your `CLAUDE.md`, `AGENTS.md` and ADRs into decisions.
+Each of these works in the current release:
+
+- **It records what you decided, and why.** Say *"we use pnpm, not npm, because lockfile drift broke CI"*. The agent saves the decision with your words as the source and tells you in one line. It does not ask you to confirm.
+- **It drops the old rule when you change your mind.** The new decision supersedes the old one. The agent asks you once, and only when a new decision contradicts a saved one. The next session gets one answer.
+- **It gives every tool the same log.** Claude Code, Cursor, Codex, Cline, VS Code, and OpenCode read one local SQLite store. With the default local setup, nothing leaves your machine.
+- **It checks your pull requests.** The GitHub Action comments when a pull request adds a file that a decision forbids, and it quotes the reason.
+- **It starts from what you already wrote.** `decisions import` turns the rules in your `CLAUDE.md`, `AGENTS.md`, and ADRs into decisions.
 
 ## Why not just CLAUDE.md?
 
-Keep it for how to build and test. But a rules file only grows: when a decision changes, the old line stays until you find it, the reason is rarely written down, each tool reads its own file, and nobody checks a pull request against it. AMB keeps the decisions that change, replaces the old one, and works the same in every tool and in PR review. Full comparison with Claude Code auto memory, mem0 and claude-mem: [How it compares](#how-it-compares).
+Keep `CLAUDE.md` for how to build and test. Decisions are different, because they change.
+
+When a decision changes, a rules file keeps the old line until you find it and delete it. The reason is rarely written down. Each tool reads its own file, and no one checks a pull request against it.
+
+AMB keeps decisions the way an [architecture decision record](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) does. A reversed decision is marked superseded, stays in the history, and is no longer returned as current. Your agent reads the log in every tool, and the GitHub Action reads it on every pull request. For a comparison with Claude Code auto memory, mem0, and claude-mem, see [How it compares](#how-it-compares).
 
 ## See it in 60 seconds
 
