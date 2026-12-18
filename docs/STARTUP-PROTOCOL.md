@@ -53,8 +53,10 @@ The project-level layer should stay small and answer only:
 
 ## Writeback Rule
 
-At the end of meaningful work:
+Write as it happens, not as an end-of-session batch:
 
+- store a decision the user states, with their words as the source; ask once only when it replaces or contradicts a current decision, then `revise`
+- store a gotcha once it is reproduced and fixed; never store the agent's own guesses
 - write durable global lessons into the active global operating namespace
 - write project-specific memory into `project:<workspace>`
 - keep records machine-readable and compact

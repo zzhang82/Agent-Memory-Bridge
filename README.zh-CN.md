@@ -105,8 +105,9 @@ args = ["agent-memory-bridge", "serve"]
 ```markdown
 ## Project decisions (Agent Memory Bridge)
 - Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
-- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
-- When I change a decision, call `revise` on the old record instead of storing a second one.
+- When I state a decision ("from now on X, because Y"), `recall` the topic first. If nothing conflicts, `store` it right away as `record_type: decision`, `claim: ...`, `reason: ...` with my words as the source; don't ask. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
+- If it replaces or contradicts a current decision, ask me once, then call `revise` on the old record instead of storing a second one.
+- Store a gotcha only after you reproduced and fixed it. Never store your own guesses.
 ```
 
 想用 hook 自动提醒、而不是写在规则文件里？用 `triggers install <client>`，见[进阶用法](#进阶用法)。
@@ -153,13 +154,13 @@ jobs:
 
 | | `CLAUDE.md` / 规则文件 | Claude Code auto memory | mem0 / OpenMemory | claude-mem | **AMB** |
 |---|---|---|---|---|---|
-| 谁决定记什么 | 你，手动改文件 | Claude 自己 | LLM 自动抽取 | 自动记录整个会话 | **你确认，agent 存** |
+| 谁决定记什么 | 你，手动改文件 | Claude 自己 | LLM 自动抽取 | 自动记录整个会话 | **你说了算，agent 直接存，冲突才问** |
 | 决策变了怎么办 | 手动改；两条冲突时 agent 可能随便挑一条 | 提醒 Claude 合并或删掉过时笔记 | 只增不改，旧的一直在 | 没有说明 | **`revise` 替换，旧规则不再被召回，历史保留** |
 | 规则带不带理由 | 看你写没写 | 有时候 | 不带 | 在摘要里 | **总是带：claim + reason + 来源** |
 | Claude Code、Cursor、Codex 共用 | 每个工具一份文件 | 只有 Claude Code | 可以，走 MCP | 以 Claude Code 为主 | **可以，一个本地存储走 MCP** |
 | 存在哪 | 你的仓库 | `~/.claude` | 云端，或自建 Docker | 本地 SQLite | **本地 SQLite，不用账号** |
 
-AMB 从不自己写入。这是刻意的：没经过你确认的东西不会进去，所以召回结果很短，以后也不用清理。
+AMB 只存你说过的话和复现过的坑，每条都带来源。agent 不存自己的猜测，只有新决策要替换旧决策时才问你一次。这是刻意的：召回结果很短，以后也不用清理。
 
 ## 还能做什么
 

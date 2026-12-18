@@ -105,8 +105,9 @@ Skip this step if you installed the Claude Code plugin; its hooks do it. An MCP 
 ```markdown
 ## Project decisions (Agent Memory Bridge)
 - Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions; each one includes its reason.
-- When I confirm a decision ("we'll do X because Y"), `store` it as `record_type: decision`, `claim: ...`, `reason: ...`. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
-- When I change a decision, call `revise` on the old record instead of storing a second one.
+- When I state a decision ("from now on X, because Y"), `recall` the topic first. If nothing conflicts, `store` it right away as `record_type: decision`, `claim: ...`, `reason: ...` with my words as the source; don't ask. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
+- If it replaces or contradicts a current decision, ask me once, then call `revise` on the old record instead of storing a second one.
+- Store a gotcha only after you reproduced and fixed it. Never store your own guesses.
 ```
 
 Want the reminder wired into hooks instead of a rules file? `triggers install <client>` does that; see [Going further](#going-further).
@@ -153,13 +154,13 @@ Before you push, `agent-memory-bridge decisions check --base origin/main` prints
 
 | | `CLAUDE.md` / rules files | Claude Code auto memory | mem0 / OpenMemory | claude-mem | **AMB** |
 |---|---|---|---|---|---|
-| Who decides what is kept | You, by editing a file | Claude | An LLM extracts facts | Automatic capture of every session | **You confirm; the agent stores** |
+| Who decides what is kept | You, by editing a file | Claude | An LLM extracts facts | Automatic capture of every session | **You say it; the agent stores it and asks only on a conflict** |
 | When a decision changes | Edit by hand; if two rules conflict the agent may pick either | Claude is asked to merge or drop stale notes | New facts are added; old ones stay | Not documented | **`revise` replaces it; the old rule is no longer recalled, history is kept** |
 | Reason kept with the rule | If you write it | Sometimes | No | In summaries | **Always: claim + reason + source** |
 | Shared across Claude Code, Cursor, Codex | One file per tool | Claude Code only | Yes, over MCP | Claude Code first | **Yes, one local store over MCP** |
 | Where it lives | Your repo | `~/.claude` | Hosted, or self-hosted Docker | Local SQLite | **Local SQLite, no account** |
 
-AMB never writes on its own. That is on purpose: nothing goes in that you did not confirm, so recall stays short and nothing has to be cleaned up later.
+AMB keeps only what you said and pitfalls that were reproduced, each with its source. The agent does not store its own guesses, and it asks you only when a new decision would replace an old one. That is on purpose: recall stays short and nothing has to be cleaned up later.
 
 ## What else it does
 

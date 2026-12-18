@@ -28,7 +28,7 @@ TriggerMoment = Literal[
     "first_write",
     "repeated_failure",
     "subagent_handoff",
-    "session_stop",
+    "decision_stated",
 ]
 
 TRIGGER_MOMENTS: tuple[TriggerMoment, ...] = (
@@ -37,7 +37,7 @@ TRIGGER_MOMENTS: tuple[TriggerMoment, ...] = (
     "first_write",
     "repeated_failure",
     "subagent_handoff",
-    "session_stop",
+    "decision_stated",
 )
 SUPPORTED_TRIGGER_CLIENTS: tuple[TriggerClient, ...] = (*SUPPORTED_CONNECTOR_CLIENTS, "opencode")
 _TRIGGER_CLIENT_ALIASES: dict[str, TriggerClient] = {
@@ -92,10 +92,10 @@ TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str
             "host_event": "PreToolUse (Task|Agent)",
             "output_field": "hookSpecificOutput.additionalContext",
         },
-        "session_stop": {
+        "decision_stated": {
             "support": "native_hook",
-            "host_event": "Stop (stop_hook_active guard)",
-            "output_field": "decision=block, reason",
+            "host_event": "UserPromptSubmit",
+            "output_field": "hookSpecificOutput.additionalContext",
         },
     },
     "cursor": {
@@ -124,10 +124,10 @@ TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str
             "host_event": "sessionStart rules (subagentStart is allow/deny only)",
             "output_field": "additional_context (at sessionStart)",
         },
-        "session_stop": {
-            "support": "native_hook",
-            "host_event": "stop (loop_limit=1, loop_count==0)",
-            "output_field": "followup_message",
+        "decision_stated": {
+            "support": "deferred_hook",
+            "host_event": "beforeSubmitPrompt -> next postToolUse",
+            "output_field": "additional_context (on next postToolUse)",
         },
     },
     "codex": {
@@ -156,10 +156,10 @@ TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str
             "host_event": "AGENTS.md managed trigger block",
             "output_field": "instruction_block",
         },
-        "session_stop": {
+        "decision_stated": {
             "support": "trust_gated_hook",
-            "host_event": "Stop (stop_hook_active guard, requires /hooks trust)",
-            "output_field": "decision=block, reason",
+            "host_event": "UserPromptSubmit (requires /hooks trust)",
+            "output_field": "hookSpecificOutput.additionalContext",
         },
     },
     "vscode": {
@@ -188,10 +188,10 @@ TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str
             "host_event": "subagentStart",
             "output_field": "additionalContext",
         },
-        "session_stop": {
-            "support": "native_hook",
-            "host_event": "agentStop",
-            "output_field": "additionalContext",
+        "decision_stated": {
+            "support": "deferred_hook",
+            "host_event": "userPromptSubmitted (stdout ignored) -> next preToolUse/postToolUse",
+            "output_field": "additionalContext (on next tool event)",
         },
     },
     "cline": {
@@ -220,7 +220,7 @@ TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str
             "host_event": ".clinerules/amb-triggers.md & .cline/rules/amb-triggers.md",
             "output_field": "instruction_block",
         },
-        "session_stop": {
+        "decision_stated": {
             "support": "instruction_rule",
             "host_event": ".clinerules/amb-triggers.md & .cline/rules/amb-triggers.md",
             "output_field": "instruction_block",
@@ -252,10 +252,10 @@ TRIGGER_CAPABILITY_MATRIX: dict[TriggerClient, dict[TriggerMoment, dict[str, str
             "host_event": "tool.execute.before (task)",
             "output_field": "system[] / tool.execute.after output",
         },
-        "session_stop": {
-            "support": "instruction_rule",
-            "host_event": "AGENTS.md managed trigger block (session.idle cannot block stop)",
-            "output_field": "instruction_block",
+        "decision_stated": {
+            "support": "native_hook",
+            "host_event": "chat.message -> experimental.chat.system.transform",
+            "output_field": "system[]",
         },
     },
 }
@@ -264,6 +264,12 @@ _INTENT_RE = re.compile(
     r"为什么|为啥|之前|上次|以前|历史|规范|约定|决策|报错|跑不通|失败|崩|回归|继续|接着|"
     r"\bwhy\b|\bprevious(?:ly)?\b|\blast time\b|\bgotcha|\bconvention|\bdecision|"
     r"\bresume\b|\bpick ?up\b|\bregression\b|\bcrash|\berror\b|\bfail",
+    re.IGNORECASE,
+)
+_DECISION_RE = re.compile(
+    r"以后|今后|从现在起|从今天起|一律|统一用|不要再|别再|不再用|决定用|决定改|决定不|"
+    r"\bfrom now on\b|\bgoing forward\b|\balways use\b|\bnever use\b|\bstop using\b|"
+    r"\bno longer use\b|\bwe(?:'ve| have)? decided\b|\bdon't ever\b",
     re.IGNORECASE,
 )
 _SHELL_WRITE_RE = re.compile(r"\bsed\s+-i|\btee\b|(?<![0-9&<])>>?\s*(?!/dev/null|&)[^\s|;&]|\b(?:cp|mv|touch)\s")
@@ -289,7 +295,6 @@ _WRITE_TOOLS = frozenset(
 _SHELL_TOOLS = frozenset({"Bash", "Shell", "Terminal", "runInTerminal", "bash"})
 _SUBAGENT_TOOLS = frozenset({"Task", "Agent", "runSubagent", "task"})
 _AMB_READ_OPS = ("recall", "browse", "stats")
-_AMB_WRITE_OPS = ("store", "revise", "annotate")
 
 
 def build_trigger_matrix_report(client: str | None = None) -> dict[str, Any]:
@@ -323,7 +328,7 @@ def render_trigger_matrix_markdown(report: Mapping[str, Any]) -> str:
         "",
         "Support levels: `native_hook`, `deferred_hook`, `trust_gated_hook`, `instruction_rule`.",
         "",
-        "| Client | `session_start` | `prompt_intent` | `first_write` | `repeated_failure` | `subagent_handoff` | `session_stop` |",
+        "| Client | `session_start` | `prompt_intent` | `first_write` | `repeated_failure` | `subagent_handoff` | `decision_stated` |",
         "|---|---|---|---|---|---|---|",
     ]
     matrix = report.get("matrix") or {}
@@ -400,13 +405,11 @@ def _state_file_path(bridge_home: Path, client: TriggerClient, session_id: str) 
 def _default_state() -> dict[str, Any]:
     return {
         "amb_reads": 0,
-        "amb_writes": 0,
-        "writes": 0,
         "tool_failures": 0,
         "write_reminded": False,
         "failure_reminded": False,
-        "consolidate_asked": False,
         "intent_pending": False,
+        "decision_pending": False,
     }
 
 
@@ -459,9 +462,6 @@ def _classify_amb_tool(tool_name: str, server_name: str = "", is_mcp_event: bool
     for op in _AMB_READ_OPS:
         if combined.endswith(op) or f"_{op}" in combined or f":{op}" in combined or f" {op}" in combined:
             return "read"
-    for op in _AMB_WRITE_OPS:
-        if combined.endswith(op) or f"_{op}" in combined or f":{op}" in combined or f" {op}" in combined:
-            return "write"
     return None
 
 
@@ -489,8 +489,57 @@ def _startup_rules_text(namespace: str) -> str:
         "(3) before the first file change if no recall happened yet; "
         "(4) after two failed attempts at the same fix: stop and recall gotchas; "
         "(5) before handing work to a subagent: include the namespace and recalled record IDs; "
-        "(6) at the end of work that changed files: list 0-3 writeback candidates and wait for user confirmation before storing."
+        "(6) when the user states a lasting project decision: recall the topic; if nothing current conflicts, "
+        "`store` it right away with the user's words as the source, without asking; if it replaces or contradicts "
+        "a recalled decision, ask once, then `revise`. Store a gotcha once you have reproduced and fixed it. "
+        "Do not store your own guesses."
     )
+
+
+def _intent_note(namespace: str) -> str:
+    return (
+        f"[amb-trigger] This prompt has history/bug/resume intent. Run one targeted `recall` (limit<=5) "
+        f"on `{namespace}` for related decisions or gotchas before answering or editing."
+    )
+
+
+def _decision_note(namespace: str) -> str:
+    return (
+        f"[amb-trigger] This prompt may state a lasting project decision. If it does, `recall` the topic on "
+        f"`{namespace}`. Nothing current conflicts: `store` it now with the user's words as the source, without "
+        "asking. It replaces or contradicts a recalled decision: ask the user once, then `revise`. "
+        "One-off edit instructions are not decisions."
+    )
+
+
+def _failure_note(namespace: str) -> str:
+    return (
+        f"[amb-trigger] Two failed tool attempts in this session. Stop and run one targeted `recall` "
+        f"on `{namespace}` for known gotchas before a third attempt. Once you have fixed it, `store` the cause "
+        "and fix as a gotcha without asking."
+    )
+
+
+def _prompt_notes(st: dict[str, Any], namespace: str) -> list[str]:
+    """Drain deferred prompt notes; a decision note already asks for a recall."""
+    notes: list[str] = []
+    if st.get("decision_pending"):
+        notes.append(_decision_note(namespace))
+    elif st.get("intent_pending"):
+        notes.append(_intent_note(namespace))
+    st["decision_pending"] = False
+    st["intent_pending"] = False
+    return notes
+
+
+def _mark_prompt(prompt: str) -> Any:
+    def _mark(st: dict[str, Any]) -> None:
+        if _DECISION_RE.search(prompt):
+            st["decision_pending"] = True
+        elif _INTENT_RE.search(prompt):
+            st["intent_pending"] = True
+
+    return _mark
 
 
 def run_trigger_hook(
@@ -573,11 +622,10 @@ def _handle_claude_or_codex(
 
     if event == "UserPromptSubmit":
         prompt = str(payload.get("prompt") or "")
+        if _DECISION_RE.search(prompt):
+            return _claude_context(event, _decision_note(namespace))
         if _INTENT_RE.search(prompt):
-            return _claude_context(
-                event,
-                f"[amb-trigger] This prompt has history/bug/resume intent. Run one targeted `recall` (limit<=5) on `{namespace}` for related decisions or gotchas before answering or editing.",
-            )
+            return _claude_context(event, _intent_note(namespace))
         return {}
 
     if event == "PreToolUse":
@@ -590,16 +638,12 @@ def _handle_claude_or_codex(
                 st["amb_reads"] = int(st.get("amb_reads", 0)) + 1
                 st["tool_failures"] = 0
                 return None
-            if amb_kind == "write":
-                st["amb_writes"] = int(st.get("amb_writes", 0)) + 1
-                return None
             if tool_name in _SUBAGENT_TOOLS:
                 return (
                     f"[amb-trigger] Before dispatching a subagent, pass namespace `{namespace}` "
                     "and any recalled AMB record IDs in the handoff prompt."
                 )
             if _is_real_file_write(tool_name, tool_input):
-                st["writes"] = int(st.get("writes", 0)) + 1
                 if not st.get("write_reminded"):
                     st["write_reminded"] = True
                     if int(st.get("amb_reads", 0)) == 0:
@@ -620,33 +664,11 @@ def _handle_claude_or_codex(
             st["tool_failures"] = int(st.get("tool_failures", 0)) + 1
             if int(st["tool_failures"]) >= 2 and not st.get("failure_reminded"):
                 st["failure_reminded"] = True
-                return (
-                    f"[amb-trigger] Two failed tool attempts in this session. Stop and run one targeted `recall` "
-                    f"on `{namespace}` for known gotchas before a third attempt."
-                )
+                return _failure_note(namespace)
             return None
 
         _, message = _update_session_state(bridge_home, client, session_id, _on_failure)
         return _claude_context(event, message) if message else {}
-
-    if event == "Stop":
-        if payload.get("stop_hook_active"):
-            return {}
-
-        def _on_stop(st: dict[str, Any]) -> str | None:
-            if st.get("consolidate_asked") or int(st.get("writes", 0)) == 0 or int(st.get("amb_writes", 0)) > 0:
-                return None
-            st["consolidate_asked"] = True
-            writes_count = int(st.get("writes", 0))
-            return (
-                f"[amb-trigger consolidate] This session made {writes_count} file write(s) and no AMB writeback. "
-                "List 0-3 writeback candidates (confirmed decision, reproduced gotcha, or changed fact to `revise`), "
-                f"each with claim, reason/trigger, and `{namespace}`. Skip linter-enforceable rules and transcripts. "
-                "Do NOT store anything until the user confirms."
-            )
-
-        _, reason = _update_session_state(bridge_home, client, session_id, _on_stop)
-        return {"decision": "block", "reason": reason} if reason else {}
 
     return {}
 
@@ -662,13 +684,7 @@ def _handle_cursor(
         return {"additional_context": _startup_rules_text(namespace)}
 
     if event == "beforeSubmitPrompt":
-        prompt = str(payload.get("prompt") or "")
-        if _INTENT_RE.search(prompt):
-
-            def _mark_intent(st: dict[str, Any]) -> None:
-                st["intent_pending"] = True
-
-            _update_session_state(bridge_home, "cursor", session_id, _mark_intent)
+        _update_session_state(bridge_home, "cursor", session_id, _mark_prompt(str(payload.get("prompt") or "")))
         return {"continue": True}
 
     if event in {"postToolUse", "afterMCPExecution"}:
@@ -683,10 +699,7 @@ def _handle_cursor(
                 st["amb_reads"] = int(st.get("amb_reads", 0)) + 1
                 st["tool_failures"] = 0
                 st["intent_pending"] = False
-            elif amb_kind == "write":
-                st["amb_writes"] = int(st.get("amb_writes", 0)) + 1
             elif event == "postToolUse" and _is_real_file_write(tool_name, tool_input):
-                st["writes"] = int(st.get("writes", 0)) + 1
                 if not st.get("write_reminded"):
                     st["write_reminded"] = True
                     if int(st.get("amb_reads", 0)) == 0:
@@ -694,12 +707,8 @@ def _handle_cursor(
                             f"[amb-trigger] First file change this session and no AMB recall yet. "
                             f"Before further edits, run one targeted `recall` on `{namespace}` for decisions or gotchas."
                         )
-            if event == "postToolUse" and st.get("intent_pending") and amb_kind != "read":
-                st["intent_pending"] = False
-                notes.append(
-                    f"[amb-trigger] The current request has history/bug/resume intent. "
-                    f"Run one targeted `recall` (limit<=5) on `{namespace}` for related decisions or gotchas."
-                )
+            if event == "postToolUse" and amb_kind != "read":
+                notes.extend(_prompt_notes(st, namespace))
             return notes
 
         _, notes = _update_session_state(bridge_home, "cursor", session_id, _on_post_tool)
@@ -713,32 +722,11 @@ def _handle_cursor(
             st["tool_failures"] = int(st.get("tool_failures", 0)) + 1
             if int(st["tool_failures"]) >= 2 and not st.get("failure_reminded"):
                 st["failure_reminded"] = True
-                return (
-                    f"[amb-trigger] Two failed tool attempts in this session. Stop and run one targeted `recall` "
-                    f"on `{namespace}` for known gotchas before a third attempt."
-                )
+                return _failure_note(namespace)
             return None
 
         _, note = _update_session_state(bridge_home, "cursor", session_id, _on_cursor_failure)
         return {"additional_context": note} if note else {}
-
-    if event == "stop":
-        if int(payload.get("loop_count") or 0) > 0:
-            return {}
-
-        def _on_cursor_stop(st: dict[str, Any]) -> str | None:
-            if st.get("consolidate_asked") or int(st.get("writes", 0)) == 0 or int(st.get("amb_writes", 0)) > 0:
-                return None
-            st["consolidate_asked"] = True
-            writes_count = int(st.get("writes", 0))
-            return (
-                f"[amb-trigger consolidate] This session made {writes_count} file change(s) and no AMB writeback. "
-                "List 0-3 writeback candidates (confirmed decision, reproduced gotcha, or changed fact to `revise`), "
-                f"each with claim, reason/trigger, and `{namespace}`. Do NOT store anything until the user confirms."
-            )
-
-        _, followup = _update_session_state(bridge_home, "cursor", session_id, _on_cursor_stop)
-        return {"followup_message": followup} if followup else {}
 
     return {}
 
@@ -754,13 +742,7 @@ def _handle_vscode(
         return {"additionalContext": _startup_rules_text(namespace)}
 
     if event == "userPromptSubmitted":
-        prompt = str(payload.get("prompt") or "")
-        if _INTENT_RE.search(prompt):
-
-            def _mark_vs_intent(st: dict[str, Any]) -> None:
-                st["intent_pending"] = True
-
-            _update_session_state(bridge_home, "vscode", session_id, _mark_vs_intent)
+        _update_session_state(bridge_home, "vscode", session_id, _mark_prompt(str(payload.get("prompt") or "")))
         return {}
 
     if event == "subagentStart":
@@ -783,10 +765,7 @@ def _handle_vscode(
                 st["amb_reads"] = int(st.get("amb_reads", 0)) + 1
                 st["tool_failures"] = 0
                 st["intent_pending"] = False
-            elif amb_kind == "write":
-                st["amb_writes"] = int(st.get("amb_writes", 0)) + 1
             elif _is_real_file_write(tool_name, tool_input):
-                st["writes"] = int(st.get("writes", 0)) + 1
                 if not st.get("write_reminded"):
                     st["write_reminded"] = True
                     if int(st.get("amb_reads", 0)) == 0:
@@ -794,39 +773,17 @@ def _handle_vscode(
                             f"[amb-trigger] First file write this session and no AMB recall yet. "
                             f"Run one targeted `recall` on `{namespace}` for decisions or gotchas."
                         )
-            if st.get("intent_pending") and amb_kind != "read":
-                st["intent_pending"] = False
-                notes.append(
-                    f"[amb-trigger] The current request has history/bug/resume intent. "
-                    f"Run one targeted `recall` (limit<=5) on `{namespace}` for related decisions or gotchas."
-                )
+            if amb_kind != "read":
+                notes.extend(_prompt_notes(st, namespace))
             if event == "postToolUse" and is_failure:
                 st["tool_failures"] = int(st.get("tool_failures", 0)) + 1
                 if int(st["tool_failures"]) >= 2 and not st.get("failure_reminded"):
                     st["failure_reminded"] = True
-                    notes.append(
-                        f"[amb-trigger] Two failed tool attempts in this session. Stop and run one targeted `recall` "
-                        f"on `{namespace}` for known gotchas before a third attempt."
-                    )
+                    notes.append(_failure_note(namespace))
             return notes
 
         _, notes = _update_session_state(bridge_home, "vscode", session_id, _on_vs_tool)
         return {"additionalContext": "\n".join(notes)} if notes else {}
-
-    if event == "agentStop":
-
-        def _on_vs_stop(st: dict[str, Any]) -> str | None:
-            if st.get("consolidate_asked") or int(st.get("writes", 0)) == 0 or int(st.get("amb_writes", 0)) > 0:
-                return None
-            st["consolidate_asked"] = True
-            writes_count = int(st.get("writes", 0))
-            return (
-                f"[amb-trigger consolidate] This session made {writes_count} file change(s) and no AMB writeback. "
-                "List 0-3 writeback candidates and wait for user confirmation before storing."
-            )
-
-        _, note = _update_session_state(bridge_home, "vscode", session_id, _on_vs_stop)
-        return {"additionalContext": note} if note else {}
 
     return {}
 
@@ -843,7 +800,7 @@ def render_managed_instruction_block(namespace: str = "project:<workspace>") -> 
             "3. **First file change of the session (when no recall happened yet)**: Call `recall` on the files or module you are changing.",
             "4. **Two failed attempts at the same fix**: Stop and call `recall` for known gotchas before a third attempt.",
             "5. **Before handing work to a subagent**: Pass the resolved `namespace` and recalled record IDs in the handoff.",
-            "6. **End of work that changed files**: List 0-3 writeback candidates (decision, reproduced gotcha, or `revise`) and wait for user confirmation before calling `store` or `revise`.",
+            "6. **The user states a lasting project decision**: `recall` the topic. If nothing current conflicts, `store` it right away with the user's words as the source, without asking. If it replaces or contradicts a recalled decision, ask once, then `revise`. Store a gotcha once you have reproduced and fixed it. Do not store your own guesses.",
             MANAGED_BLOCK_END,
         ]
     )
@@ -1064,8 +1021,27 @@ def _merge_claude_settings_hooks(settings_path: Path, cmd_str: str) -> str:
     _upsert_event("PreToolUse", "Edit|Write|NotebookEdit|MultiEdit|Bash")
     _upsert_event("PreToolUse", "Task|Agent")
     _upsert_event("PostToolUseFailure")
-    _upsert_event("Stop")
+    _drop_retired_hooks(hooks, "Stop", "trigger-hook --client claude-code")
     return json.dumps(data, indent=2) + "\n"
+
+
+def _drop_retired_hooks(hooks: dict[str, Any], event_name: str, marker: str) -> None:
+    """Remove AMB's own entries from a stop event that older installs registered."""
+    entries = hooks.get(event_name)
+    if not isinstance(entries, list):
+        return
+
+    def _ours(item: Any) -> bool:
+        if not isinstance(item, dict):
+            return False
+        commands = [item.get("command")] + [h.get("command") for h in (item.get("hooks") or []) if isinstance(h, dict)]
+        return any(marker in str(c or "") for c in commands)
+
+    kept = [item for item in entries if not _ours(item)]
+    if kept:
+        hooks[event_name] = kept
+    else:
+        hooks.pop(event_name, None)
 
 
 def _merge_cursor_hooks_json(hooks_path: Path, cmd_str: str) -> str:
@@ -1087,7 +1063,6 @@ def _merge_cursor_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         "postToolUse",
         "postToolUseFailure",
         "afterMCPExecution",
-        "stop",
     ):
         entries = hooks.setdefault(event_name, [])
         if not isinstance(entries, list):
@@ -1097,11 +1072,9 @@ def _merge_cursor_hooks_json(hooks_path: Path, cmd_str: str) -> str:
             for item in entries
             if not (isinstance(item, dict) and "trigger-hook --client cursor" in str(item.get("command") or ""))
         ]
-        entry: dict[str, Any] = {"command": cmd_str}
-        if event_name == "stop":
-            entry["loop_limit"] = 1
-        filtered.append(entry)
+        filtered.append({"command": cmd_str})
         hooks[event_name] = filtered
+    _drop_retired_hooks(hooks, "stop", "trigger-hook --client cursor")
 
     return json.dumps(data, indent=2) + "\n"
 
@@ -1118,7 +1091,7 @@ def _merge_codex_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         hooks = {}
         data["hooks"] = hooks
 
-    for event_name in ("SessionStart", "UserPromptSubmit", "Stop"):
+    for event_name in ("SessionStart", "UserPromptSubmit"):
         entries = hooks.setdefault(event_name, [])
         if not isinstance(entries, list):
             entries = []
@@ -1135,6 +1108,7 @@ def _merge_codex_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         ]
         filtered.append({"hooks": [{"type": "command", "command": cmd_str}]})
         hooks[event_name] = filtered
+    _drop_retired_hooks(hooks, "Stop", "trigger-hook --client codex")
 
     return json.dumps(data, indent=2) + "\n"
 
@@ -1157,7 +1131,6 @@ def _merge_vscode_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         "preToolUse",
         "postToolUse",
         "subagentStart",
-        "agentStop",
     ):
         entries = hooks.setdefault(event_name, [])
         if not isinstance(entries, list):
@@ -1169,6 +1142,7 @@ def _merge_vscode_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         ]
         filtered.append({"type": "command", "command": cmd_str})
         hooks[event_name] = filtered
+    _drop_retired_hooks(hooks, "agentStop", "trigger-hook --client vscode")
 
     return json.dumps(data, indent=2) + "\n"
 
@@ -1617,22 +1591,13 @@ def verify_client_triggers(
                     "ok": "additionalContext" in (handoff_out.get("hookSpecificOutput") or {}),
                 }
             )
-            stop_1 = run_trigger_hook(
+            decision_out = run_trigger_hook(
                 normalized,
-                {"hook_event_name": "Stop", "session_id": sid, "stop_hook_active": False},
+                {"hook_event_name": "UserPromptSubmit", "session_id": sid, "prompt": "From now on use pnpm."},
                 bridge_home=temp_home,
             )
-            stop_guard = run_trigger_hook(
-                normalized,
-                {"hook_event_name": "Stop", "session_id": sid, "stop_hook_active": True},
-                bridge_home=temp_home,
-            )
-            checks.append(
-                {
-                    "moment": "session_stop",
-                    "ok": stop_1.get("decision") == "block" and stop_guard == {},
-                }
-            )
+            decision_ctx = str((decision_out.get("hookSpecificOutput") or {}).get("additionalContext") or "")
+            checks.append({"moment": "decision_stated", "ok": "lasting project decision" in decision_ctx})
 
         elif normalized == "cursor":
             start_out = run_trigger_hook(
@@ -1677,17 +1642,22 @@ def verify_client_triggers(
             )
             checks.append({"moment": "repeated_failure", "ok": fail_1 == {} and "additional_context" in fail_2})
 
-            stop_1 = run_trigger_hook(
+            run_trigger_hook(
                 "cursor",
-                {"hook_event_name": "stop", "conversation_id": sid, "loop_count": 0},
+                {"hook_event_name": "beforeSubmitPrompt", "conversation_id": sid, "prompt": "From now on use pnpm."},
                 bridge_home=temp_home,
             )
-            stop_guard = run_trigger_hook(
+            decision_out = run_trigger_hook(
                 "cursor",
-                {"hook_event_name": "stop", "conversation_id": sid, "loop_count": 1},
+                {"hook_event_name": "postToolUse", "conversation_id": sid, "tool_name": "Read", "tool_input": {}},
                 bridge_home=temp_home,
             )
-            checks.append({"moment": "session_stop", "ok": "followup_message" in stop_1 and stop_guard == {}})
+            checks.append(
+                {
+                    "moment": "decision_stated",
+                    "ok": "lasting project decision" in str(decision_out.get("additional_context") or ""),
+                }
+            )
 
         elif normalized == "vscode":
             start_out = run_trigger_hook(
@@ -1739,12 +1709,22 @@ def verify_client_triggers(
             )
             checks.append({"moment": "subagent_handoff", "ok": "additionalContext" in sub_out})
 
-            stop_out = run_trigger_hook(
+            run_trigger_hook(
                 "vscode",
-                {"hook_event_name": "agentStop", "session_id": sid},
+                {"hook_event_name": "userPromptSubmitted", "session_id": sid, "prompt": "From now on use pnpm."},
                 bridge_home=temp_home,
             )
-            checks.append({"moment": "session_stop", "ok": "additionalContext" in stop_out})
+            decision_out = run_trigger_hook(
+                "vscode",
+                {"hook_event_name": "preToolUse", "session_id": sid, "toolName": "readFile", "toolArgs": {}},
+                bridge_home=temp_home,
+            )
+            checks.append(
+                {
+                    "moment": "decision_stated",
+                    "ok": "lasting project decision" in str(decision_out.get("additionalContext") or ""),
+                }
+            )
 
         checks.append(
             _verify_installed_hook_command(
