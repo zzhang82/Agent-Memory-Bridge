@@ -91,7 +91,7 @@ def test_readmes_use_v0381_release_identity() -> None:
     english = (ROOT / "README.md").read_text(encoding="utf-8")
     chinese = (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
     server_json = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
-    assert CURRENT == "0.41.0"
+    assert CURRENT == "0.42.0"
     assert f"Current package/source version: `{CURRENT}`." in english
     assert f"当前包/源码版本：`{CURRENT}`。" in chinese
     assert f"agent-memory-bridge=={CURRENT}" in english
@@ -118,15 +118,17 @@ def test_current_package_and_source_docs_use_published_identity() -> None:
     assert "GitHub Releases" in status
     assert f"agent-memory-bridge=={package_version}" in announcement
     assert "schema remains v12" in announcement
-    assert "exactly 17 tools" in announcement
+    assert "13 public MCP tools by default" in announcement
     assert "no MCP tool #18" in announcement
     assert "no automatic learning" in announcement
     contract = (ROOT / "docs/evidence/v0.35.0-lifecycle/CONTRACT.md").read_text(encoding="utf-8")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "v0.41.0 — Decision Import and Pull Request Decision Check" in announcement
+    assert "v0.42.0 — Store Without Asking, Smaller Tool Surface" in announcement
+    assert "v0.42.0 — Store Without Asking, Smaller Tool Surface" in changelog
+    assert "v0.42.0 source/release line" in changelog
+    assert "ghcr.io/zzhang82/agent-memory-bridge:0.42.0" in announcement
     assert "v0.41.0 — Decision Import and Pull Request Decision Check" in changelog
     assert "v0.41.0 source/release line" in changelog
-    assert "ghcr.io/zzhang82/agent-memory-bridge:0.41.0" in announcement
     assert "v0.40.0 — Claude Code Plugin, OpenCode Triggers, and uvx-Safe Connect" in changelog
     assert "v0.40.0 source/release line" in changelog
     assert "v0.39.1 — Connector, Trigger, and Operator CLI Fixes" in changelog
@@ -272,7 +274,7 @@ def test_current_release_announcement_is_publication_invariant_and_bounded() -> 
     assert "PyPI Trusted Publishing" in current
     assert "GitHub OIDC" in current
     assert "schema remains v12" in current
-    assert "exactly 17 tools" in current
+    assert "13 public MCP tools by default" in current
     assert "no MCP tool #18" in current
     assert "no automatic learning" in current
 

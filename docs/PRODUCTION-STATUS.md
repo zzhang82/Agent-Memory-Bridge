@@ -6,7 +6,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 
 | Field | Current fact |
 |---|---|
-| Package/source version | `0.41.0` |
+| Package/source version | `0.42.0` |
 | Durable schema | v12 |
 | Public MCP surface | 13 public MCP tools by default; 17 with the opt-in run ledger (`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) |
 | Public tool-schema digest | `cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141` (run ledger on: `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8`) |
@@ -20,7 +20,9 @@ Default local home is `~/.local/share/agent-memory-bridge`. Current source does 
 
 ## Distribution Status
 
-The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.41.0` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.42.0` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+
+The `0.42.0` source line replaces the trigger hooks' end-of-turn confirmation with storing a stated decision at once and asking once only when it replaces or contradicts a current decision, and removes the Claude Code plugin's Stop hook (#137); makes the run-ledger tools opt-in through `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`, so the default public MCP surface is 13 tools (#139); and removes the profile migration toolkit, old release announcements, lifecycle-hook write-side capture, and unused scripts and docs (#136, #138, #140). Schema remains v12. Existing data is not migrated or deleted.
 
 The `0.41.0` source line adds `decisions import`, which previews rules from `CLAUDE.md`, `AGENTS.md` and ADRs with their `file:line` and saves only the picked ones (#132); `applies_to` and `forbids` path globs on decisions, `decisions export` to `.amb/decisions.md`, `decisions check`, and a composite GitHub Action at the repository root that reports forbidden or covered paths on pull requests (#133); and removes the uncalled Context Compiler modules (#134). Schema remains v12 and the public MCP surface remains exactly 17 tools. Existing data is not migrated or deleted.
 

@@ -1,6 +1,6 @@
 {
   "name": "amb",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "description": "Project decisions your coding agent won't get stale: the AMB MCP server plus hooks that recall them at the right moments.",
   "author": {
     "name": "zzhang82"
