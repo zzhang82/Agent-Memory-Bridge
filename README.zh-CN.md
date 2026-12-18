@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-before-after.zh-CN.png" alt="没有 AMB 时，新会话读到 CLAUDE.md 里两条冲突的规则，照旧规则写了代码。有 AMB 时，你的改动替换了旧规则，下一个会话按当前规则写。" width="100%" />
+  <img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/amb-hero.png" alt="Agent Memory Bridge — 跨会话、跨工具都保持最新的项目决策" width="100%" />
 </p>
 
 <h1 align="center">Agent Memory Bridge</h1>
