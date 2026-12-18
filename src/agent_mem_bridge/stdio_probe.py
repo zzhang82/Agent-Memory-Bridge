@@ -15,9 +15,10 @@ from .mcp_boundary import (
     DISCOVER_CACHE_HINT,
     MCP_LEGACY_TEST_VERSION,
     MCP_MODERN_VERSION,
-    PUBLIC_TOOL_ORDER,
+    RUN_LEDGER_ENV,
     TOOLS_LIST_CACHE_HINT,
     package_version,
+    tool_order,
 )
 
 PROBE_CLIENT = Implementation(name="agent-memory-bridge-operator-proof", version=package_version())
@@ -95,6 +96,8 @@ async def _run_era_probe(
             "AGENT_MEMORY_BRIDGE_LOG_DIR": str(log_dir),
             "AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT": "verify-cli",
             "AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT": "stdio",
+            # The probe exercises every tool, so it turns the opt-in run ledger on.
+            RUN_LEDGER_ENV: "1",
         },
     )
 
@@ -118,7 +121,7 @@ async def _run_era_probe(
         else discover_result is None and initialize_result is not None
     )
     list_contract_ok = (
-        tool_names == list(PUBLIC_TOOL_ORDER)
+        tool_names == list(tool_order(run_ledger=True))
         and tools_result.ttl_ms == TOOLS_LIST_CACHE_HINT.ttl_ms
         and tools_result.cache_scope == TOOLS_LIST_CACHE_HINT.scope
     )
@@ -330,7 +333,7 @@ async def _exercise_all_tools(client: Client, era_name: str, result_types: list[
             "outcome": "verified_success",
             "evaluator_type": "deterministic_verifier",
             "evidence": [{"kind": "stdio_probe", "era": era_name, "passed": True}],
-            "metrics": {"public_tool_count": len(PUBLIC_TOOL_ORDER)},
+            "metrics": {"public_tool_count": len(tool_order(run_ledger=True))},
             "termination_reason": "operator probe completed",
             "idempotency_key": f"outcome:{token}",
         },

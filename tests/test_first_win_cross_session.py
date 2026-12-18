@@ -113,7 +113,7 @@ async def _exercise_negative_controls(tmp_path: Path) -> None:
 async def _store_decision(session: ClientSession) -> dict[str, Any]:
     tools = await session.list_tools()
     assert {tool.name for tool in tools.tools} == TOOL_NAMES
-    assert len(tools.tools) == 17
+    assert len(tools.tools) == 13
     stored = _payload(
         await session.call_tool(
             "store",

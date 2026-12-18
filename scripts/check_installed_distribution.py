@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 PROTOCOL_VERSION = "2026-07-28"
-PUBLIC_TOOL_COUNT = 17
+PUBLIC_TOOL_COUNT = 13  # default surface; run-ledger tools are opt-in
 
 
 def _meta() -> dict[str, Any]:

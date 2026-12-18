@@ -488,6 +488,7 @@ You can leave this section alone if you only want the basic bridge runtime.
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_MAX_BATCHES_PER_CYCLE` | bounded number of backlog batches per service cycle |
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_BACKLOG_DELAY_SECONDS` | short delay before resuming an unfinished backlog |
 | `AGENT_MEMORY_BRIDGE_OPERATING_PROFILE` | `local-single-user` or `hardened-local` |
+| `AGENT_MEMORY_BRIDGE_RUN_LEDGER` | set `1` to expose the run ledger MCP tools (`begin_run`, `record_run_event`, `get_run`, `complete_run`); default off |
 | `AGENT_MEMORY_BRIDGE_REQUIRE_CLAIM_BEFORE_ACK` | require an active Signal claim before acknowledgement |
 | `AGENT_MEMORY_BRIDGE_CLASSIFIER_TRUSTED_SHELL` | opt in to shell execution; default false and forbidden by `hardened-local` |
 | `AGENT_MEMORY_BRIDGE_CLASSIFIER_MAX_INPUT_BYTES` | maximum classifier stdin bytes |

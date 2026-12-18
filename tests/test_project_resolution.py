@@ -76,7 +76,7 @@ def bind_current(repo: Path, snapshot_root: Path, namespace: str) -> dict[str, s
 
 
 def test_public_mcp_surface_does_not_grow() -> None:
-    assert len(PUBLIC_TOOL_ORDER) == 17
+    assert len(PUBLIC_TOOL_ORDER) == 13
     assert "resolve_project" not in PUBLIC_TOOL_ORDER
     assert "project_resolve" not in PUBLIC_TOOL_ORDER
 

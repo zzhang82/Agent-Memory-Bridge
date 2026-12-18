@@ -14,9 +14,15 @@ const boundarySource = fs.readFileSync(
   path.join(path.resolve(projectRoot), "src", "agent_mem_bridge", "mcp_boundary.py"),
   "utf8",
 );
-const orderBlock = boundarySource.match(/PUBLIC_TOOL_ORDER = \(([\s\S]*?)\n\)/);
-assert.ok(orderBlock, "PUBLIC_TOOL_ORDER must exist in mcp_boundary.py");
-const expectedTools = [...orderBlock[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+function toolTuple(name) {
+  const block = boundarySource.match(new RegExp(`${name} = \\(([\\s\\S]*?)\\n\\)`));
+  assert.ok(block, `${name} must exist in mcp_boundary.py`);
+  return [...block[1].matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+}
+// This proof exercises the run ledger, so it turns the opt-in tools on.
+const publicTools = toolTuple("PUBLIC_TOOL_ORDER");
+const split = publicTools.indexOf("export") + 1;
+const expectedTools = [...publicTools.slice(0, split), ...toolTuple("RUN_LEDGER_TOOL_ORDER"), ...publicTools.slice(split)];
 assert.equal(expectedTools.length, 17);
 
 const resolvedRuntime = path.resolve(runtimeDir);
@@ -37,6 +43,7 @@ const transport = new StdioClientTransport({
     AGENT_MEMORY_BRIDGE_HOME: resolvedRuntime,
     AGENT_MEMORY_BRIDGE_DB_PATH: path.join(resolvedRuntime, "typescript-compat.db"),
     AGENT_MEMORY_BRIDGE_LOG_DIR: path.join(resolvedRuntime, "logs"),
+    AGENT_MEMORY_BRIDGE_RUN_LEDGER: "1",
   },
   stderr: "pipe",
 });

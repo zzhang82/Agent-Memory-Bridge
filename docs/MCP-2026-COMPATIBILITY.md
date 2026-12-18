@@ -35,8 +35,8 @@ bound changes.
 The MCP Python SDK documents Python 3.10+ support and version 2 as its current
 stable release line. AMB's own Python floor remains 3.11. The separate Python
 1.28.1 client job is an interoperation proof; it does not make MCP 1.x an AMB
-runtime dependency. Current source keeps schema v12 and exactly 17 public MCP
-tools.
+runtime dependency. Current source keeps schema v12 and 13 public MCP tools by
+default, 17 with the opt-in run ledger.
 
 V0.34 adds HTTP list/store/recall and exact small/large export checks to the
 floor/latest and 1.28.1-client CI paths. These supplement the historical stdio

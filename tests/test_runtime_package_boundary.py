@@ -125,7 +125,7 @@ def test_runtime_entrypoint_modules_do_not_import_source_only_evidence() -> None
 
     assert all("tools.evidence" not in path.read_text(encoding="utf-8") for path in runtime_sources)
     assert load_server_tool_names(ROOT / "src" / "agent_mem_bridge" / "server.py") == TOOL_NAMES
-    assert len(TOOL_NAMES) == 17
+    assert len(TOOL_NAMES) == 13
 
 
 _HISTORICAL_REPORT_SHA256 = {

@@ -31,9 +31,11 @@ The canonical public MCP tool order is:
 17. `ack_signal`
 
 The first ten memory/change tools and the final three Signal tools retain their
-published semantics. The four run tools are additive. Runtime registration,
-schema digest, raw-wire proofs, SDK proofs, operator probes, README facts, and
-release checks must agree with `mcp_boundary.PUBLIC_TOOL_ORDER`.
+published semantics. The four run tools are additive and opt-in: the server
+registers them only when `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`, which gives the
+order above. Runtime registration, schema digest, raw-wire proofs, SDK proofs,
+operator probes, README facts, and release checks must agree with
+`mcp_boundary.tool_order()`.
 
 ## Stateless Run Handles
 
@@ -152,7 +154,7 @@ durable validation.
 
 The dual-era stdio cache contract remains unchanged: `server/discover` is
 `300000/public`, while `tools/list` is `0/private`. Modern and legacy clients
-receive the same deterministic 17-tool surface. Existing memory, Signal,
+receive the same deterministic tool surface (13 tools, or 17 with the run ledger on). Existing memory, Signal,
 feedback, receipt, and retrieval behavior must remain compatible.
 
 Schema v10 preserves earlier authority rows and adds governed criteria, typed

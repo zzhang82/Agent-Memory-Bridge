@@ -2,7 +2,7 @@
 
 `README.md`, `Explore`, `Inspect`, and CLI `--help` use everyday feature names so you do not need internal storage or protocol vocabulary to use Agent Memory Bridge.
 
-Use this page when you read Python source files under `src/agent_mem_bridge/`, inspect `--json` or `--technical` CLI output, or wire raw MCP tool calls. The 17 public MCP tool names and SQLite schema `v12` stay unchanged on the wire.
+Use this page when you read Python source files under `src/agent_mem_bridge/`, inspect `--json` or `--technical` CLI output, or wire raw MCP tool calls. The public MCP tool names and SQLite schema `v12` stay unchanged on the wire.
 
 ## Feature-to-Code Mapping
 
@@ -14,7 +14,7 @@ Use this page when you read Python source files under `src/agent_mem_bridge/`, i
 | **Adding notes or tags** | `annotate`, `annotations` | Enriches `title`, `tags`, or `provenance` on an existing `memory_id` without changing its `content` hash. |
 | **Agent handoffs** | `kind="signal"`, `claim_signal`, `ack_signal`, `signal_status` (`pending`, `claimed`, `acked`, `expired`) | Short-lived coordination items polled via `recall(kind="signal", query="", since=...)` and cleaned up with `signal-cleanup`. |
 | **Claim timeouts** | `lease`, `lease_seconds`, `extend_signal_lease`, `lease_expires_at`, `claimed_by` | Controls how long one worker holds a claimed `signal` before another worker can reclaim it. |
-| **Tracked work runs** | `begin_run`, `record_run_event`, `get_run`, `complete_run`, `episode`, `run_id`, `work_item_id` | Append-only run ledger (`run_ledger.py`) recording structured steps, blockers, and outcomes for multi-step agent tasks. |
+| **Tracked work runs** | `begin_run`, `record_run_event`, `get_run`, `complete_run`, `episode`, `run_id`, `work_item_id` | Append-only run ledger (`run_ledger.py`) recording structured steps, blockers, and outcomes for multi-step agent tasks. The MCP tools are off unless `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`. |
 | **Proof receipts** | `recall_receipt`, `verification_receipt`, `attestation`, `mint-verification-receipt` | Signed tokens or digests proving which records surfaced during `recall` or that a `governed-v2` run passed human/deterministic verification. |
 | **Code facts vs. reasons** | `derived_repository` (`WHAT`) vs. `governed_durable_memory` (`WHY`) | `bootstrap-repo` and `project init` extract rebuildable `derived_repository` facts from a clean Git commit; confirmed human reasons live in `governed_durable_memory`. |
 | **Review inbox** | `needs_review`, `is_learning_candidate`, `review-queue`, `review-workflow` | Hidden staging lane for candidate lessons from `audit-memory`, `audit-logs`, `consolidate-runs`, or `lifecycle-hook` capture before human approval. |

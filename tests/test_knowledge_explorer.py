@@ -160,8 +160,8 @@ def test_cli_parser_adds_explore_without_changing_public_mcp_surface() -> None:
     from agent_mem_bridge.mcp_boundary import PUBLIC_TOOL_NAMES, PUBLIC_TOOL_ORDER
 
     assert _build_parser().parse_args(["explore", "--namespace", "project:fixture"]).command == "explore"
-    assert len(PUBLIC_TOOL_ORDER) == 17
-    assert len(PUBLIC_TOOL_NAMES) == 17
+    assert len(PUBLIC_TOOL_ORDER) == 13
+    assert len(PUBLIC_TOOL_NAMES) == 13
 
 
 def test_simultaneous_explore_reads_are_safe(tmp_path: Path) -> None:

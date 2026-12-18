@@ -15,7 +15,7 @@ The public MCP contract stays:
 
 - `store`, `recall`, `browse`, `stats`
 - `forget`, `feedback`, `promote`, `annotate`, `revise`, `export`
-- `begin_run`, `record_run_event`, `get_run`, `complete_run`
+- `begin_run`, `record_run_event`, `get_run`, `complete_run` (opt-in, `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`)
 - `claim_signal`, `extend_signal_lease`, `ack_signal`
 
 Assembly happens behind that surface. Durable WHY is selected and filtered through

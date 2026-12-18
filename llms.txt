@@ -36,7 +36,7 @@ The pinned `v0.27.0` release-install route exposes these public MCP tools:
 - extend_signal_lease
 - ack_signal
 
-The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. The current source/package line is `0.41.0`; for live release availability, consult GitHub Releases.
+The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. The current source/package line is `0.41.0`; for live release availability, consult GitHub Releases. Current source registers 13 tools by default; the four run tools need `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`.
 
 Important boundaries:
 

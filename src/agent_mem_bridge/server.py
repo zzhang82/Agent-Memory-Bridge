@@ -16,14 +16,14 @@ from pydantic import Field
 
 from .mcp_boundary import (
     MCP_CACHE_HINTS,
-    PUBLIC_TOOL_NAMES,
-    PUBLIC_TOOL_ORDER,
     SERVER_DESCRIPTION,
     SERVER_NAME,
     SERVER_TITLE,
     ProtocolObservabilityMiddleware,
     context_source_client,
     package_version,
+    run_ledger_enabled,
+    tool_order,
     with_context_source_client,
 )
 from .paths import (
@@ -42,14 +42,20 @@ mcp_logger.setLevel(logging.WARNING)
 
 # MCP_BOUNDARY_COVERAGE_START
 class _ContractMCPServer(MCPServer):
+    def __init__(self, *args: Any, run_ledger: bool = False, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.run_ledger = run_ledger
+        self._tool_order = tool_order(run_ledger=run_ledger)
+
     async def list_tools(self) -> list[MCPTool]:
         tools = await super().list_tools()
         tools_by_name = {tool.name: tool for tool in tools}
-        if set(tools_by_name) != PUBLIC_TOOL_NAMES:
-            missing = sorted(PUBLIC_TOOL_NAMES - set(tools_by_name))
-            unexpected = sorted(set(tools_by_name) - PUBLIC_TOOL_NAMES)
+        expected = set(self._tool_order)
+        if set(tools_by_name) != expected:
+            missing = sorted(expected - set(tools_by_name))
+            unexpected = sorted(set(tools_by_name) - expected)
             raise RuntimeError(f"public MCP tool contract mismatch: missing={missing}, unexpected={unexpected}")
-        return [tools_by_name[name] for name in PUBLIC_TOOL_ORDER]
+        return [tools_by_name[name] for name in self._tool_order]
 
 
 # MCP_BOUNDARY_COVERAGE_END
@@ -1294,13 +1300,15 @@ _PUBLIC_TOOL_HANDLERS = (
     annotate,
     revise,
     export,
+    claim_signal,
+    extend_signal_lease,
+    ack_signal,
+)
+_RUN_LEDGER_TOOL_HANDLERS = (
     begin_run,
     record_run_event,
     get_run,
     complete_run,
-    claim_signal,
-    extend_signal_lease,
-    ack_signal,
 )
 
 
@@ -1347,12 +1355,19 @@ def create_mcp_server(
     *,
     store: MemoryStore | None = None,
     store_factory: BridgeFactory | None = None,
+    run_ledger: bool | None = None,
 ) -> _ContractMCPServer:
-    """Build an MCP server whose durable dependency is opened inside lifespan."""
+    """Build an MCP server whose durable dependency is opened inside lifespan.
+
+    Run ledger tools are registered only when ``run_ledger`` is true, or when it is
+    None and ``AGENT_MEMORY_BRIDGE_RUN_LEDGER`` is set.
+    """
 
     if store is not None and store_factory is not None:
         raise ValueError("pass either store or store_factory, not both")
     factory = store_factory or _default_bridge_factory
+    if run_ledger is None:
+        run_ledger = run_ledger_enabled()
 
     @asynccontextmanager
     async def lifespan(_: MCPServer) -> AsyncIterator[ServerDependencies]:
@@ -1367,8 +1382,12 @@ def create_mcp_server(
         lifespan=lifespan,
         cache_hints=MCP_CACHE_HINTS,
         middleware=[ProtocolObservabilityMiddleware()],
+        run_ledger=run_ledger,
     )
-    for handler in _PUBLIC_TOOL_HANDLERS:
+    handlers: tuple[Callable[..., dict[str, Any]], ...] = _PUBLIC_TOOL_HANDLERS + (
+        _RUN_LEDGER_TOOL_HANDLERS if run_ledger else ()
+    )
+    for handler in handlers:
         server.tool(structured_output=True)(_surface_validation_error(handler))
     return server
 

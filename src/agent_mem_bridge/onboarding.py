@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from .database_maintenance import inspect_database
 from .filesystem_safety import inspect_filesystem, path_storage_warnings, permission_report
-from .mcp_boundary import PUBLIC_TOOL_NAMES, PUBLIC_TOOL_SCHEMA_SHA256, package_version
+from .mcp_boundary import PUBLIC_TOOL_NAMES, package_version, run_ledger_enabled, tool_order, tool_schema_sha256
 from .paths import (
     resolve_bridge_db_path,
     resolve_bridge_home,
@@ -66,8 +66,8 @@ def run_doctor(
             detail="Installed AMB package and expected public contract.",
             package_version=package_version(),
             expected_schema_version=CURRENT_SCHEMA_VERSION,
-            expected_tool_count=len(PUBLIC_TOOL_NAMES),
-            expected_tool_schema_sha256=PUBLIC_TOOL_SCHEMA_SHA256,
+            expected_tool_count=len(tool_order(run_ledger=run_ledger_enabled())),
+            expected_tool_schema_sha256=tool_schema_sha256(run_ledger=run_ledger_enabled()),
             transport="stdio",
         ),
         _build_check(

@@ -230,7 +230,7 @@ def prepare_task_repo(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
 
 
 def test_public_mcp_surface_does_not_grow() -> None:
-    assert len(PUBLIC_TOOL_NAMES) == 17
+    assert len(PUBLIC_TOOL_NAMES) == 13
     assert "lifecycle-hook" not in PUBLIC_TOOL_NAMES
 
 

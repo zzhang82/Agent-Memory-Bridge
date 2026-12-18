@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import tomllib
 from collections.abc import Mapping
@@ -31,16 +32,22 @@ PUBLIC_TOOL_ORDER = (
     "annotate",
     "revise",
     "export",
-    "begin_run",
-    "record_run_event",
-    "get_run",
-    "complete_run",
     "claim_signal",
     "extend_signal_lease",
     "ack_signal",
 )
 PUBLIC_TOOL_NAMES = frozenset(PUBLIC_TOOL_ORDER)
-PUBLIC_TOOL_SCHEMA_SHA256 = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
+PUBLIC_TOOL_SCHEMA_SHA256 = "cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141"
+# The run ledger tools are opt-in: most agents never call them, and listing them
+# costs every session context tokens. Set AGENT_MEMORY_BRIDGE_RUN_LEDGER=1 to expose them.
+RUN_LEDGER_ENV = "AGENT_MEMORY_BRIDGE_RUN_LEDGER"
+RUN_LEDGER_TOOL_ORDER = (
+    "begin_run",
+    "record_run_event",
+    "get_run",
+    "complete_run",
+)
+RUN_LEDGER_TOOL_SCHEMA_SHA256 = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
 DISCOVER_CACHE_HINT = CacheHint(ttl_ms=300_000, scope="public")
 TOOLS_LIST_CACHE_HINT = CacheHint(ttl_ms=0, scope="private")
 MCP_CACHE_HINTS: Mapping[CacheableMethod, CacheHint] = {
@@ -54,6 +61,24 @@ _MAX_CAPABILITY_KEYS = 32
 _MAX_CAPABILITY_DEPTH = 4
 _TRACEPARENT_PATTERN = re.compile(r"^[0-9a-fA-F]{2}-([0-9a-fA-F]{32})-[0-9a-fA-F]{16}-[0-9a-fA-F]{2}$")
 _logger = logging.getLogger(__name__)
+
+
+def run_ledger_enabled(environ: Mapping[str, str] | None = None) -> bool:
+    value = (os.environ if environ is None else environ).get(RUN_LEDGER_ENV, "")
+    return value.strip().casefold() in {"1", "true", "yes", "on"}
+
+
+def tool_order(*, run_ledger: bool) -> tuple[str, ...]:
+    """Listed tool order: the default surface, with run ledger tools after `export` when enabled."""
+
+    if not run_ledger:
+        return PUBLIC_TOOL_ORDER
+    split = PUBLIC_TOOL_ORDER.index("export") + 1
+    return PUBLIC_TOOL_ORDER[:split] + RUN_LEDGER_TOOL_ORDER + PUBLIC_TOOL_ORDER[split:]
+
+
+def tool_schema_sha256(*, run_ledger: bool) -> str:
+    return RUN_LEDGER_TOOL_SCHEMA_SHA256 if run_ledger else PUBLIC_TOOL_SCHEMA_SHA256
 
 
 def package_version() -> str:

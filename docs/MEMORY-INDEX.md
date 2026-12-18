@@ -20,7 +20,7 @@ agent-memory-bridge compile-index --out MEMORY-INDEX.md
    If the compiled index file is missing, corrupted, or unreadable, connecting clients fail open immediately. The bridge's core targeted `recall` continues unaffected.
 
 4. **Zero MCP Surface Expansion**:
-   The index compiler is a local CLI utility (`compile-index` and `memory compile-index`). It does not add an 18th MCP tool or alter the frozen 17-tool MCP schema digest.
+   The index compiler is a local CLI utility (`compile-index` and `memory compile-index`). It does not add an MCP tool or change the MCP tool-schema digest.
 
 5. **Complements Targeted Recall**:
    The index provides an overview of knowledge boundaries (solving "unknown unknowns"). When an agent encounters a specific task, it uses targeted `recall` to retrieve full context and relations.

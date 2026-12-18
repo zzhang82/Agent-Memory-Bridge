@@ -122,7 +122,7 @@ PUBLIC_CORE_NOTES = (
     "authority contract and adversarial memory-governance fixtures",
     "public docs such as comparison, configuration, provenance, memory taxonomy, and promotion rules",
     "examples and demo assets that are already sanitized",
-    "current runtime behind the 17 MCP tools",
+    "current runtime behind the public MCP tools",
 )
 
 PRIVATE_LAB_NOTES = (

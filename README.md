@@ -359,12 +359,13 @@ Read the [Trust Boundary](docs/TRUST-BOUNDARY.md), [Authority Contract](docs/AUT
 
 ## MCP Tools
 
-AMB exposes **17 public MCP tools**:
+AMB exposes **13 public MCP tools**:
 
 - `store`, `recall`, `browse`, and `stats`
 - `forget`, `feedback`, `promote`, `annotate`, `revise`, and `export`
-- `begin_run`, `record_run_event`, `get_run`, and `complete_run`
 - `claim_signal`, `extend_signal_lease`, and `ack_signal`
+
+The run ledger tools (`begin_run`, `record_run_event`, `get_run`, `complete_run`) are off by default, so they don't take up every session's context. Set `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` to turn them on; stored runs are kept either way.
 
 The public tool surface stays small. Setup, Project Init, Explore, Inspect, context assembly, and review reports remain CLI or internal derived workflows rather than becoming more MCP tools.
 
@@ -372,7 +373,7 @@ The local protocol cache contract is `300000/public` for discovery and `0/privat
 
 ## Current maturity
 
-Current package/source version is `0.41.0`. Schema remains v12 and the public MCP surface remains exactly 17 tools. There is no automatic learning and no MCP tool #18. `project init` is the preferred first-project path. Default Explore is a Human-first view over existing repository-derived context and governed project knowledge. Current evidence and non-claims live in [Production Status](docs/PRODUCTION-STATUS.md); published artifacts live in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases).
+Current package/source version is `0.41.0`. Schema remains v12. The public MCP surface is 13 tools by default, 17 with the opt-in run ledger. There is no automatic learning. `project init` is the preferred first-project path. Default Explore is a Human-first view over existing repository-derived context and governed project knowledge. Current evidence and non-claims live in [Production Status](docs/PRODUCTION-STATUS.md); published artifacts live in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases).
 
 ## Contributing
 

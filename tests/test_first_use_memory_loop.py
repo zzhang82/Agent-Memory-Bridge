@@ -32,7 +32,7 @@ async def _exercise_first_use_loop(tmp_path: Path) -> None:
             await session.initialize()
             tools = await session.list_tools()
             assert {tool.name for tool in tools.tools} == TOOL_NAMES
-            assert len(tools.tools) == 17
+            assert len(tools.tools) == 13
 
             stored = _payload(
                 await session.call_tool(

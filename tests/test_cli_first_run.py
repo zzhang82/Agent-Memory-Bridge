@@ -182,7 +182,7 @@ def test_first_run_cli_json_is_bounded_and_keeps_mcp_surface_unchanged(
     assert payload["recall"]["count"] == 1
     assert "recall_receipt" not in json.dumps(payload, sort_keys=True)
     assert load_server_tool_names(ROOT / "src" / "agent_mem_bridge" / "server.py") == TOOL_NAMES
-    assert len(TOOL_NAMES) == 17
+    assert len(TOOL_NAMES) == 13
     assert "first-run" not in TOOL_NAMES
 
 

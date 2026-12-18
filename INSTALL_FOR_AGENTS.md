@@ -20,7 +20,7 @@ For the shortest manual procedure, start with [`llms-install.md`](llms-install.m
 Agent Memory Bridge is a local-first stdio MCP server for reusable engineering
 memory and lightweight coordination.
 
-Current package/source version is `0.41.0`. The current source/package line exposes 17 public MCP tools and includes the read-only Knowledge Explorer CLI. The pinned `v0.27.0` release is a historical published baseline with the same public surface:
+Current package/source version is `0.41.0`. The current source exposes 13 public MCP tools by default (17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) and includes the read-only Knowledge Explorer CLI. The pinned `v0.27.0` release is a historical published baseline that exposes all 17:
 
 - `store`, `recall`, `browse`, `stats`, `export`
 - `forget`, `feedback`, `promote`, `annotate`, `revise`

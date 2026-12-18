@@ -29,6 +29,8 @@ def _isolated_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemorySt
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(bridge_home))
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_DB_PATH", str(bridge_home / "bridge.db"))
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_LOG_DIR", str(bridge_home / "logs"))
+    # The role matrix covers the opt-in run ledger tools too.
+    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_RUN_LEDGER", "1")
     return MemoryStore.from_env()
 
 
