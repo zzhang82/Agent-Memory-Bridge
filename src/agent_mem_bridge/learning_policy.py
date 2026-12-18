@@ -144,8 +144,6 @@ def evaluate_learning_candidate(
         review_reasons.append("review_required")
     if candidate.get("contradicts_record_ids"):
         review_reasons.append("review_required")
-    if str(candidate.get("capture_origin", "")).strip() == "lifecycle_capture":
-        review_reasons.append("lifecycle_capture_review_required")
 
     if review_reasons:
         return _decision(
