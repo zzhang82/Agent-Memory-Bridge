@@ -138,6 +138,7 @@ async def _exercise_episode_tools(
             "AGENT_MEMORY_BRIDGE_HOME": str(bridge_home),
             "AGENT_MEMORY_BRIDGE_DB_PATH": str(bridge_home / "bridge.db"),
             "AGENT_MEMORY_BRIDGE_LOG_DIR": str(bridge_home / "logs"),
+            "AGENT_MEMORY_BRIDGE_RUN_LEDGER": "1",
         },
     )
     workspace_key = f"project:dual-era-episode-{mode}"

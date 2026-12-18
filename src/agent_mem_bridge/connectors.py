@@ -17,7 +17,7 @@ from mcp.client import Client
 from mcp.client.stdio import stdio_client
 from mcp.types import Implementation
 
-from .mcp_boundary import PUBLIC_TOOL_ORDER, package_version
+from .mcp_boundary import PUBLIC_TOOL_ORDER, package_version, tool_order
 from .paths import resolve_bridge_home
 
 ConnectorClient = Literal["claude-code", "cursor", "codex", "cline", "vscode"]
@@ -1044,7 +1044,7 @@ async def _probe_stdio_entry(entry: Mapping[str, Any], *, cwd: Path) -> dict[str
             tools_result = await client.list_tools(cache_mode="bypass")
             tool_names = [tool.name for tool in tools_result.tools]
         return {
-            "ok": "store" in tool_names and "recall" in tool_names and len(tool_names) == len(PUBLIC_TOOL_ORDER),
+            "ok": tool_names in (list(tool_order(run_ledger=False)), list(tool_order(run_ledger=True))),
             "tool_names": tool_names,
             "tool_count": len(tool_names),
         }

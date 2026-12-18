@@ -359,12 +359,13 @@ AMB 本地优先，不依赖托管式记忆服务。它将持久记忆、协作 
 
 ## MCP 工具
 
-AMB 暴露 **17 个公开 MCP 工具**：
+AMB 暴露 **13 个公开 MCP 工具**：
 
 - `store`、`recall`、`browse`、`stats`
 - `forget`、`feedback`、`promote`、`annotate`、`revise`、`export`
-- `begin_run`、`record_run_event`、`get_run`、`complete_run`
 - `claim_signal`、`extend_signal_lease`、`ack_signal`
+
+运行记录工具（`begin_run`、`record_run_event`、`get_run`、`complete_run`）默认关闭，免得每个会话都占上下文。设置 `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` 可以打开；已存的运行记录不受影响。
 
 公开工具接口保持精简。Setup、Project Init、Explore、Inspect、上下文组装和审阅报告继续作为 CLI 或内部派生工作流，而不会变成更多 MCP 工具。
 
@@ -372,7 +373,7 @@ AMB 暴露 **17 个公开 MCP 工具**：
 
 ## 当前成熟度
 
-当前包/源码版本是 `0.41.0`。schema 仍为 v12，公开 MCP 接口仍是恰好 17 个工具。没有自动学习，也没有 MCP 工具 #18。`project init` 是首选的首次项目路径。默认 Explore 是覆盖现有仓库派生上下文与受治理项目知识的 Human-first 视图。当前证据与非声明位于[生产状态](docs/PRODUCTION-STATUS.md)，已发布工件位于 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
+当前包/源码版本是 `0.41.0`。schema 仍为 v12。公开 MCP 接口默认 13 个工具，打开运行记录后是 17 个。没有自动学习。`project init` 是首选的首次项目路径。默认 Explore 是覆盖现有仓库派生上下文与受治理项目知识的 Human-first 视图。当前证据与非声明位于[生产状态](docs/PRODUCTION-STATUS.md)，已发布工件位于 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
 
 ## 参与贡献
 

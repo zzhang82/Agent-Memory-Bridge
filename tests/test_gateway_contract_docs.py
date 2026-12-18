@@ -6,7 +6,7 @@ from pathlib import Path
 from agent_mem_bridge.gateway.audit import AuditRecord
 from agent_mem_bridge.gateway.middleware import MAX_RESPONSE_CAPTURE
 from agent_mem_bridge.gateway.permissions import ROLE_PERMISSIONS
-from agent_mem_bridge.mcp_boundary import PUBLIC_TOOL_ORDER
+from agent_mem_bridge.mcp_boundary import tool_order
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOYMENT = ROOT / "docs" / "REMOTE-DEPLOYMENT.md"
@@ -41,14 +41,14 @@ def _tools(cell: str) -> set[str]:
 
 
 def _role_rows() -> dict[str, tuple[set[str], set[str]]]:
-    public_tools = set(PUBLIC_TOOL_ORDER)
+    public_tools = set(tool_order(run_ledger=True))
     rows: dict[str, tuple[set[str], set[str]]] = {}
     for line in DEPLOYMENT.read_text(encoding="utf-8").splitlines():
         match = re.fullmatch(r"\| \*\*([a-z]+)\*\* \| ([^|]+) \| ([^|]+) \| [^|]+ \|", line.strip())
         if match is None:
             continue
         role, allowed, forbidden = match.groups()
-        allowed_tools = public_tools if "All 17 tools" in allowed else _tools(allowed)
+        allowed_tools = public_tools if "All tools" in allowed else _tools(allowed)
         forbidden_tools = set() if forbidden.strip() == "None" else _tools(forbidden)
         rows[role] = (allowed_tools, forbidden_tools)
     return rows
@@ -56,7 +56,7 @@ def _role_rows() -> dict[str, tuple[set[str], set[str]]]:
 
 def test_documented_role_allowlists_match_permissions() -> None:
     documented = _role_rows()
-    public_tools = set(PUBLIC_TOOL_ORDER)
+    public_tools = set(tool_order(run_ledger=True))
 
     assert set(documented) == set(ROLE_PERMISSIONS)
     assert documented["admin"][0] == public_tools

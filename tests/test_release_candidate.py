@@ -11,7 +11,8 @@ from agent_mem_bridge.schema import CURRENT_SCHEMA_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-PUBLIC_TOOL_DIGEST = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
+PUBLIC_TOOL_DIGEST = "cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141"
+RUN_LEDGER_TOOL_DIGEST = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
 
 
 def _copy_release_authorities(destination: Path) -> Path:
@@ -165,7 +166,7 @@ def test_current_package_and_source_docs_use_published_identity() -> None:
     assert "10 PASS / 0 FAIL / 0 INCONCLUSIVE" in contract
     assert "codex-repo-read-v1" in contract
     assert "codex-cohort-v1" in contract
-    assert PUBLIC_TOOL_DIGEST in contract
+    assert RUN_LEDGER_TOOL_DIGEST in contract
     assert "NOT_RUN" in contract
     assert "release merge SHA" in contract
 
@@ -306,9 +307,9 @@ def test_public_surface_and_schema_facts_remain_stable() -> None:
     status = (ROOT / "docs" / "PRODUCTION-STATUS.md").read_text(encoding="utf-8")
     boundary = (ROOT / "src" / "agent_mem_bridge" / "mcp_boundary.py").read_text(encoding="utf-8")
     assert CURRENT_SCHEMA_VERSION == 12
-    assert len(PUBLIC_TOOL_ORDER) == 17
+    assert len(PUBLIC_TOOL_ORDER) == 13
     assert PUBLIC_TOOL_SCHEMA_SHA256 == PUBLIC_TOOL_DIGEST
-    assert "Exactly 17 public MCP tools" in status
+    assert "13 public MCP tools by default; 17 with the opt-in run ledger" in status
     assert "v12" in status
     assert PUBLIC_TOOL_DIGEST in status
     assert f'PUBLIC_TOOL_SCHEMA_SHA256 = "{PUBLIC_TOOL_DIGEST}"' in boundary

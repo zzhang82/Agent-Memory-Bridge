@@ -412,7 +412,7 @@ def test_unsafe_or_unbounded_input_writes_nothing(tmp_path: Path) -> None:
 
 
 def test_public_tool_surface_is_unchanged() -> None:
-    assert len(PUBLIC_TOOL_ORDER) == 17
+    assert len(PUBLIC_TOOL_ORDER) == 13
     assert "capture_lifecycle_candidates" not in PUBLIC_TOOL_ORDER
 
 

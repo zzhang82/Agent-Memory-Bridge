@@ -22,15 +22,13 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .deployment_config import HttpTransportConfig, read_token_file
-from .mcp_boundary import package_version
+from .mcp_boundary import package_version, tool_order, tool_schema_sha256
 from .paths import resolve_bridge_db_path
 from .schema import CURRENT_SCHEMA_VERSION, database_epoch, schema_version
 from .server import BridgeFactory, create_mcp_server
 from .storage import MemoryStore
 
 _MCP_PATH = "/mcp"
-_EXPECTED_TOOL_COUNT = 17
-_EXPECTED_TOOL_SCHEMA_SHA256 = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
 
 
 class _SafeTransportLogFilter(logging.Filter):
@@ -232,10 +230,9 @@ def _install_transport_lifespan(
             tools = await server.list_tools()
             readiness_state.tool_count = len(tools)
             readiness_state.tool_schema_sha256 = _tool_schema_digest(tools)
-            readiness_state.tool_contract_ok = (
-                readiness_state.tool_count == _EXPECTED_TOOL_COUNT
-                and readiness_state.tool_schema_sha256 == _EXPECTED_TOOL_SCHEMA_SHA256
-            )
+            readiness_state.tool_contract_ok = readiness_state.tool_count == len(
+                tool_order(run_ledger=server.run_ledger)
+            ) and readiness_state.tool_schema_sha256 == tool_schema_sha256(run_ledger=server.run_ledger)
             readiness_state.database_epoch = _inspect_authority(db_path)
             yield
         readiness_state.tool_contract_ok = False

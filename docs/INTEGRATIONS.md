@@ -9,7 +9,7 @@ Agent Memory Bridge is a local-first stdio MCP server. The generic installer and
 
 Connecting a specific coding client can be done either with AMB's `connect` CLI command (for Claude Code, Cursor, Codex, Cline, and VS Code) or by writing the client's native MCP stdio configuration manually. The historical `v0.35.0` tag still contains the older v0.35 notes.
 
-The current source/package line is `0.41.0` with exactly 17 public MCP tools. The normal install route is `pip install agent-memory-bridge`; GitHub Releases remains the publication authority for source tags and release notes. Published release availability is listed in GitHub Releases; the published v0.30.0 source archive is `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`. The pinned `v0.27.0` route is a historical published baseline.
+The current source/package line is `0.41.0`; current source exposes 13 public MCP tools by default and 17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`. The normal install route is `pip install agent-memory-bridge`; GitHub Releases remains the publication authority for source tags and release notes. Published release availability is listed in GitHub Releases; the published v0.30.0 source archive is `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`. The pinned `v0.27.0` route is a historical published baseline.
 
 ## One-Command Client Connectors and Three-Tier Check
 
@@ -30,7 +30,7 @@ Use `connect` to merge the `agent-memory-bridge` entry into a supported client's
 
 `connect <client> --check` reports three separate tiers:
 1. `tier1_config_valid`: Target JSON/TOML parses cleanly, uses the client's native key (`mcpServers`, `servers`, or `[mcp_servers]`), and uses an absolute executable path.
-2. `tier2_server_spawn_verified`: Spawns the exact configured command over MCP stdio and confirms `store` and `recall` are listed among the 17 tools.
+2. `tier2_server_spawn_verified`: Spawns the exact configured command over MCP stdio and confirms it lists the public tool surface, including `store` and `recall`.
 3. `tier3_host_registration_status`: Reports `host_cli_verified` when a non-interactive host CLI confirms registration, or `host_reload_required` when the client application must be reloaded to pick up the file.
 
 ## Per-Client Trigger Reminders (6×6 Capability Matrix)
@@ -208,4 +208,4 @@ Verify server installation and stdio execution with:
 <venv-python> -m agent_mem_bridge verify
 ```
 
-`doctor` checks local prerequisites, dependencies, and configured paths. `verify` launches an isolated temporary runtime to confirm that the local stdio MCP server functions correctly. These commands verify the server itself; they do not prove that an external client loaded configuration or registered the server. Client registration is proven only when the coding client itself connects and exposes AMB's 17 public MCP tools.
+`doctor` checks local prerequisites, dependencies, and configured paths. `verify` launches an isolated temporary runtime to confirm that the local stdio MCP server functions correctly. These commands verify the server itself; they do not prove that an external client loaded configuration or registered the server. Client registration is proven only when the coding client itself connects and exposes AMB's public MCP tools.

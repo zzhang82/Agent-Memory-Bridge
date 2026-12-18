@@ -154,7 +154,7 @@ def test_inspect_cli_supports_human_and_json_output_without_new_mcp_tool(tmp_pat
     assert payload["schema"] == MEMORY_INSPECT_SCHEMA
     assert payload["technical_details"]["enabled"] is True
     assert load_server_tool_names(ROOT / "src" / "agent_mem_bridge" / "server.py") == TOOL_NAMES
-    assert len(TOOL_NAMES) == 17
+    assert len(TOOL_NAMES) == 13
 
 
 def test_inspect_help_exposes_only_narrow_public_controls(capsys) -> None:

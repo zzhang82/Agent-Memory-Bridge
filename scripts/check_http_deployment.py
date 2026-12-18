@@ -33,16 +33,12 @@ PUBLIC_TOOL_ORDER = (
     "annotate",
     "revise",
     "export",
-    "begin_run",
-    "record_run_event",
-    "get_run",
-    "complete_run",
     "claim_signal",
     "extend_signal_lease",
     "ack_signal",
 )
 EXPORT_NAMESPACE = "project:http-deployment-export"
-PUBLIC_TOOL_DIGEST = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
+PUBLIC_TOOL_DIGEST = "cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141"
 
 
 def _parse_args() -> argparse.Namespace:

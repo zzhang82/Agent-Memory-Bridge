@@ -14,8 +14,8 @@ from agent_mem_bridge.mcp_boundary import (
     DISCOVER_CACHE_HINT,
     MCP_LEGACY_TEST_VERSION,
     MCP_MODERN_VERSION,
-    PUBLIC_TOOL_ORDER,
     TOOLS_LIST_CACHE_HINT,
+    tool_order,
 )
 from agent_mem_bridge.schema import CURRENT_SCHEMA_VERSION, schema_version
 from agent_mem_bridge.storage import MemoryStore
@@ -40,6 +40,7 @@ class RawStdioSession:
             "AGENT_MEMORY_BRIDGE_HOME": str(self.runtime_dir),
             "AGENT_MEMORY_BRIDGE_DB_PATH": str(self.db_path),
             "AGENT_MEMORY_BRIDGE_LOG_DIR": str(self.runtime_dir / "logs"),
+            "AGENT_MEMORY_BRIDGE_RUN_LEDGER": "1",
         }
         self.process = await asyncio.create_subprocess_exec(
             sys.executable,
@@ -142,7 +143,7 @@ async def _exercise_raw_eras(tmp_path: Path) -> None:
         assert tools_result["resultType"] == "complete"
         assert tools_result["ttlMs"] == TOOLS_LIST_CACHE_HINT.ttl_ms
         assert tools_result["cacheScope"] == TOOLS_LIST_CACHE_HINT.scope
-        assert [tool["name"] for tool in tools_result["tools"]] == list(PUBLIC_TOOL_ORDER)
+        assert [tool["name"] for tool in tools_result["tools"]] == list(tool_order(run_ledger=True))
 
         stats = await session.request(copy.deepcopy(fixtures["modern_stats_call"]))
         assert stats["result"]["resultType"] == "complete"
@@ -286,7 +287,7 @@ async def _exercise_raw_eras(tmp_path: Path) -> None:
 
         tools = await session.request(copy.deepcopy(fixtures["legacy_tools_list"]))
         tools_result = tools["result"]
-        assert [tool["name"] for tool in tools_result["tools"]] == list(PUBLIC_TOOL_ORDER)
+        assert [tool["name"] for tool in tools_result["tools"]] == list(tool_order(run_ledger=True))
         assert "resultType" not in tools_result
         assert "ttlMs" not in tools_result
         assert "cacheScope" not in tools_result

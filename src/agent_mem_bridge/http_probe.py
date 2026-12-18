@@ -21,10 +21,19 @@ from mcp.client.streamable_http import streamable_http_client
 from .mcp_boundary import (
     MCP_LEGACY_TEST_VERSION,
     MCP_MODERN_VERSION,
-    PUBLIC_TOOL_ORDER,
-    PUBLIC_TOOL_SCHEMA_SHA256,
+    tool_order,
+    tool_schema_sha256,
 )
 from .schema import CURRENT_SCHEMA_VERSION
+
+
+def _known_surface(names: list[str], digest: str) -> bool:
+    """A remote server may or may not have the opt-in run ledger on; accept either contract."""
+
+    return any(
+        names == list(tool_order(run_ledger=run_ledger)) and digest == tool_schema_sha256(run_ledger=run_ledger)
+        for run_ledger in (False, True)
+    )
 
 
 def validate_http_url(url: str) -> str:
@@ -100,8 +109,11 @@ async def run_http_probe(
                     response.status_code == 200
                     and readiness.get("ready") is True
                     and readiness.get("schema_version") == CURRENT_SCHEMA_VERSION
-                    and readiness.get("tool_count") == len(PUBLIC_TOOL_ORDER)
-                    and readiness.get("tool_schema_sha256") == PUBLIC_TOOL_SCHEMA_SHA256
+                    and any(
+                        readiness.get("tool_count") == len(tool_order(run_ledger=run_ledger))
+                        and readiness.get("tool_schema_sha256") == tool_schema_sha256(run_ledger=run_ledger)
+                        for run_ledger in (False, True)
+                    )
                 )
                 checks.append(
                     _check("http_readiness", ready, "Readiness endpoint accepted." if ready else "Not ready.")
@@ -157,8 +169,7 @@ async def _run_era(
                     result = await client.call_tool("stats", {"namespace": "__amb_deployment_verify__"})
                     expected = MCP_MODERN_VERSION if mode == "auto" else MCP_LEGACY_TEST_VERSION
                     return {
-                        "ok": names == list(PUBLIC_TOOL_ORDER)
-                        and digest == PUBLIC_TOOL_SCHEMA_SHA256
+                        "ok": _known_surface(names, digest)
                         and client.protocol_version == expected
                         and not result.is_error
                         and isinstance(result.structured_content, dict),

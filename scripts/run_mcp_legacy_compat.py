@@ -21,17 +21,25 @@ def _payload(result: Any) -> dict[str, Any]:
     return payload
 
 
-def _canonical_tool_order(project_root: Path) -> tuple[str, ...]:
+def _tuple_literal(project_root: Path, name: str) -> tuple[str, ...]:
     source_path = project_root / "src" / "agent_mem_bridge" / "mcp_boundary.py"
     tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "PUBLIC_TOOL_ORDER" for target in node.targets
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
         ):
             value = ast.literal_eval(node.value)
             if isinstance(value, tuple) and all(isinstance(item, str) for item in value):
                 return value
-    raise RuntimeError("PUBLIC_TOOL_ORDER was not found in mcp_boundary.py")
+    raise RuntimeError(f"{name} was not found in mcp_boundary.py")
+
+
+def _canonical_tool_order(project_root: Path) -> tuple[str, ...]:
+    """Tool order with the opt-in run ledger on, which this proof turns on to exercise it."""
+
+    public = _tuple_literal(project_root, "PUBLIC_TOOL_ORDER")
+    split = public.index("export") + 1
+    return public[:split] + _tuple_literal(project_root, "RUN_LEDGER_TOOL_ORDER") + public[split:]
 
 
 async def run_legacy_compat(server_python: Path, project_root: Path, runtime_dir: Path) -> dict[str, Any]:
@@ -46,6 +54,7 @@ async def run_legacy_compat(server_python: Path, project_root: Path, runtime_dir
             "AGENT_MEMORY_BRIDGE_HOME": str(runtime_dir),
             "AGENT_MEMORY_BRIDGE_DB_PATH": str(db_path),
             "AGENT_MEMORY_BRIDGE_LOG_DIR": str(runtime_dir / "logs"),
+            "AGENT_MEMORY_BRIDGE_RUN_LEDGER": "1",
         },
     )
     client_info = Implementation(name="amb-python-sdk-1x-proof", version="1.28.1")

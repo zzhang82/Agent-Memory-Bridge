@@ -117,11 +117,11 @@ Pre-hashed tokens use SHA-256 (`sha256:<64-hex>`). In secure local configuration
 
 ### 2. Role Permissions Matrix
 
-The 17 public MCP tools are governed across four standard roles:
+The public MCP tools, including the opt-in run ledger tools, are governed across four standard roles:
 
 | Role | Allowed MCP Tools | Strictly Forbidden Tools | Namespace Boundaries |
 |---|---|---|---|
-| **admin** | All 17 tools | None | All namespaces (`*`) |
+| **admin** | All tools | None | All namespaces (`*`) |
 | **writer** | `store`, `recall`, `browse`, `annotate`, `revise`, `feedback`, `record_run_event` | `stats`, `forget`, `promote`, `export`, `begin_run`, `get_run`, `complete_run`, `claim_signal`, `extend_signal_lease`, `ack_signal` | Bound to `allowed_namespaces` |
 | **reader** | `recall`, `browse`, `stats`, `get_run` | `store`, `forget`, `feedback`, `promote`, `annotate`, `revise`, `export`, `begin_run`, `record_run_event`, `complete_run`, `claim_signal`, `extend_signal_lease`, `ack_signal` | Bound to `allowed_namespaces` |
 | **orchestrator** | `begin_run`, `record_run_event`, `complete_run`, `get_run`, `claim_signal`, `extend_signal_lease`, `ack_signal`, `recall`, `browse` | `store`, `stats`, `forget`, `feedback`, `promote`, `annotate`, `revise`, `export` | Bound to `allowed_namespaces` |
@@ -129,7 +129,7 @@ The 17 public MCP tools are governed across four standard roles:
 The Allowed MCP Tools column is the normative contract and must match
 `ROLE_PERMISSIONS`. The Strictly Forbidden Tools column is the explicit
 complement shown for readers; it is not a second permission source. `admin`
-matches all 17 public tools. This table does not claim that every admin
+matches every tool, including the opt-in run ledger tools. This table does not claim that every admin
 operation is additionally filtered by `allowed_namespaces`.
 
 ### 3. Namespace limits and actor binding

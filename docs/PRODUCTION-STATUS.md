@@ -8,11 +8,11 @@ This page is the canonical reference for **checked-in current-source facts**: im
 |---|---|
 | Package/source version | `0.41.0` |
 | Durable schema | v12 |
-| Public MCP surface | Exactly 17 public MCP tools |
-| Public tool-schema digest | `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8` |
+| Public MCP surface | 13 public MCP tools by default; 17 with the opt-in run ledger (`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) |
+| Public tool-schema digest | `cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141` (run ledger on: `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8`) |
 | Runtime model | Default local stdio and optional standard Streamable HTTP over one host-local SQLite/WAL authority; FTS5 and optional embeddings are derived indexes |
 
-Current source test collection: `1346 tests`
+Current source test collection: `1339 tests`
 
 Default local home is `~/.local/share/agent-memory-bridge`. Current source does not discover `~/.codex/mem-bridge`. Set `AGENT_MEMORY_BRIDGE_HOME` to keep the old directory, or copy it to the neutral home. AMB does not migrate or delete it.
 
@@ -140,7 +140,7 @@ Run, event, outcome, artifact, and link rows are **durable episode authority**; 
 | Derived views | Repository knowledge snapshots, FTS5, optional embedding sidecars, task-memory assembly, projections, and reports are rebuildable and non-authoritative. |
 | Artifact privacy | Episode artifact metadata rejects inline body fields including `body`, `file_body`, and `fileBody`; receipt-shaped values are rejected before durable persistence. |
 | Memory improvement | Feedback, utility, consolidation, and candidate evidence do not automatically change ranking, policy, prompts, durable memory, or procedures. |
-| Public interface | The existing 17-tool MCP surface remains the public boundary; Dynamic State is an internal layer. |
+| Public interface | The MCP tool surface (13 by default, 17 with the run ledger on) remains the public boundary; Dynamic State is an internal layer. |
 
 ## Validation Status
 

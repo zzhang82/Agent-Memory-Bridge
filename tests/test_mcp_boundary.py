@@ -29,6 +29,9 @@ from agent_mem_bridge.mcp_boundary import (
     ProtocolObservabilityMiddleware,
     context_observability_fields,
     context_source_client,
+    run_ledger_enabled,
+    tool_order,
+    tool_schema_sha256,
     with_context_source_client,
 )
 
@@ -61,7 +64,7 @@ def test_protocol_contract_constants_are_single_source() -> None:
     assert MCP_MODERN_VERSION == "2026-07-28"
     assert MCP_LEGACY_TEST_VERSION == "2025-11-25"
     assert PUBLIC_TOOL_NAMES == frozenset(PUBLIC_TOOL_ORDER)
-    assert len(PUBLIC_TOOL_ORDER) == 17
+    assert len(PUBLIC_TOOL_ORDER) == 13
     assert MCP_CACHE_HINTS == {
         "server/discover": DISCOVER_CACHE_HINT,
         "tools/list": TOOLS_LIST_CACHE_HINT,
@@ -82,7 +85,9 @@ def test_protocol_documentation_matches_cache_and_tool_order_contract() -> None:
         (root / "README.zh-CN.md").read_text(encoding="utf-8"),
     ]
 
-    positions = [episode_contract.index(f"{index}. `{name}`") for index, name in enumerate(PUBLIC_TOOL_ORDER, start=1)]
+    positions = [
+        episode_contract.index(f"{index}. `{name}`") for index, name in enumerate(tool_order(run_ledger=True), start=1)
+    ]
     assert positions == sorted(positions)
     assert "`ttlMs: 300000`" in compatibility
     assert '`cacheScope: "public"`' in compatibility
@@ -255,6 +260,26 @@ def test_public_tool_schema_digest_matches_release_snapshot(tmp_path, monkeypatc
     assert [tool.name for tool in tools] == list(PUBLIC_TOOL_ORDER)
 
 
+def test_run_ledger_tools_are_opt_in(tmp_path) -> None:
+    from agent_mem_bridge.http_probe import tool_schema_digest
+    from agent_mem_bridge.server import create_mcp_server
+    from agent_mem_bridge.storage import MemoryStore
+
+    assert run_ledger_enabled({}) is False
+    assert run_ledger_enabled({"AGENT_MEMORY_BRIDGE_RUN_LEDGER": "1"}) is True
+    assert run_ledger_enabled({"AGENT_MEMORY_BRIDGE_RUN_LEDGER": "off"}) is False
+
+    for run_ledger in (False, True):
+        server = create_mcp_server(
+            store=MemoryStore(tmp_path / f"{run_ledger}.db", log_dir=tmp_path / "logs"), run_ledger=run_ledger
+        )
+        tools = asyncio.run(server.list_tools())
+        assert [tool.name for tool in tools] == list(tool_order(run_ledger=run_ledger))
+        assert tool_schema_digest(tools) == tool_schema_sha256(run_ledger=run_ledger)
+    assert "begin_run" not in tool_order(run_ledger=False)
+    assert len(tool_order(run_ledger=True)) == 17
+
+
 def test_server_tool_contract_fails_closed_on_registration_mismatch(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(tmp_path))
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_DB_PATH", str(tmp_path / "bridge.db"))
@@ -334,7 +359,7 @@ def test_run_tools_expose_one_stateless_closed_loop(tmp_path: Path) -> None:
     from agent_mem_bridge.server import create_mcp_server
     from agent_mem_bridge.storage import MemoryStore
 
-    server = create_mcp_server(store=MemoryStore(tmp_path / "run-tools.db", log_dir=tmp_path / "logs"))
+    server = create_mcp_server(store=MemoryStore(tmp_path / "run-tools.db", log_dir=tmp_path / "logs"), run_ledger=True)
 
     async def exercise() -> None:
         async with Client(server) as client:
