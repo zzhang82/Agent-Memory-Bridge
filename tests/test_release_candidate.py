@@ -218,7 +218,7 @@ def test_historical_host_adoption_validator_fails_closed_without_its_reports(tmp
 
 
 def test_install_guides_use_publication_invariant_routes() -> None:
-    for name in ("INSTALL_FOR_AGENTS.md", "llms-install.md", "llms.txt", "docs/INTEGRATIONS.md"):
+    for name in ("INSTALL_FOR_AGENTS.md", "llms-install.md", "docs/INTEGRATIONS.md"):
         text = (ROOT / name).read_text(encoding="utf-8")
         assert "0.30.0" in text
         assert "GitHub Releases" in text

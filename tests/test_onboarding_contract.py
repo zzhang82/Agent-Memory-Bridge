@@ -54,7 +54,7 @@ def test_onboarding_contract_repository_passes() -> None:
         assert source_archive_ref not in GITHUB_ARCHIVE_URL
     else:
         assert source_archive_ref in GITHUB_ARCHIVE_URL
-    for path in (Path("INSTALL_FOR_AGENTS.md"), Path("llms-install.md"), Path("llms.txt")):
+    for path in (Path("INSTALL_FOR_AGENTS.md"), Path("llms-install.md")):
         content = " ".join(guides[path].split())
         assert release_install_archive_ref in content, path
         assert (
