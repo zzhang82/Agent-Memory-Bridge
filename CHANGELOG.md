@@ -8,7 +8,7 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
-## Unreleased
+## v0.43.0 — Rules Scan, Better Recall, and Public Benchmarks
 
 - Adds a decision-recall benchmark (`scripts/run_decision_recall_benchmark.py`): 24 decisions that each changed once, 48 questions. AMB returns the current decision in the top 3 for 83.3% of questions and never returns a replaced one; storing every version with the same search returns a replaced decision in the top 3 for 79.2%.
 - Adds [Use AMB next to Mem0 or another memory layer](docs/WITH-OTHER-MEMORY.md).
@@ -18,6 +18,8 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - Adds a LoCoMo evidence-retrieval benchmark (`scripts/run_locomo_benchmark.py`, [Benchmarks](docs/BENCHMARKS.md)). Default recall finds the evidence turn in the top 10 for 71.2% of 1,536 questions, up from 53.4% in 0.42.0; plain BM25 scores 59.5%.
 - Adds `agent-memory-bridge scan`. It reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor and Copilot rules and lists, with `file:line`, paths that no longer exist, package-manager commands that do not match the lockfile, undefined scripts and make targets, and one rule with two values for the same folder. It needs no store or network. See [Scan your agent rules](docs/SCAN.md).
 
+See [v0.43.0 announcement](docs/v0.43.0-announcement.md).
+
 ## v0.42.0 — Store Without Asking, Smaller Tool Surface
 
 - The trigger hooks no longer stop each turn to ask you to confirm writeback candidates. When a prompt states a lasting decision, the agent stores it at once with your words as the source and asks once only if it replaces or contradicts a current decision. The Claude Code plugin's Stop hook is removed (#137).
@@ -25,7 +27,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - Removes the profile migration and cutover toolkit, 28 old release announcements, lifecycle-hook write-side capture, and unused scripts, demos and docs (#136, #138, #140).
 - Leaves schema v12 unchanged; the default tool-schema digest changes with the smaller surface.
 
-See [v0.42.0 announcement](docs/v0.42.0-announcement.md).
+See the v0.42.0 GitHub Release.
 
 ## v0.41.0 — Decision Import and Pull Request Decision Check
 
@@ -282,7 +284,8 @@ See [Production Status](docs/PRODUCTION-STATUS.md) for current-source facts.
 | v0.32.1 source/release line | **PyPI Distribution** | The release line adds a PyPI install path and release-triggered Trusted Publishing without changing runtime behavior, schema, public MCP surface, or authority boundaries. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.32.2 source/release line | **Governed Project Memory** | Repositions AMB around governed project memory, synchronizes the new hero and bilingual README story, and makes install-versus-client-registration boundaries explicit without changing runtime behavior or authority. | [Production Status](docs/PRODUCTION-STATUS.md), [Integrations](docs/INTEGRATIONS.md) |
 | v0.33.0 source/release line | **Operationalization** | Fresh-session first-win evidence, MCP 2.x floor/latest gates, cross-platform liveness semantics, public/internal error separation, and single-authority multi-machine guidance strengthen release and operational confidence without expanding durable authority. | [MCP compatibility](docs/MCP-2026-COMPATIBILITY.md) |
-| v0.42.0 source/release line | **Store Without Asking, Smaller Tool Surface** | Trigger hooks store stated decisions at once and ask only on a conflict, and the plugin's Stop hook is removed (#137); run-ledger tools are opt-in, 13 tools by default (#139); removal of migration tooling, old announcements, write-side capture and unused files (#136, #138, #140). Schema v12 stays unchanged. | [v0.42.0 announcement](docs/v0.42.0-announcement.md) |
+| v0.43.0 source/release line | **Rules Scan, Better Recall, and Public Benchmarks** | `agent-memory-bridge scan` checks agent rules files against the repo (#148); sentence-query ranking and Porter stemming raise LoCoMo evidence hit@10 from 53.4% to 71.2% (#146, #149); decision-recall benchmark and the Mem0 side-by-side guide (#151); MCP SDK 2.4 digest compatibility (#147). Schema v12 and 13 default tools stay unchanged. | [v0.43.0 announcement](docs/v0.43.0-announcement.md) |
+| v0.42.0 source/release line | **Store Without Asking, Smaller Tool Surface** | Trigger hooks store stated decisions at once and ask only on a conflict, and the plugin's Stop hook is removed (#137); run-ledger tools are opt-in, 13 tools by default (#139); removal of migration tooling, old announcements, write-side capture and unused files (#136, #138, #140). Schema v12 stays unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.41.0 source/release line | **Decision Import and Pull Request Decision Check** | `decisions import` from rules files and ADRs (#132), `applies_to` / `forbids` paths with `decisions export` and `decisions check` plus a GitHub Action that comments on pull requests (#133), and removal of the uncalled Context Compiler (#134). Schema v12, exactly 17 tools, and the tool-schema digest stay unchanged. | [Decision check](docs/DECISION-CHECK.md) |
 | v0.40.0 source/release line | **Claude Code Plugin, OpenCode Triggers, and uvx-Safe Connect** | Claude Code plugin install (#128), OpenCode trigger plugin and a 6×6 trigger matrix (#125, #130), `uvx`-safe `connect` and `triggers install` (#127), README rewrite (#126), and dead-code removal (#129). Schema v12, exactly 17 tools, and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.39.1 source/release line | **Connector, Trigger, and Operator CLI Fixes** | Operator `memory list` hides superseded records by default, `--include-superseded` annotates them, and `first-run` titles plus the TITLE column use claim text (#115). `triggers install` keeps a venv symlink and `triggers test --scope` reports the checked command under `--json`; `connect` guards `--token-file` and `--force` and rewrites Codex TOML safely (#116). `compile-index`, `lifecycle-hook`, `memory show`, `triggers install` path output, and the onboarding docs match the operator behavior (#117). Schema v12, exactly 17 tools, and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |

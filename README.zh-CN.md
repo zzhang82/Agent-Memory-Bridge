@@ -178,7 +178,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.42.0
+      - uses: zzhang82/Agent-Memory-Bridge@v0.43.0
 ```
 
 推送前运行 `agent-memory-bridge decisions check --base origin/main`，会打印同样的报告。匹配规则和选项见 [决策检查](docs/DECISION-CHECK.md)。
@@ -214,13 +214,13 @@ AMB 只存你说过的话和复现过的坑，每条都带来源。agent 不存�
 
 AMB 需要 **Python 3.11+** 和 Git。
 
-当前包/源码版本：`0.42.0`。
+当前包/源码版本：`0.43.0`。
 
 不用 uv 的话，装进一个虚拟环境，再让客户端指向它：
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.42.0
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.43.0
 .amb-venv/bin/python -m agent_mem_bridge project init . --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
 ```
@@ -408,7 +408,7 @@ AMB 暴露 **13 个公开 MCP 工具**：
 
 ## 当前成熟度
 
-当前包/源码版本是 `0.42.0`。schema 仍为 v12。公开 MCP 接口默认 13 个工具，打开运行记录后是 17 个。没有自动学习。`project init` 是首选的首次项目路径。默认 Explore 是覆盖现有仓库派生上下文与受治理项目知识的 Human-first 视图。当前证据与非声明位于[生产状态](docs/PRODUCTION-STATUS.md)，已发布工件位于 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
+当前包/源码版本是 `0.43.0`。schema 仍为 v12。公开 MCP 接口默认 13 个工具，打开运行记录后是 17 个。没有自动学习。`project init` 是首选的首次项目路径。默认 Explore 是覆盖现有仓库派生上下文与受治理项目知识的 Human-first 视图。当前证据与非声明位于[生产状态](docs/PRODUCTION-STATUS.md)，已发布工件位于 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
 
 ## 参与贡献
 

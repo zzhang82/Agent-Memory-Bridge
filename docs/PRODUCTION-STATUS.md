@@ -6,7 +6,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 
 | Field | Current fact |
 |---|---|
-| Package/source version | `0.42.0` |
+| Package/source version | `0.43.0` |
 | Durable schema | v12 |
 | Public MCP surface | 13 public MCP tools by default; 17 with the opt-in run ledger (`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) |
 | Public tool-schema digest | `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`) |
@@ -20,7 +20,9 @@ Default local home is `~/.local/share/agent-memory-bridge`. Current source does 
 
 ## Distribution Status
 
-The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.42.0` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.43.0` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+
+The `0.43.0` source line adds `agent-memory-bridge scan`, a read-only check of `CLAUDE.md`, `AGENTS.md`, Cursor and Copilot rules against the repository (#148); ranks sentence-length recall queries by fusing the bm25 order with the title rerank and drops function words from the full-text query (#146); switches the derived full-text index to SQLite's Porter stemmer, rebuilt once on open (#149); adds the LoCoMo evidence-retrieval and decision-recall benchmarks (#146, #151); and computes the tool-schema digest without Pydantic `title` strings so it is the same on MCP Python SDK 2.0 through 2.4 (#147). Schema remains v12 and the public MCP surface stays 13 tools by default. Existing data is not migrated or deleted.
 
 The `0.42.0` source line replaces the trigger hooks' end-of-turn confirmation with storing a stated decision at once and asking once only when it replaces or contradicts a current decision, and removes the Claude Code plugin's Stop hook (#137); makes the run-ledger tools opt-in through `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`, so the default public MCP surface is 13 tools (#139); and removes the profile migration toolkit, old release announcements, lifecycle-hook write-side capture, and unused scripts and docs (#136, #138, #140). Schema remains v12. Existing data is not migrated or deleted.
 
