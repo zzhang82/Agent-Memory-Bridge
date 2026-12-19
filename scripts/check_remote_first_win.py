@@ -14,13 +14,14 @@ import importlib.metadata
 import json
 import platform
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import httpx2
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
 
-EXPECTED_DIGEST = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
+EXPECTED_DIGEST = "5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6"
 DECISION = "Merge pull requests only after CI passes on the target branch."
 RATIONALE = "Broken main blocked two releases, so passing branch-specific CI is required."
 
@@ -66,7 +67,11 @@ async def evaluate(args: argparse.Namespace) -> dict[str, object]:
                     listed = await client.list_tools()
                     snapshot = sorted(
                         (
-                            {"name": tool.name, "inputSchema": tool.input_schema, "outputSchema": tool.output_schema}
+                            {
+                                "name": tool.name,
+                                "inputSchema": _without_schema_titles(tool.input_schema),
+                                "outputSchema": _without_schema_titles(tool.output_schema),
+                            }
                             for tool in listed.tools
                         ),
                         key=lambda item: item["name"],
@@ -132,6 +137,19 @@ def main() -> int:
         report = {"ok": False, "error_type": type(exc).__name__}
     print(json.dumps(report, indent=2))
     return 0 if report["ok"] else 1
+
+
+def _without_schema_titles(value: Any) -> Any:
+    # Pydantic's generated "title" strings are not part of the contract (MCP SDK 2.4 stopped emitting them).
+    if isinstance(value, dict):
+        return {
+            key: _without_schema_titles(item)
+            for key, item in value.items()
+            if not (key == "title" and isinstance(item, str))
+        }
+    if isinstance(value, list):
+        return [_without_schema_titles(item) for item in value]
+    return value
 
 
 if __name__ == "__main__":

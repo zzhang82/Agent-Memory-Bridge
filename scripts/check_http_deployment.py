@@ -38,7 +38,7 @@ PUBLIC_TOOL_ORDER = (
     "ack_signal",
 )
 EXPORT_NAMESPACE = "project:http-deployment-export"
-PUBLIC_TOOL_DIGEST = "cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141"
+PUBLIC_TOOL_DIGEST = "ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779"
 
 
 def _parse_args() -> argparse.Namespace:
@@ -84,14 +84,31 @@ def _contract_digest(tools: list[Any]) -> str:
         (
             {
                 "name": tool.name,
-                "inputSchema": getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None),
-                "outputSchema": getattr(tool, "output_schema", None) or getattr(tool, "outputSchema", None),
+                "inputSchema": _without_schema_titles(
+                    getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None)
+                ),
+                "outputSchema": _without_schema_titles(
+                    getattr(tool, "output_schema", None) or getattr(tool, "outputSchema", None)
+                ),
             }
             for tool in tools
         ),
         key=lambda item: item["name"],
     )
     return hashlib.sha256(json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _without_schema_titles(value: Any) -> Any:
+    # Pydantic's generated "title" strings are not part of the contract (MCP SDK 2.4 stopped emitting them).
+    if isinstance(value, dict):
+        return {
+            key: _without_schema_titles(item)
+            for key, item in value.items()
+            if not (key == "title" and isinstance(item, str))
+        }
+    if isinstance(value, list):
+        return [_without_schema_titles(item) for item in value]
+    return value
 
 
 def _exact_recall(payload: Any, marker: str) -> bool:

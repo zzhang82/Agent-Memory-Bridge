@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
@@ -37,7 +37,7 @@ PUBLIC_TOOL_ORDER = (
     "ack_signal",
 )
 PUBLIC_TOOL_NAMES = frozenset(PUBLIC_TOOL_ORDER)
-PUBLIC_TOOL_SCHEMA_SHA256 = "cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141"
+PUBLIC_TOOL_SCHEMA_SHA256 = "ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779"
 # The run ledger tools are opt-in: most agents never call them, and listing them
 # costs every session context tokens. Set AGENT_MEMORY_BRIDGE_RUN_LEDGER=1 to expose them.
 RUN_LEDGER_ENV = "AGENT_MEMORY_BRIDGE_RUN_LEDGER"
@@ -47,7 +47,7 @@ RUN_LEDGER_TOOL_ORDER = (
     "get_run",
     "complete_run",
 )
-RUN_LEDGER_TOOL_SCHEMA_SHA256 = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
+RUN_LEDGER_TOOL_SCHEMA_SHA256 = "5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6"
 DISCOVER_CACHE_HINT = CacheHint(ttl_ms=300_000, scope="public")
 TOOLS_LIST_CACHE_HINT = CacheHint(ttl_ms=0, scope="private")
 MCP_CACHE_HINTS: Mapping[CacheableMethod, CacheHint] = {
@@ -79,6 +79,42 @@ def tool_order(*, run_ledger: bool) -> tuple[str, ...]:
 
 def tool_schema_sha256(*, run_ledger: bool) -> str:
     return RUN_LEDGER_TOOL_SCHEMA_SHA256 if run_ledger else PUBLIC_TOOL_SCHEMA_SHA256
+
+
+def tool_schema_digest(tools: Iterable[Any]) -> str:
+    """SHA-256 of the listed tools' names and input/output schemas.
+
+    Pydantic's generated ``title`` strings are left out. MCP SDK 2.4 stopped
+    emitting them, and they carry no contract meaning, so the digest stays the
+    same across SDK versions.
+    """
+
+    snapshot = sorted(
+        (
+            {
+                "name": tool.name,
+                "inputSchema": _without_schema_titles(tool.input_schema),
+                "outputSchema": _without_schema_titles(tool.output_schema),
+            }
+            for tool in tools
+        ),
+        key=lambda item: item["name"],
+    )
+    encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _without_schema_titles(value: Any) -> Any:
+    # A property named "title" maps to a schema object, so only string titles are dropped.
+    if isinstance(value, dict):
+        return {
+            key: _without_schema_titles(item)
+            for key, item in value.items()
+            if not (key == "title" and isinstance(item, str))
+        }
+    if isinstance(value, list):
+        return [_without_schema_titles(item) for item in value]
+    return value
 
 
 def package_version() -> str:

@@ -8,6 +8,10 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
+## Unreleased
+
+- Works with MCP Python SDK 2.4. The tool-schema digest now leaves out the `title` strings Pydantic generates, which SDK 2.4 stopped emitting, so the digest is the same on SDK 2.0 through 2.4. The new default digest is `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`). The three copies of the digest code in the server are now one.
+
 ## v0.42.0 — Store Without Asking, Smaller Tool Surface
 
 - The trigger hooks no longer stop each turn to ask you to confirm writeback candidates. When a prompt states a lasting decision, the agent stores it at once with your words as the source and asks once only if it replaces or contradicts a current decision. The Claude Code plugin's Stop hook is removed (#137).

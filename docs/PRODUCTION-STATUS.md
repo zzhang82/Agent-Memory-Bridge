@@ -9,7 +9,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 | Package/source version | `0.42.0` |
 | Durable schema | v12 |
 | Public MCP surface | 13 public MCP tools by default; 17 with the opt-in run ledger (`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) |
-| Public tool-schema digest | `cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141` (run ledger on: `24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8`) |
+| Public tool-schema digest | `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`) |
 | Runtime model | Default local stdio and optional standard Streamable HTTP over one host-local SQLite/WAL authority; FTS5 and optional embeddings are derived indexes |
 
 Current source test collection: `1320 tests`

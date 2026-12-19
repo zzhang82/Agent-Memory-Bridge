@@ -7,9 +7,7 @@ stdio. Deployment acceptance exercises writes separately in an isolated home.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import importlib.metadata
-import json
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -22,6 +20,7 @@ from .mcp_boundary import (
     MCP_LEGACY_TEST_VERSION,
     MCP_MODERN_VERSION,
     tool_order,
+    tool_schema_digest,
     tool_schema_sha256,
 )
 from .schema import CURRENT_SCHEMA_VERSION
@@ -56,15 +55,6 @@ def validate_http_url(url: str) -> str:
     ):
         raise ValueError("HTTP endpoint must be an absolute HTTP(S) URL without credentials or query parameters")
     return url
-
-
-def tool_schema_digest(tools: list[Any]) -> str:
-    snapshot = sorted(
-        ({"name": tool.name, "inputSchema": tool.input_schema, "outputSchema": tool.output_schema} for tool in tools),
-        key=lambda item: item["name"],
-    )
-    encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
 
 
 async def run_http_probe(
