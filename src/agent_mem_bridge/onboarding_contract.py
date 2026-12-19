@@ -25,10 +25,10 @@ PUBLIC_ONBOARDING_FILES = (
 )
 
 README_LINKS = ("docs/INTEGRATIONS.md",)
+# llms.txt is a short index for LLMs (llmstxt.org) and links to these guides instead of repeating them.
 VERSIONED_INSTALL_GUIDES = (
     Path("INSTALL_FOR_AGENTS.md"),
     Path("llms-install.md"),
-    Path("llms.txt"),
 )
 
 BLOCKED_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
