@@ -31,6 +31,29 @@
 
 Cursor, Codex and other clients: [Quickstart](#quickstart).
 
+**Or check the rules you already have.** No setup; it only reads files:
+
+```bash
+uvx agent-memory-bridge scan
+```
+
+```text
+Scanned 4 rule files: 3 findings.
+
+Points to a file or folder that does not exist (1)
+  CLAUDE.md:12  `src/runtime/` does not exist in the repository.
+      closest match: src/core/runtime/
+
+Names a package manager the project does not use (1)
+  AGENTS.md:31  Says `npm`, but the project is locked with pnpm (`pnpm-lock.yaml`).
+
+Runs a make target that is not defined (1)
+  AGENTS.md:40  `make test-py-3.9` is not a target in `Makefile`.
+      closest match: test-py-3.12
+```
+
+It reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor and Copilot rules. On 12 open-source AI projects it found 16 outdated rules in 4 of them, and we checked each one by hand. See [Scan your agent rules](docs/SCAN.md).
+
 ## What it does today
 
 Each of these works in the current release:

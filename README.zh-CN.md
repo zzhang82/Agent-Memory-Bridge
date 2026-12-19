@@ -31,6 +31,14 @@
 
 Cursor、Codex 和其他客户端：见[快速上手](#快速上手)。
 
+**或者先检查你已有的规则。** 不用任何设置，只读文件：
+
+```bash
+uvx agent-memory-bridge scan
+```
+
+它读取 `CLAUDE.md`、`AGENTS.md`、`GEMINI.md`、Cursor 和 Copilot 的规则文件，列出指向已经不存在的文件或目录的规则、和 lockfile 对不上的包管理器命令、没有定义的脚本和 make 目标，以及两个文件里数值不一致的同一条规则，每条都带 `文件:行号`。我们在 12 个开源 AI 项目上跑过，在其中 4 个里找到 16 条过时的规则，每条都人工核对过。详见 [Scan your agent rules](docs/SCAN.md)。
+
 ## 现在就能做到的
 
 下面每一项在当前版本里都能用：

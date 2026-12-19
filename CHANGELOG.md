@@ -13,6 +13,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - Works with MCP Python SDK 2.4. The tool-schema digest now leaves out the `title` strings Pydantic generates, which SDK 2.4 stopped emitting, so the digest is the same on SDK 2.0 through 2.4. The new default digest is `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`). The three copies of the digest code in the server are now one.
 - Recall ranks sentence-length questions better. Function words are left out of the full-text query, and the bm25 order is combined with the title rerank by reciprocal rank fusion. Keyword lookups keep the rerank alone.
 - Adds a LoCoMo evidence-retrieval benchmark (`scripts/run_locomo_benchmark.py`, [Benchmarks](docs/BENCHMARKS.md)). Default recall finds the evidence turn in the top 10 for 67.7% of 1,536 questions, up from 53.4% in 0.42.0; plain BM25 scores 59.5%.
+- Adds `agent-memory-bridge scan`. It reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor and Copilot rules and lists, with `file:line`, paths that no longer exist, package-manager commands that do not match the lockfile, undefined scripts and make targets, and one rule with two values for the same folder. It needs no store or network. See [Scan your agent rules](docs/SCAN.md).
 
 ## v0.42.0 — Store Without Asking, Smaller Tool Surface
 
