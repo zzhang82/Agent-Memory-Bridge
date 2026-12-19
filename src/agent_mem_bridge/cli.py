@@ -58,6 +58,7 @@ from .repository_bootstrap import compile_repository_snapshot, render_snapshot_m
 from .repository_snapshot_store import RepositorySnapshotStore
 from .review_queue import build_review_queue_report, render_review_queue_markdown
 from .review_workflow import build_review_workflow_report, render_review_workflow_markdown
+from .rule_scan import add_scan_parser, run_scan
 from .run_consolidation import (
     build_run_consolidation_report,
     render_run_consolidation_markdown,
@@ -162,6 +163,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return run_log_audit(namespace)
     if namespace.command == "decisions":
         return _run_decisions(namespace)
+    if namespace.command == "scan":
+        return run_scan(namespace)
     if namespace.command == "connect":
         return _run_connect(namespace)
     if namespace.command == "triggers":
@@ -963,6 +966,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Stage candidates into the review queue with candidate_status=needs_review.",
     )
     audit_logs_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
+
+    add_scan_parser(subparsers)
 
     decisions_parser = subparsers.add_parser(
         "decisions",

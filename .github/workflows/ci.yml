@@ -129,6 +129,7 @@ jobs:
           src/agent_mem_bridge/gateway/middleware.py
           src/agent_mem_bridge/connectors.py
           src/agent_mem_bridge/triggers.py
+          src/agent_mem_bridge/rule_scan.py
 
       - name: Core branch coverage
         run: >
