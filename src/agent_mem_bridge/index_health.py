@@ -13,6 +13,7 @@ from .embedding_index import (
     prepare_embeddings_for_rows,
     upsert_prepared_embeddings,
 )
+from .schema import MEMORIES_FTS_CREATE_SQL
 
 
 def inspect_indexes(conn: sqlite3.Connection, *, embedding_config: EmbeddingConfig | None = None) -> dict[str, Any]:
@@ -80,7 +81,7 @@ def rebuild_fts_index(conn: sqlite3.Connection) -> dict[str, Any]:
     conn.execute("SAVEPOINT rebuild_fts_index")
     try:
         conn.execute("DROP TABLE IF EXISTS memories_fts")
-        conn.execute("CREATE VIRTUAL TABLE memories_fts USING fts5(memory_id UNINDEXED, title, content)")
+        conn.execute(MEMORIES_FTS_CREATE_SQL)
         for row in rows:
             conn.execute(
                 "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)",

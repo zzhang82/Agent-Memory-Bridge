@@ -97,6 +97,31 @@ def rank_with_bm25(turns: list[dict[str, str]], questions: list[dict[str, Any]])
     return ranked
 
 
+def rank_with_fts5_porter(turns: list[dict[str, str]], questions: list[dict[str, Any]]) -> list[list[str]]:
+    """SQLite FTS5 bm25 with the Porter stemmer, every question word OR-ed: a stronger lexical baseline."""
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE VIRTUAL TABLE turns USING fts5(turn_id UNINDEXED, body, tokenize='porter unicode61')")
+    conn.executemany(
+        "INSERT INTO turns(turn_id, body) VALUES (?, ?)",
+        [(t["id"], f"{t['date']} {t['speaker']}: {t['text']}") for t in turns],
+    )
+    ranked: list[list[str]] = []
+    for qa in questions:
+        words = _words(str(qa["question"]))
+        if not words:
+            ranked.append([])
+            continue
+        match = " OR ".join(f'"{word}"' for word in words)
+        rows = conn.execute(
+            "SELECT turn_id FROM turns WHERE turns MATCH ? ORDER BY bm25(turns) LIMIT ?", (match, max(KS))
+        ).fetchall()
+        ranked.append([row[0] for row in rows])
+    conn.close()
+    return ranked
+
+
 def score(questions: list[dict[str, Any]], ranked: list[list[str]]) -> dict[str, dict[str, float]]:
     totals: dict[str, dict[str, float]] = {}
     for qa, top in zip(questions, ranked, strict=True):
@@ -121,7 +146,7 @@ def run_locomo_benchmark(data_path: Path) -> dict[str, Any]:
     samples = json.loads(raw)
     started = time.perf_counter()
     all_questions: list[dict[str, Any]] = []
-    ranked: dict[str, list[list[str]]] = {"amb": [], "bm25": []}
+    ranked: dict[str, list[list[str]]] = {"amb": [], "bm25": [], "fts5_porter": []}
     turn_count = 0
     for sample in samples:
         turns = conversation_turns(sample["conversation"])
@@ -132,6 +157,7 @@ def run_locomo_benchmark(data_path: Path) -> dict[str, Any]:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             ranked["amb"] += rank_with_amb(turns, questions, Path(tmp))
         ranked["bm25"] += rank_with_bm25(turns, questions)
+        ranked["fts5_porter"] += rank_with_fts5_porter(turns, questions)
     from agent_mem_bridge.cli import _package_version
 
     return {
@@ -147,10 +173,13 @@ def run_locomo_benchmark(data_path: Path) -> dict[str, Any]:
         },
         "config": {
             "amb_version": _package_version(),
-            "retrieval_mode": "lexical (default, no embeddings)",
+            "retrieval_mode": "lexical (default, no embeddings), FTS5 with Porter stemming",
             "memory_per_turn": "content = 'speaker: text', title = 'date · speaker'",
             "k": list(KS),
-            "baseline": "Okapi BM25, k1=1.5, b=0.75, same text",
+            "baselines": {
+                "bm25": "Okapi BM25, k1=1.5, b=0.75, no stemming, same text",
+                "fts5_porter": "SQLite FTS5 bm25 with the Porter stemmer, all question words OR-ed",
+            },
             "llm": "none",
         },
         "results": {system: score(all_questions, lists) for system, lists in ranked.items()},
