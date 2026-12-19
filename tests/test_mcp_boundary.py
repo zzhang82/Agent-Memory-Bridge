@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 import subprocess
@@ -240,28 +239,16 @@ def test_public_tool_schema_digest_matches_release_snapshot(tmp_path, monkeypatc
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_DB_PATH", str(tmp_path / "bridge.db"))
     monkeypatch.setenv("AGENT_MEMORY_BRIDGE_LOG_DIR", str(tmp_path / "logs"))
 
+    from agent_mem_bridge.mcp_boundary import tool_schema_digest
     from agent_mem_bridge.server import mcp
 
     tools = asyncio.run(mcp.list_tools())
-    snapshot = sorted(
-        (
-            {
-                "name": tool.name,
-                "inputSchema": tool.input_schema,
-                "outputSchema": tool.output_schema,
-            }
-            for tool in tools
-        ),
-        key=lambda item: item["name"],
-    )
-    encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
-
-    assert hashlib.sha256(encoded).hexdigest() == PUBLIC_TOOL_SCHEMA_SHA256
+    assert tool_schema_digest(tools) == PUBLIC_TOOL_SCHEMA_SHA256
     assert [tool.name for tool in tools] == list(PUBLIC_TOOL_ORDER)
 
 
 def test_run_ledger_tools_are_opt_in(tmp_path) -> None:
-    from agent_mem_bridge.http_probe import tool_schema_digest
+    from agent_mem_bridge.mcp_boundary import tool_schema_digest
     from agent_mem_bridge.server import create_mcp_server
     from agent_mem_bridge.storage import MemoryStore
 

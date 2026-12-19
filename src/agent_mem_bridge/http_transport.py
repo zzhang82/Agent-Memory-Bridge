@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import secrets
 import sqlite3
@@ -22,7 +20,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .deployment_config import HttpTransportConfig, read_token_file
-from .mcp_boundary import package_version, tool_order, tool_schema_sha256
+from .mcp_boundary import package_version, tool_order, tool_schema_digest, tool_schema_sha256
 from .paths import resolve_bridge_db_path
 from .schema import CURRENT_SCHEMA_VERSION, database_epoch, schema_version
 from .server import BridgeFactory, create_mcp_server
@@ -229,7 +227,7 @@ def _install_transport_lifespan(
         async with mcp_lifespan(starlette_app):
             tools = await server.list_tools()
             readiness_state.tool_count = len(tools)
-            readiness_state.tool_schema_sha256 = _tool_schema_digest(tools)
+            readiness_state.tool_schema_sha256 = tool_schema_digest(tools)
             readiness_state.tool_contract_ok = readiness_state.tool_count == len(
                 tool_order(run_ledger=server.run_ledger)
             ) and readiness_state.tool_schema_sha256 == tool_schema_sha256(run_ledger=server.run_ledger)
@@ -285,12 +283,3 @@ def _inspect_authority(db_path: Path) -> str | None:
     except (OSError, sqlite3.Error, ValueError):
         return None
     return epoch
-
-
-def _tool_schema_digest(tools: list[Any]) -> str:
-    snapshot = sorted(
-        ({"name": tool.name, "inputSchema": tool.input_schema, "outputSchema": tool.output_schema} for tool in tools),
-        key=lambda item: item["name"],
-    )
-    encoded = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()

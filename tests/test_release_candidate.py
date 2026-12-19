@@ -11,8 +11,9 @@ from agent_mem_bridge.schema import CURRENT_SCHEMA_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
-PUBLIC_TOOL_DIGEST = "cd0b60b3c1035b1336163aa44ea0c04ff416e6a9231ac066d12b5367a5483141"
-RUN_LEDGER_TOOL_DIGEST = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
+PUBLIC_TOOL_DIGEST = "ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779"
+# The frozen v0.35.0 contract records the digest as computed then, with schema titles included.
+V035_TOOL_DIGEST = "24c5c52321d61b4b6f647c0d74e2d8304ca68716c403e08a274e9badfd8dc9f8"
 
 
 def _copy_release_authorities(destination: Path) -> Path:
@@ -168,7 +169,7 @@ def test_current_package_and_source_docs_use_published_identity() -> None:
     assert "10 PASS / 0 FAIL / 0 INCONCLUSIVE" in contract
     assert "codex-repo-read-v1" in contract
     assert "codex-cohort-v1" in contract
-    assert RUN_LEDGER_TOOL_DIGEST in contract
+    assert V035_TOOL_DIGEST in contract
     assert "NOT_RUN" in contract
     assert "release merge SHA" in contract
 
