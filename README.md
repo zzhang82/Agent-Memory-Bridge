@@ -64,9 +64,12 @@ Each of these works in the current release:
 - **It checks your pull requests.** The GitHub Action comments when a pull request adds a file that a decision forbids, and it quotes the reason.
 - **It starts from what you already wrote.** `decisions import` turns the rules in your `CLAUDE.md`, `AGENTS.md`, and ADRs into decisions.
 
-## Search quality
+## Benchmarks
 
-On [LoCoMo](docs/BENCHMARKS.md), a public benchmark of 10 long conversations and 1,536 questions, AMB's default search puts the turn that answers the question in its top 10 results for 71% of questions. Plain BM25 over the same text does it for 60%. The run uses no LLM and no embeddings, and one command reruns it. See the [full table and method](docs/BENCHMARKS.md).
+- **Changed decisions:** on 24 project decisions that each changed once (48 questions), AMB returned the current decision in its top 3 for 83% of questions and never returned a replaced one. With the same search, storing every version, as add-only memory does, put a replaced decision in the top 3 for 79% of questions.
+- **Search quality:** on [LoCoMo](https://github.com/snap-research/locomo), a public benchmark of 10 long conversations and 1,536 questions, AMB's default search puts the turn that answers the question in its top 10 for 71% of questions. Plain BM25 over the same text does it for 60%.
+
+Both run with no LLM and no embeddings, and one command reruns each. See [Benchmarks](docs/BENCHMARKS.md) for the full tables, the method and what they do not measure.
 
 ## Why not just CLAUDE.md?
 
@@ -74,7 +77,7 @@ Keep `CLAUDE.md` for how to build and test. Decisions are different, because the
 
 When a decision changes, a rules file keeps the old line until you find it and delete it. The reason is rarely written down. Each tool reads its own file, and no one checks a pull request against it.
 
-AMB keeps decisions the way an [architecture decision record](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) does. A reversed decision is marked superseded, stays in the history, and is no longer returned as current. Your agent reads the log in every tool, and the GitHub Action reads it on every pull request. For a comparison with Claude Code auto memory, mem0, and claude-mem, see [How it compares](#how-it-compares).
+AMB keeps decisions the way an [architecture decision record](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) does. A reversed decision is marked superseded, stays in the history, and is no longer returned as current. Your agent reads the log in every tool, and the GitHub Action reads it on every pull request. For a comparison with Claude Code auto memory, mem0, and claude-mem, see [How it compares](#how-it-compares). To run AMB next to Mem0 or another memory layer, see [Use AMB next to Mem0](docs/WITH-OTHER-MEMORY.md).
 
 ## See it in 60 seconds
 

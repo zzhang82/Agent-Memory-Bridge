@@ -1,0 +1,669 @@
+{
+ "name": "decision-recall",
+ "version": 1,
+ "project": "a fictional web shop",
+ "cases": [
+  {
+   "id": "package-manager",
+   "versions": [
+    {
+     "day": 3,
+     "claim": "Use npm for installing dependencies.",
+     "reason": "It ships with Node, so new contributors need nothing extra."
+    },
+    {
+     "day": 41,
+     "claim": "Use pnpm, not npm, for installing dependencies.",
+     "reason": "npm lockfile drift broke CI twice in May."
+    }
+   ],
+   "questions": [
+    "Which package manager should I use to add a dependency?",
+    "How do we install dependencies in this repo?"
+   ],
+   "noise": [
+    {
+     "day": 12,
+     "text": "The npm registry was slow this morning, installs took ten minutes."
+    },
+    {
+     "day": 44,
+     "text": "Retro note: the npm lockfile drift broke CI twice before the switch."
+    },
+    {
+     "day": 52,
+     "text": "Someone ran npm install on an old branch and got a huge diff."
+    }
+   ]
+  },
+  {
+   "id": "test-runner",
+   "versions": [
+    {
+     "day": 5,
+     "claim": "Write unit tests with Jest.",
+     "reason": "It is the default in our React template."
+    },
+    {
+     "day": 60,
+     "claim": "Write unit tests with Vitest, not Jest.",
+     "reason": "Vitest reuses the Vite config and runs our suite four times faster."
+    }
+   ],
+   "questions": [
+    "What test framework do we use for unit tests?",
+    "Which runner should new tests be written for?"
+   ],
+   "noise": [
+    {
+     "day": 20,
+     "text": "Jest snapshot tests for the cart page are flaky on CI."
+    },
+    {
+     "day": 63,
+     "text": "Migrating the remaining Jest mocks took two days."
+    }
+   ]
+  },
+  {
+   "id": "api-errors",
+   "versions": [
+    {
+     "day": 8,
+     "claim": "API errors return {error: message} JSON.",
+     "reason": "Mobile v1 parses only this shape."
+    },
+    {
+     "day": 70,
+     "claim": "API errors return RFC 9457 problem+json.",
+     "reason": "Mobile v1 is retired and every client now parses problem+json."
+    }
+   ],
+   "questions": [
+    "What format should API error responses use?",
+    "How do we shape an error body from the API?"
+   ],
+   "noise": [
+    {
+     "day": 30,
+     "text": "Support ticket: a customer saw a raw error message in the app."
+    },
+    {
+     "day": 75,
+     "text": "The old {error: message} shape still appears in two archived services."
+    }
+   ]
+  },
+  {
+   "id": "branching",
+   "versions": [
+    {
+     "day": 2,
+     "claim": "Merge feature branches into develop; release from develop to main weekly.",
+     "reason": "The QA team tests develop before each release."
+    },
+    {
+     "day": 55,
+     "claim": "Merge feature branches straight into main behind feature flags; there is no develop branch.",
+     "reason": "Weekly release trains delayed hotfixes by up to six days."
+    }
+   ],
+   "questions": [
+    "Which branch should I target with my pull request?",
+    "How do feature branches get merged?"
+   ],
+   "noise": [
+    {
+     "day": 14,
+     "text": "The develop branch was broken for half a day after a bad merge."
+    },
+    {
+     "day": 58,
+     "text": "Deleted the develop branch protection rules."
+    }
+   ]
+  },
+  {
+   "id": "database",
+   "versions": [
+    {
+     "day": 4,
+     "claim": "Use MySQL 8 for the orders service.",
+     "reason": "The hosting plan includes managed MySQL."
+    },
+    {
+     "day": 90,
+     "claim": "Use PostgreSQL 16 for the orders service.",
+     "reason": "We need JSONB queries and the new host offers managed Postgres."
+    }
+   ],
+   "questions": [
+    "Which database does the orders service use?",
+    "What database should I target for orders migrations?"
+   ],
+   "noise": [
+    {
+     "day": 40,
+     "text": "MySQL slow query log shows the order search taking 2 seconds."
+    },
+    {
+     "day": 95,
+     "text": "Moved the last MySQL dump to cold storage."
+    }
+   ]
+  },
+  {
+   "id": "css",
+   "versions": [
+    {
+     "day": 6,
+     "claim": "Style components with CSS Modules.",
+     "reason": "They work without extra build setup."
+    },
+    {
+     "day": 48,
+     "claim": "Style components with Tailwind utility classes, not CSS Modules.",
+     "reason": "Designers ship tokens as a Tailwind config and CSS Modules drifted from them."
+    }
+   ],
+   "questions": [
+    "How should I style a new component?",
+    "What do we use for component styling?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "node-version",
+   "versions": [
+    {
+     "day": 1,
+     "claim": "Run Node 18 locally and in CI.",
+     "reason": "It is the active LTS line."
+    },
+    {
+     "day": 80,
+     "claim": "Run Node 22 locally and in CI.",
+     "reason": "Node 18 reached end of life and Node 22 is the current LTS."
+    }
+   ],
+   "questions": [
+    "Which Node version should I use?",
+    "What Node version does CI run?"
+   ],
+   "noise": [
+    {
+     "day": 25,
+     "text": "The Node 18 image in CI was rebuilt with security patches."
+    },
+    {
+     "day": 85,
+     "text": "Bumped .nvmrc and the Dockerfile base image."
+    }
+   ]
+  },
+  {
+   "id": "logging",
+   "versions": [
+    {
+     "day": 9,
+     "claim": "Log with console.log and plain strings.",
+     "reason": "It keeps early prototypes simple."
+    },
+    {
+     "day": 66,
+     "claim": "Log with pino as structured JSON; no console.log in server code.",
+     "reason": "Plain-text logs could not be queried in the log platform."
+    }
+   ],
+   "questions": [
+    "How should server code write logs?",
+    "What logging library do we use?"
+   ],
+   "noise": [
+    {
+     "day": 35,
+     "text": "Found a console.log that printed a customer email; removed it."
+    },
+    {
+     "day": 68,
+     "text": "Added a lint rule against console.log in server code."
+    }
+   ]
+  },
+  {
+   "id": "deploy",
+   "versions": [
+    {
+     "day": 7,
+     "claim": "Deploy the web app to Heroku from main.",
+     "reason": "Heroku pipelines were already set up."
+    },
+    {
+     "day": 100,
+     "claim": "Deploy the web app to Fly.io from main.",
+     "reason": "Heroku removed the plan we used and Fly.io runs close to our EU customers."
+    }
+   ],
+   "questions": [
+    "Where is the web app deployed?",
+    "What platform do we deploy the web app to?"
+   ],
+   "noise": [
+    {
+     "day": 50,
+     "text": "Heroku dyno restarts caused a few minutes of downtime."
+    },
+    {
+     "day": 104,
+     "text": "Cancelled the Heroku billing account."
+    }
+   ]
+  },
+  {
+   "id": "auth",
+   "versions": [
+    {
+     "day": 10,
+     "claim": "Store user sessions in signed cookies.",
+     "reason": "It avoids running a session store."
+    },
+    {
+     "day": 77,
+     "claim": "Store user sessions in Redis with an opaque cookie ID.",
+     "reason": "Signed cookies could not be revoked when a laptop was stolen."
+    }
+   ],
+   "questions": [
+    "Where are user sessions stored?",
+    "How do we keep login sessions?"
+   ],
+   "noise": [
+    {
+     "day": 79,
+     "text": "Revoked all sessions after the incident review."
+    }
+   ]
+  },
+  {
+   "id": "date-library",
+   "versions": [
+    {
+     "day": 11,
+     "claim": "Use Moment.js for date formatting.",
+     "reason": "Everyone on the team knows it."
+    },
+    {
+     "day": 59,
+     "claim": "Use date-fns for date formatting, not Moment.js.",
+     "reason": "Moment.js is in maintenance mode and adds 70 KB to the bundle."
+    }
+   ],
+   "questions": [
+    "Which library should I use to format dates?",
+    "What do we use for date handling in the frontend?"
+   ],
+   "noise": [
+    {
+     "day": 61,
+     "text": "Bundle size dropped after removing Moment.js from checkout."
+    }
+   ]
+  },
+  {
+   "id": "feature-flags",
+   "versions": [
+    {
+     "day": 15,
+     "claim": "Toggle features with environment variables.",
+     "reason": "No extra service is needed."
+    },
+    {
+     "day": 72,
+     "claim": "Toggle features with LaunchDarkly flags, not environment variables.",
+     "reason": "Changing an env var needed a redeploy, and support needed to switch flags per customer."
+    }
+   ],
+   "questions": [
+    "How do we turn features on and off?",
+    "What should I use for a new feature flag?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "commit-style",
+   "versions": [
+    {
+     "day": 13,
+     "claim": "Write commit messages in free form.",
+     "reason": "Small team, low ceremony."
+    },
+    {
+     "day": 54,
+     "claim": "Write commit messages as Conventional Commits.",
+     "reason": "The release tool generates the changelog from commit types."
+    }
+   ],
+   "questions": [
+    "How should I write commit messages?",
+    "Is there a commit message convention?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "python-deps",
+   "versions": [
+    {
+     "day": 16,
+     "claim": "Manage the data scripts' Python dependencies with pip and requirements.txt.",
+     "reason": "It is what the analysts already use."
+    },
+    {
+     "day": 82,
+     "claim": "Manage the data scripts' Python dependencies with uv and uv.lock.",
+     "reason": "requirements.txt did not pin transitive versions and two runs differed."
+    }
+   ],
+   "questions": [
+    "How do we manage Python dependencies for the data scripts?",
+    "What tool installs the data scripts' packages?"
+   ],
+   "noise": [
+    {
+     "day": 84,
+     "text": "Deleted requirements.txt after the uv migration."
+    }
+   ]
+  },
+  {
+   "id": "images",
+   "versions": [
+    {
+     "day": 17,
+     "claim": "Serve product images from the app server's /static folder.",
+     "reason": "It was the quickest way to launch."
+    },
+    {
+     "day": 88,
+     "claim": "Serve product images from the Cloudflare R2 bucket through the CDN.",
+     "reason": "Images were half of the app server's traffic."
+    }
+   ],
+   "questions": [
+    "Where are product images served from?",
+    "How should I add a new product image?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "code-review",
+   "versions": [
+    {
+     "day": 18,
+     "claim": "Every pull request needs one approving review.",
+     "reason": "Keeps reviews fast."
+    },
+    {
+     "day": 64,
+     "claim": "Every pull request needs two approving reviews, one from the owning team.",
+     "reason": "A one-review merge broke payments in March."
+    }
+   ],
+   "questions": [
+    "How many approvals does a pull request need?",
+    "What is the review rule before merging?"
+   ],
+   "noise": [
+    {
+     "day": 65,
+     "text": "Updated CODEOWNERS for the payments folder."
+    }
+   ]
+  },
+  {
+   "id": "lint",
+   "versions": [
+    {
+     "day": 19,
+     "claim": "Lint and format with ESLint and Prettier.",
+     "reason": "They are the standard JavaScript tools."
+    },
+    {
+     "day": 92,
+     "claim": "Lint and format with Biome, not ESLint and Prettier.",
+     "reason": "One tool, one config, and lint time dropped from 40 seconds to 2."
+    }
+   ],
+   "questions": [
+    "Which linter and formatter do we use?",
+    "What runs lint checks on the frontend?"
+   ],
+   "noise": [
+    {
+     "day": 94,
+     "text": "Removed the ESLint plugins from package.json."
+    }
+   ]
+  },
+  {
+   "id": "monorepo",
+   "versions": [
+    {
+     "day": 21,
+     "claim": "Keep the web app and the API in separate repositories.",
+     "reason": "Teams deploy independently."
+    },
+    {
+     "day": 73,
+     "claim": "Keep the web app and the API in one monorepo managed by Turborepo.",
+     "reason": "Cross-repo changes needed two coordinated pull requests every week."
+    }
+   ],
+   "questions": [
+    "Do the web app and the API live in the same repository?",
+    "How is the code split across repositories?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "payments",
+   "versions": [
+    {
+     "day": 22,
+     "claim": "Charge cards through Braintree.",
+     "reason": "It came with the original store template."
+    },
+    {
+     "day": 97,
+     "claim": "Charge cards through Stripe.",
+     "reason": "Stripe supports the local payment methods our EU customers asked for."
+    }
+   ],
+   "questions": [
+    "Which payment provider do we charge cards with?",
+    "What do we use to process payments?"
+   ],
+   "noise": [
+    {
+     "day": 99,
+     "text": "Last Braintree settlement report archived."
+    }
+   ]
+  },
+  {
+   "id": "timezone",
+   "versions": [
+    {
+     "day": 23,
+     "claim": "Store timestamps in the server's local time.",
+     "reason": "The first customers were all in one city."
+    },
+    {
+     "day": 57,
+     "claim": "Store timestamps in UTC and convert in the client.",
+     "reason": "Orders from other time zones showed the wrong delivery day."
+    }
+   ],
+   "questions": [
+    "What time zone do we store timestamps in?",
+    "How should dates be saved in the database?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "queue",
+   "versions": [
+    {
+     "day": 24,
+     "claim": "Run background jobs with cron scripts on the app server.",
+     "reason": "There were only two jobs."
+    },
+    {
+     "day": 86,
+     "claim": "Run background jobs on a BullMQ queue backed by Redis.",
+     "reason": "Cron jobs overlapped and sent duplicate emails."
+    }
+   ],
+   "questions": [
+    "How do we run background jobs?",
+    "Where should a new scheduled job go?"
+   ],
+   "noise": [
+    {
+     "day": 87,
+     "text": "Removed the old crontab from the app server."
+    }
+   ]
+  },
+  {
+   "id": "i18n",
+   "versions": [
+    {
+     "day": 26,
+     "claim": "Hard-code UI text in English.",
+     "reason": "Launch market was English only."
+    },
+    {
+     "day": 78,
+     "claim": "Put all UI text in i18next message files; no hard-coded strings.",
+     "reason": "We launched in Germany and France."
+    }
+   ],
+   "questions": [
+    "How should UI text be added?",
+    "Can I hard-code a button label?"
+   ],
+   "noise": []
+  },
+  {
+   "id": "secrets",
+   "versions": [
+    {
+     "day": 27,
+     "claim": "Keep secrets in a shared .env file in the team drive.",
+     "reason": "Easy to share."
+    },
+    {
+     "day": 69,
+     "claim": "Keep secrets in Doppler; never commit or share .env files.",
+     "reason": "A .env file with live keys was found in a public gist."
+    }
+   ],
+   "questions": [
+    "Where are application secrets kept?",
+    "How do I get the API keys for local development?"
+   ],
+   "noise": [
+    {
+     "day": 71,
+     "text": "Rotated every key that was in the old .env file."
+    }
+   ]
+  },
+  {
+   "id": "analytics",
+   "versions": [
+    {
+     "day": 28,
+     "claim": "Track product analytics with Google Analytics.",
+     "reason": "It was free."
+    },
+    {
+     "day": 83,
+     "claim": "Track product analytics with self-hosted PostHog.",
+     "reason": "EU customers asked that tracking data stay in the EU."
+    }
+   ],
+   "questions": [
+    "What do we use for product analytics?",
+    "Which tool should a new tracking event go to?"
+   ],
+   "noise": []
+  }
+ ],
+ "general_noise": [
+  {
+   "day": 31,
+   "text": "Standup: frontend is blocked on design review for the account page."
+  },
+  {
+   "day": 33,
+   "text": "The office wifi was down for an hour."
+  },
+  {
+   "day": 36,
+   "text": "Planning poker estimates for the next sprint are in the board."
+  },
+  {
+   "day": 38,
+   "text": "Reminder: the team lunch is on Friday."
+  },
+  {
+   "day": 42,
+   "text": "Onboarding doc updated with the VPN steps."
+  },
+  {
+   "day": 46,
+   "text": "Demo of the new search page went well."
+  },
+  {
+   "day": 49,
+   "text": "Hiring: second round interviews next week."
+  },
+  {
+   "day": 53,
+   "text": "Customer asked for invoice PDFs in French."
+  },
+  {
+   "day": 62,
+   "text": "Incident drill scheduled for Thursday."
+  },
+  {
+   "day": 67,
+   "text": "Q3 goals draft shared with the team."
+  },
+  {
+   "day": 74,
+   "text": "Holiday freeze starts December 20."
+  },
+  {
+   "day": 81,
+   "text": "Dependency update PRs are grouped weekly by the bot."
+  },
+  {
+   "day": 89,
+   "text": "The staging database was refreshed from a snapshot."
+  },
+  {
+   "day": 93,
+   "text": "Accessibility audit found 12 contrast issues."
+  },
+  {
+   "day": 96,
+   "text": "Security training is due by the end of the month."
+  },
+  {
+   "day": 101,
+   "text": "Mobile app store review took three days this time."
+  }
+ ]
+}

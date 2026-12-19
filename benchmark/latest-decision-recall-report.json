@@ -1,0 +1,465 @@
+{
+  "benchmark": "decision-recall",
+  "generated_at": "2026-12-19T04:22:32+00:00",
+  "dataset": {
+    "file": "decision-recall-cases.json",
+    "cases": 24,
+    "questions": 48,
+    "decision_versions": 48
+  },
+  "config": {
+    "amb_version": "0.42.0",
+    "retrieval_mode": "lexical (default)",
+    "k": [
+      1,
+      3,
+      5
+    ]
+  },
+  "results": {
+    "amb_revise": {
+      "current@1": 0.5833,
+      "stale@1": 0.0,
+      "clean@1": 0.5833,
+      "current@3": 0.8333,
+      "stale@3": 0.0,
+      "clean@3": 0.8333,
+      "current@5": 0.8958,
+      "stale@5": 0.0,
+      "clean@5": 0.8958,
+      "questions": 48
+    },
+    "store_all": {
+      "current@1": 0.1875,
+      "stale@1": 0.5208,
+      "clean@1": 0.1875,
+      "current@3": 0.6667,
+      "stale@3": 0.7917,
+      "clean@3": 0.0625,
+      "current@5": 0.8542,
+      "stale@5": 0.8542,
+      "clean@5": 0.0625,
+      "questions": 48
+    },
+    "store_all_newest_first": {
+      "current@1": 0.1458,
+      "stale@1": 0.0,
+      "clean@1": 0.1458,
+      "current@3": 0.5208,
+      "stale@3": 0.0417,
+      "clean@3": 0.4792,
+      "current@5": 0.875,
+      "stale@5": 0.2083,
+      "clean@5": 0.6875,
+      "questions": 48
+    }
+  },
+  "misses_at_1": {
+    "amb_revise": [
+      {
+        "case": "test-runner",
+        "question": "Which runner should new tests be written for?"
+      },
+      {
+        "case": "api-errors",
+        "question": "How do we shape an error body from the API?"
+      },
+      {
+        "case": "branching",
+        "question": "Which branch should I target with my pull request?"
+      },
+      {
+        "case": "database",
+        "question": "What database should I target for orders migrations?"
+      },
+      {
+        "case": "css",
+        "question": "What do we use for component styling?"
+      },
+      {
+        "case": "logging",
+        "question": "What logging library do we use?"
+      },
+      {
+        "case": "auth",
+        "question": "How do we keep login sessions?"
+      },
+      {
+        "case": "feature-flags",
+        "question": "How do we turn features on and off?"
+      },
+      {
+        "case": "feature-flags",
+        "question": "What should I use for a new feature flag?"
+      },
+      {
+        "case": "images",
+        "question": "How should I add a new product image?"
+      },
+      {
+        "case": "code-review",
+        "question": "What is the review rule before merging?"
+      },
+      {
+        "case": "lint",
+        "question": "Which linter and formatter do we use?"
+      },
+      {
+        "case": "lint",
+        "question": "What runs lint checks on the frontend?"
+      },
+      {
+        "case": "monorepo",
+        "question": "How is the code split across repositories?"
+      },
+      {
+        "case": "payments",
+        "question": "What do we use to process payments?"
+      },
+      {
+        "case": "timezone",
+        "question": "How should dates be saved in the database?"
+      },
+      {
+        "case": "queue",
+        "question": "Where should a new scheduled job go?"
+      },
+      {
+        "case": "i18n",
+        "question": "Can I hard-code a button label?"
+      },
+      {
+        "case": "secrets",
+        "question": "How do I get the API keys for local development?"
+      },
+      {
+        "case": "analytics",
+        "question": "Which tool should a new tracking event go to?"
+      }
+    ],
+    "store_all": [
+      {
+        "case": "package-manager",
+        "question": "Which package manager should I use to add a dependency?"
+      },
+      {
+        "case": "package-manager",
+        "question": "How do we install dependencies in this repo?"
+      },
+      {
+        "case": "test-runner",
+        "question": "What test framework do we use for unit tests?"
+      },
+      {
+        "case": "test-runner",
+        "question": "Which runner should new tests be written for?"
+      },
+      {
+        "case": "api-errors",
+        "question": "What format should API error responses use?"
+      },
+      {
+        "case": "api-errors",
+        "question": "How do we shape an error body from the API?"
+      },
+      {
+        "case": "branching",
+        "question": "Which branch should I target with my pull request?"
+      },
+      {
+        "case": "database",
+        "question": "Which database does the orders service use?"
+      },
+      {
+        "case": "database",
+        "question": "What database should I target for orders migrations?"
+      },
+      {
+        "case": "css",
+        "question": "How should I style a new component?"
+      },
+      {
+        "case": "css",
+        "question": "What do we use for component styling?"
+      },
+      {
+        "case": "node-version",
+        "question": "Which Node version should I use?"
+      },
+      {
+        "case": "logging",
+        "question": "What logging library do we use?"
+      },
+      {
+        "case": "deploy",
+        "question": "Where is the web app deployed?"
+      },
+      {
+        "case": "deploy",
+        "question": "What platform do we deploy the web app to?"
+      },
+      {
+        "case": "auth",
+        "question": "Where are user sessions stored?"
+      },
+      {
+        "case": "auth",
+        "question": "How do we keep login sessions?"
+      },
+      {
+        "case": "date-library",
+        "question": "Which library should I use to format dates?"
+      },
+      {
+        "case": "feature-flags",
+        "question": "How do we turn features on and off?"
+      },
+      {
+        "case": "feature-flags",
+        "question": "What should I use for a new feature flag?"
+      },
+      {
+        "case": "python-deps",
+        "question": "How do we manage Python dependencies for the data scripts?"
+      },
+      {
+        "case": "python-deps",
+        "question": "What tool installs the data scripts' packages?"
+      },
+      {
+        "case": "images",
+        "question": "How should I add a new product image?"
+      },
+      {
+        "case": "code-review",
+        "question": "How many approvals does a pull request need?"
+      },
+      {
+        "case": "code-review",
+        "question": "What is the review rule before merging?"
+      },
+      {
+        "case": "lint",
+        "question": "Which linter and formatter do we use?"
+      },
+      {
+        "case": "lint",
+        "question": "What runs lint checks on the frontend?"
+      },
+      {
+        "case": "monorepo",
+        "question": "Do the web app and the API live in the same repository?"
+      },
+      {
+        "case": "monorepo",
+        "question": "How is the code split across repositories?"
+      },
+      {
+        "case": "payments",
+        "question": "What do we use to process payments?"
+      },
+      {
+        "case": "timezone",
+        "question": "How should dates be saved in the database?"
+      },
+      {
+        "case": "queue",
+        "question": "How do we run background jobs?"
+      },
+      {
+        "case": "queue",
+        "question": "Where should a new scheduled job go?"
+      },
+      {
+        "case": "i18n",
+        "question": "How should UI text be added?"
+      },
+      {
+        "case": "i18n",
+        "question": "Can I hard-code a button label?"
+      },
+      {
+        "case": "secrets",
+        "question": "Where are application secrets kept?"
+      },
+      {
+        "case": "secrets",
+        "question": "How do I get the API keys for local development?"
+      },
+      {
+        "case": "analytics",
+        "question": "What do we use for product analytics?"
+      },
+      {
+        "case": "analytics",
+        "question": "Which tool should a new tracking event go to?"
+      }
+    ],
+    "store_all_newest_first": [
+      {
+        "case": "package-manager",
+        "question": "Which package manager should I use to add a dependency?"
+      },
+      {
+        "case": "package-manager",
+        "question": "How do we install dependencies in this repo?"
+      },
+      {
+        "case": "test-runner",
+        "question": "What test framework do we use for unit tests?"
+      },
+      {
+        "case": "test-runner",
+        "question": "Which runner should new tests be written for?"
+      },
+      {
+        "case": "api-errors",
+        "question": "What format should API error responses use?"
+      },
+      {
+        "case": "api-errors",
+        "question": "How do we shape an error body from the API?"
+      },
+      {
+        "case": "branching",
+        "question": "Which branch should I target with my pull request?"
+      },
+      {
+        "case": "branching",
+        "question": "How do feature branches get merged?"
+      },
+      {
+        "case": "database",
+        "question": "Which database does the orders service use?"
+      },
+      {
+        "case": "css",
+        "question": "How should I style a new component?"
+      },
+      {
+        "case": "css",
+        "question": "What do we use for component styling?"
+      },
+      {
+        "case": "node-version",
+        "question": "Which Node version should I use?"
+      },
+      {
+        "case": "node-version",
+        "question": "What Node version does CI run?"
+      },
+      {
+        "case": "logging",
+        "question": "How should server code write logs?"
+      },
+      {
+        "case": "logging",
+        "question": "What logging library do we use?"
+      },
+      {
+        "case": "deploy",
+        "question": "Where is the web app deployed?"
+      },
+      {
+        "case": "deploy",
+        "question": "What platform do we deploy the web app to?"
+      },
+      {
+        "case": "auth",
+        "question": "Where are user sessions stored?"
+      },
+      {
+        "case": "auth",
+        "question": "How do we keep login sessions?"
+      },
+      {
+        "case": "date-library",
+        "question": "Which library should I use to format dates?"
+      },
+      {
+        "case": "date-library",
+        "question": "What do we use for date handling in the frontend?"
+      },
+      {
+        "case": "feature-flags",
+        "question": "What should I use for a new feature flag?"
+      },
+      {
+        "case": "commit-style",
+        "question": "How should I write commit messages?"
+      },
+      {
+        "case": "commit-style",
+        "question": "Is there a commit message convention?"
+      },
+      {
+        "case": "python-deps",
+        "question": "How do we manage Python dependencies for the data scripts?"
+      },
+      {
+        "case": "python-deps",
+        "question": "What tool installs the data scripts' packages?"
+      },
+      {
+        "case": "images",
+        "question": "How should I add a new product image?"
+      },
+      {
+        "case": "code-review",
+        "question": "How many approvals does a pull request need?"
+      },
+      {
+        "case": "code-review",
+        "question": "What is the review rule before merging?"
+      },
+      {
+        "case": "lint",
+        "question": "Which linter and formatter do we use?"
+      },
+      {
+        "case": "lint",
+        "question": "What runs lint checks on the frontend?"
+      },
+      {
+        "case": "monorepo",
+        "question": "Do the web app and the API live in the same repository?"
+      },
+      {
+        "case": "monorepo",
+        "question": "How is the code split across repositories?"
+      },
+      {
+        "case": "payments",
+        "question": "What do we use to process payments?"
+      },
+      {
+        "case": "timezone",
+        "question": "What time zone do we store timestamps in?"
+      },
+      {
+        "case": "timezone",
+        "question": "How should dates be saved in the database?"
+      },
+      {
+        "case": "queue",
+        "question": "How do we run background jobs?"
+      },
+      {
+        "case": "queue",
+        "question": "Where should a new scheduled job go?"
+      },
+      {
+        "case": "secrets",
+        "question": "How do I get the API keys for local development?"
+      },
+      {
+        "case": "analytics",
+        "question": "What do we use for product analytics?"
+      },
+      {
+        "case": "analytics",
+        "question": "Which tool should a new tracking event go to?"
+      }
+    ]
+  }
+}
