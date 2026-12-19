@@ -329,7 +329,7 @@ def test_material_recall_distinguishes_hit_no_hit_irrelevant_and_repeat(tmp_path
     remember(
         unrelated_home,
         "project:fixture",
-        "Banana pancake recipe for the office kitchen.",
+        "Banana pancake recipe for the office kitchen project.",
         title="Kitchen note",
     )
     irrelevant = run_hook_payload(task_payload(unrelated_repo, MATERIAL, session_id="unrelated-session"))

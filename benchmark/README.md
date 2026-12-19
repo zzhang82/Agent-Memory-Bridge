@@ -23,6 +23,7 @@ the engine gets more expressive.
 - `python ./scripts/run_review_queue_benchmark.py`
 - `python ./scripts/run_review_workflow_benchmark.py`
 - `python ./scripts/run_task_brief_benchmark.py`
+- `python ./scripts/run_locomo_benchmark.py` (public LoCoMo data, see [Benchmarks](../docs/BENCHMARKS.md))
 
 For the frozen lifecycle pack's isolated Codex HTTP condition, live evaluation
 and secondary-host rerun commands, see
