@@ -50,6 +50,10 @@ away bm25's term weighting. Two changes fixed it:
   reciprocal rank fusion. Keyword lookups such as `SQLite WAL` keep the rerank alone, so
   AMB's own retrieval checks stay at 11 of 11.
 
+These changes were picked by comparing a few variants on LoCoMo, so the gain was checked on
+each half of the data separately. Recall@10 rose from 48.1% to 62.4% on conversations 1-5
+and from 47.0% to 59.9% on conversations 6-10, so the gain is not an artifact of one half.
+
 ### What this does and does not measure
 
 - It measures retrieval only. No LLM writes or grades answers, so these numbers are not

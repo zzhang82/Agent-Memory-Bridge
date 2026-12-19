@@ -128,7 +128,8 @@ def run_locomo_benchmark(data_path: Path) -> dict[str, Any]:
         questions = scored_questions(sample)
         turn_count += len(turns)
         all_questions += questions
-        with tempfile.TemporaryDirectory() as tmp:
+        # SQLite may hold the file a moment after the last query; Windows then refuses the delete.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             ranked["amb"] += rank_with_amb(turns, questions, Path(tmp))
         ranked["bm25"] += rank_with_bm25(turns, questions)
     from agent_mem_bridge.cli import _package_version
