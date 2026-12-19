@@ -4,8 +4,52 @@ AMB is a decision log for coding agents, so its own checks measure decisions: do
 current decision come back, and does a superseded one stay out. Those checks live in
 [`benchmark/`](../benchmark/README.md).
 
-This page adds a public benchmark that other memory projects also report, so you can
-compare AMB's search against a known baseline.
+This page has two benchmarks. Decision recall measures AMB's main job: when a decision
+changes, does memory return the new one and keep the old one out? LoCoMo is a public
+benchmark that other memory projects also report, so you can compare AMB's search against
+known baselines.
+
+## Decision recall
+
+[`benchmark/decision-recall-cases.json`](../benchmark/decision-recall-cases.json) has 24
+decisions from a fictional web shop. Each changed once ("use npm" on day 3, "use pnpm, not
+npm, because lockfile drift broke CI" on day 41), and the set includes 89 notes in time
+order, some of which mention the old choice after the change. Each decision has two
+questions that do not contain the answer, such as "Which package manager should I use to
+add a dependency?", 48 in all.
+
+Every system gets the same notes in the same order and uses the same AMB search. They
+differ only in how a changed decision is written:
+
+- **AMB (`revise`):** the change is recorded with `revise`, which marks the old version
+  superseded.
+- **Store every version:** each version is stored as its own memory, as a memory layer
+  with add-only writes does.
+- **Store every version, newest first:** the same, with the top 20 results re-ordered
+  newest first.
+
+| System | Current in top 1 | Current in top 3 | Replaced decision in top 3 | Current and no replaced in top 3 |
+| --- | --- | --- | --- | --- |
+| **AMB (`revise`)** | **58.3%** | **83.3%** | **0.0%** | **83.3%** |
+| Store every version | 18.8% | 66.7% | 79.2% | 6.3% |
+| Store every version, newest first | 14.6% | 52.1% | 4.2% | 47.9% |
+
+AMB never returned a replaced decision. Its misses are search misses: for 8 of 48 questions
+the current decision was not in the top 3 (the report lists each question). The questions
+were written before any system was run and were not changed afterwards.
+
+What this does not show: Mem0 was not run, because its write step calls an LLM. Mem0
+documents that its extraction is add-only, so "when information changes, both the old and
+new facts survive" ([Mem0 docs](https://docs.mem0.ai/core-concepts/memory-evaluation)), and
+it adds a time signal to ranking, so its numbers would differ from the "store every
+version" rows above, which use AMB's search.
+
+```bash
+python scripts/run_decision_recall_benchmark.py
+```
+
+It takes a few seconds and rewrites
+[`benchmark/latest-decision-recall-report.json`](../benchmark/latest-decision-recall-report.json).
 
 ## LoCoMo evidence retrieval
 

@@ -10,6 +10,8 @@ This document records the durable capability milestones in Agent Memory Bridge (
 
 ## Unreleased
 
+- Adds a decision-recall benchmark (`scripts/run_decision_recall_benchmark.py`): 24 decisions that each changed once, 48 questions. AMB returns the current decision in the top 3 for 83.3% of questions and never returns a replaced one; storing every version with the same search returns a replaced decision in the top 3 for 79.2%.
+- Adds [Use AMB next to Mem0 or another memory layer](docs/WITH-OTHER-MEMORY.md).
 - Works with MCP Python SDK 2.4. The tool-schema digest now leaves out the `title` strings Pydantic generates, which SDK 2.4 stopped emitting, so the digest is the same on SDK 2.0 through 2.4. The new default digest is `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`). The three copies of the digest code in the server are now one.
 - Recall ranks sentence-length questions better. Function words are left out of the full-text query, and the bm25 order is combined with the title rerank by reciprocal rank fusion. Keyword lookups keep the rerank alone.
 - The full-text index uses SQLite's Porter stemmer, so a recall for "moved" also finds "move". An existing store rebuilds this derived index once on open; schema v12 and stored memories are unchanged.
