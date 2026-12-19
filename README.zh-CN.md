@@ -51,7 +51,7 @@ uvx agent-memory-bridge scan
 
 ## 检索效果
 
-在公开基准 [LoCoMo](docs/BENCHMARKS.md)（10 段长对话、1,536 个问题）上，AMB 默认的检索有 68% 的问题能在前 10 条结果里找到包含答案的那句对话。同样的文本用普通 BM25 是 60%。整个测试不用 LLM，也不用向量，一条命令就能复跑。详见[完整表格和方法](docs/BENCHMARKS.md)。
+在公开基准 [LoCoMo](docs/BENCHMARKS.md)（10 段长对话、1,536 个问题）上，AMB 默认的检索有 71% 的问题能在前 10 条结果里找到包含答案的那句对话。同样的文本用普通 BM25 是 60%。整个测试不用 LLM，也不用向量，一条命令就能复跑。详见[完整表格和方法](docs/BENCHMARKS.md)。
 
 ## 为什么不直接用 CLAUDE.md？
 

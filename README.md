@@ -66,7 +66,7 @@ Each of these works in the current release:
 
 ## Search quality
 
-On [LoCoMo](docs/BENCHMARKS.md), a public benchmark of 10 long conversations and 1,536 questions, AMB's default search puts the turn that answers the question in its top 10 results for 68% of questions. Plain BM25 over the same text does it for 60%. The run uses no LLM and no embeddings, and one command reruns it. See the [full table and method](docs/BENCHMARKS.md).
+On [LoCoMo](docs/BENCHMARKS.md), a public benchmark of 10 long conversations and 1,536 questions, AMB's default search puts the turn that answers the question in its top 10 results for 71% of questions. Plain BM25 over the same text does it for 60%. The run uses no LLM and no embeddings, and one command reruns it. See the [full table and method](docs/BENCHMARKS.md).
 
 ## Why not just CLAUDE.md?
 

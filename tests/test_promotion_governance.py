@@ -225,7 +225,8 @@ def test_store_learning_review_preserves_hidden_candidate_audit_lineage(tmp_path
 
     assert stored_review["candidate_status"] == "approved"
     assert stored_review["review_decision"] == "approved"
-    assert normal["count"] == 0
+    # Stemming lets "Learning" match the durable learn record; the review record itself stays hidden.
+    assert all("kind:learning-review" not in item["tags"] for item in normal["items"])
     assert review_items["count"] == 1
     item = review_items["items"][0]
     assert item["is_learning_candidate"] is True

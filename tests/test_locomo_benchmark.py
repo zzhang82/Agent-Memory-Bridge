@@ -59,5 +59,5 @@ def test_run_locomo_benchmark_finds_evidence_and_skips_adversarial(tmp_path: Pat
     report = run_locomo_benchmark(data)
     assert report["dataset"]["scored_questions"] == 2
     assert report["config"]["llm"] == "none"
-    for system in ("amb", "bm25"):
+    for system in ("amb", "bm25", "fts5_porter"):
         assert report["results"][system]["all"]["hit@1"] == 1.0

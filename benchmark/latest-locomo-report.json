@@ -1,6 +1,6 @@
 {
   "benchmark": "locomo-evidence-retrieval",
-  "generated_at": "2026-12-19T02:53:47+00:00",
+  "generated_at": "2026-12-19T03:55:45+00:00",
   "dataset": {
     "source": "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json",
     "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
@@ -16,62 +16,65 @@
   },
   "config": {
     "amb_version": "0.42.0",
-    "retrieval_mode": "lexical (default, no embeddings)",
+    "retrieval_mode": "lexical (default, no embeddings), FTS5 with Porter stemming",
     "memory_per_turn": "content = 'speaker: text', title = 'date \u00b7 speaker'",
     "k": [
       1,
       5,
       10
     ],
-    "baseline": "Okapi BM25, k1=1.5, b=0.75, same text",
+    "baselines": {
+      "bm25": "Okapi BM25, k1=1.5, b=0.75, no stemming, same text",
+      "fts5_porter": "SQLite FTS5 bm25 with the Porter stemmer, all question words OR-ed"
+    },
     "llm": "none"
   },
   "results": {
     "amb": {
       "all": {
         "questions": 1536,
-        "recall@1": 0.3414,
-        "hit@1": 0.3822,
-        "recall@5": 0.5351,
-        "hit@5": 0.5964,
-        "recall@10": 0.6114,
-        "hit@10": 0.6771
+        "recall@1": 0.3599,
+        "hit@1": 0.403,
+        "recall@5": 0.5622,
+        "hit@5": 0.6276,
+        "recall@10": 0.6454,
+        "hit@10": 0.7122
       },
       "temporal": {
         "questions": 321,
-        "recall@1": 0.4141,
-        "hit@1": 0.4424,
-        "recall@5": 0.6576,
-        "hit@5": 0.6916,
-        "recall@10": 0.7225,
-        "hit@10": 0.7539
+        "recall@1": 0.4647,
+        "hit@1": 0.4922,
+        "recall@5": 0.6783,
+        "hit@5": 0.7103,
+        "recall@10": 0.7443,
+        "hit@10": 0.7726
       },
       "open-domain": {
         "questions": 92,
-        "recall@1": 0.0933,
-        "hit@1": 0.1304,
-        "recall@5": 0.238,
-        "hit@5": 0.3478,
-        "recall@10": 0.293,
+        "recall@1": 0.1096,
+        "hit@1": 0.1522,
+        "recall@5": 0.24,
+        "hit@5": 0.337,
+        "recall@10": 0.3063,
         "hit@10": 0.413
       },
       "multi-hop": {
         "questions": 282,
-        "recall@1": 0.086,
-        "hit@1": 0.2305,
-        "recall@5": 0.2355,
-        "hit@5": 0.461,
-        "recall@10": 0.317,
-        "hit@10": 0.5674
+        "recall@1": 0.0988,
+        "hit@1": 0.2553,
+        "recall@5": 0.283,
+        "hit@5": 0.5319,
+        "recall@10": 0.3774,
+        "hit@10": 0.6348
       },
       "single-hop": {
         "questions": 841,
-        "recall@1": 0.4265,
-        "hit@1": 0.4376,
-        "recall@5": 0.6213,
-        "hit@5": 0.6326,
-        "recall@10": 0.7025,
-        "hit@10": 0.7134
+        "recall@1": 0.4348,
+        "hit@1": 0.4459,
+        "recall@5": 0.6467,
+        "hit@5": 0.6599,
+        "recall@10": 0.7346,
+        "hit@10": 0.7479
       }
     },
     "bm25": {
@@ -120,7 +123,54 @@
         "recall@10": 0.6425,
         "hit@10": 0.654
       }
+    },
+    "fts5_porter": {
+      "all": {
+        "questions": 1536,
+        "recall@1": 0.2849,
+        "hit@1": 0.3151,
+        "recall@5": 0.4915,
+        "hit@5": 0.5495,
+        "recall@10": 0.5703,
+        "hit@10": 0.64
+      },
+      "temporal": {
+        "questions": 321,
+        "recall@1": 0.3606,
+        "hit@1": 0.3801,
+        "recall@5": 0.6067,
+        "hit@5": 0.6417,
+        "recall@10": 0.6768,
+        "hit@10": 0.7165
+      },
+      "open-domain": {
+        "questions": 92,
+        "recall@1": 0.077,
+        "hit@1": 0.1196,
+        "recall@5": 0.2262,
+        "hit@5": 0.3152,
+        "recall@10": 0.2691,
+        "hit@10": 0.3696
+      },
+      "multi-hop": {
+        "questions": 282,
+        "recall@1": 0.0553,
+        "hit@1": 0.1525,
+        "recall@5": 0.1897,
+        "hit@5": 0.3936,
+        "recall@10": 0.2826,
+        "hit@10": 0.539
+      },
+      "single-hop": {
+        "questions": 841,
+        "recall@1": 0.3557,
+        "hit@1": 0.3662,
+        "recall@5": 0.5777,
+        "hit@5": 0.5922,
+        "recall@10": 0.6591,
+        "hit@10": 0.6742
+      }
     }
   },
-  "seconds": 52.6
+  "seconds": 55.5
 }

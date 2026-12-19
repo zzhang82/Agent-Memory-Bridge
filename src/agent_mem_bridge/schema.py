@@ -3491,6 +3491,16 @@ def rotate_database_epoch(conn: sqlite3.Connection) -> str:
     return value
 
 
+MEMORIES_FTS_CREATE_SQL = (
+    "CREATE VIRTUAL TABLE memories_fts USING fts5(memory_id UNINDEXED, title, content, tokenize='porter unicode61')"
+)
+
+
+def fts_uses_current_tokenizer(conn: sqlite3.Connection) -> bool:
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'memories_fts'").fetchone()
+    return row is not None and "porter" in str(row[0])
+
+
 def ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
     table_sql = quote_identifier(table)
     quote_identifier(column)
@@ -3506,8 +3516,13 @@ def ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) -
 
 
 def ensure_fts_columns(conn: sqlite3.Connection) -> None:
+    """Keep the derived full-text index on the current columns and tokenizer.
+
+    The index is rebuilt from ``memories`` when it lacks the title column or
+    predates Porter stemming, so a recall for "moved" also finds "move".
+    """
     columns = [row["name"] for row in conn.execute("PRAGMA table_info(memories_fts)").fetchall()]
-    if "title" in columns:
+    if "title" in columns and fts_uses_current_tokenizer(conn):
         return
 
     conn.execute("SAVEPOINT ensure_fts_columns")
@@ -3520,7 +3535,7 @@ def ensure_fts_columns(conn: sqlite3.Connection) -> None:
             """
         ).fetchall()
         conn.execute("DROP TABLE IF EXISTS memories_fts")
-        conn.execute("CREATE VIRTUAL TABLE memories_fts USING fts5(memory_id UNINDEXED, title, content)")
+        conn.execute(MEMORIES_FTS_CREATE_SQL)
         for row in existing_rows:
             conn.execute(
                 "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)",
