@@ -1,0 +1,126 @@
+{
+  "benchmark": "locomo-evidence-retrieval",
+  "generated_at": "2026-12-19T02:53:47+00:00",
+  "dataset": {
+    "source": "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json",
+    "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+    "conversations": 10,
+    "turns": 5882,
+    "scored_questions": 1536,
+    "categories": {
+      "1": "multi-hop",
+      "2": "temporal",
+      "3": "open-domain",
+      "4": "single-hop"
+    }
+  },
+  "config": {
+    "amb_version": "0.42.0",
+    "retrieval_mode": "lexical (default, no embeddings)",
+    "memory_per_turn": "content = 'speaker: text', title = 'date \u00b7 speaker'",
+    "k": [
+      1,
+      5,
+      10
+    ],
+    "baseline": "Okapi BM25, k1=1.5, b=0.75, same text",
+    "llm": "none"
+  },
+  "results": {
+    "amb": {
+      "all": {
+        "questions": 1536,
+        "recall@1": 0.3414,
+        "hit@1": 0.3822,
+        "recall@5": 0.5351,
+        "hit@5": 0.5964,
+        "recall@10": 0.6114,
+        "hit@10": 0.6771
+      },
+      "temporal": {
+        "questions": 321,
+        "recall@1": 0.4141,
+        "hit@1": 0.4424,
+        "recall@5": 0.6576,
+        "hit@5": 0.6916,
+        "recall@10": 0.7225,
+        "hit@10": 0.7539
+      },
+      "open-domain": {
+        "questions": 92,
+        "recall@1": 0.0933,
+        "hit@1": 0.1304,
+        "recall@5": 0.238,
+        "hit@5": 0.3478,
+        "recall@10": 0.293,
+        "hit@10": 0.413
+      },
+      "multi-hop": {
+        "questions": 282,
+        "recall@1": 0.086,
+        "hit@1": 0.2305,
+        "recall@5": 0.2355,
+        "hit@5": 0.461,
+        "recall@10": 0.317,
+        "hit@10": 0.5674
+      },
+      "single-hop": {
+        "questions": 841,
+        "recall@1": 0.4265,
+        "hit@1": 0.4376,
+        "recall@5": 0.6213,
+        "hit@5": 0.6326,
+        "recall@10": 0.7025,
+        "hit@10": 0.7134
+      }
+    },
+    "bm25": {
+      "all": {
+        "questions": 1536,
+        "recall@1": 0.2572,
+        "hit@1": 0.2839,
+        "recall@5": 0.4609,
+        "hit@5": 0.5111,
+        "recall@10": 0.5387,
+        "hit@10": 0.5951
+      },
+      "temporal": {
+        "questions": 321,
+        "recall@1": 0.2983,
+        "hit@1": 0.3178,
+        "recall@5": 0.5532,
+        "hit@5": 0.5857,
+        "recall@10": 0.6249,
+        "hit@10": 0.6573
+      },
+      "open-domain": {
+        "questions": 92,
+        "recall@1": 0.0788,
+        "hit@1": 0.1304,
+        "recall@5": 0.1773,
+        "hit@5": 0.2609,
+        "recall@10": 0.2739,
+        "hit@10": 0.3696
+      },
+      "multi-hop": {
+        "questions": 282,
+        "recall@1": 0.044,
+        "hit@1": 0.1241,
+        "recall@5": 0.1391,
+        "hit@5": 0.3085,
+        "recall@10": 0.2176,
+        "hit@10": 0.422
+      },
+      "single-hop": {
+        "questions": 841,
+        "recall@1": 0.3325,
+        "hit@1": 0.3413,
+        "recall@5": 0.5646,
+        "hit@5": 0.5779,
+        "recall@10": 0.6425,
+        "hit@10": 0.654
+      }
+    }
+  },
+  "seconds": 52.6
+}

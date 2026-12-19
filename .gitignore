@@ -39,3 +39,4 @@ scripts/run_cutover_dashboard.py
 uv.lock
 .cole/
 .playwright-mcp/
+.cache/

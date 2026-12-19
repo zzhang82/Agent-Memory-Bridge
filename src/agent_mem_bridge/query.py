@@ -26,6 +26,16 @@ from .repository import MEMORY_ROW_SELECT, MemoryRow, memory_row_select, normali
 from .schema import database_epoch as read_database_epoch
 
 LEXICAL_FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
+# Function words that match almost every memory. Dropping them from the FTS
+# candidate query keeps the candidate pool on the words that carry meaning;
+# the rerank still sees the full query.
+LEXICAL_STOPWORDS = frozenset(
+    "a an the and or but if of at by for with about to from in on is are was were be been being "
+    "do does did have has had i me my we our you your he him his she her it its they them their "
+    "what which who whom this that these those am will would should can could how when where why "
+    "there here than then so as into over after before up down out just also very".split()
+)
+RRF_K = 60
 
 
 def recall_candidates(
@@ -253,6 +263,8 @@ def _recall_lexical_candidates(
             ]
             if signal_status is not None:
                 items = [item for item in items if item.get("signal_status") == signal_status]
+            if is_sentence_query(query):
+                return fuse_bm25_and_rerank(query, items, limit)
             return rerank_items(query, items, limit)
 
     if query:
@@ -981,7 +993,33 @@ def build_match_query(query: str) -> str:
     tokens = LEXICAL_FTS_TOKEN_RE.findall(query)
     if not tokens:
         return ""
-    return " OR ".join(f'"{token}"' for token in tokens)
+    content_tokens = [token for token in tokens if token.lower() not in LEXICAL_STOPWORDS]
+    return " OR ".join(f'"{token}"' for token in (content_tokens or tokens))
+
+
+def is_sentence_query(query: str) -> bool:
+    """True for natural-language questions, False for keyword lookups.
+
+    A query with function words ("when did we pick the database") reads as a
+    sentence; a bare keyword lookup ("SQLite WAL") does not.
+    """
+    return any(token.lower() in LEXICAL_STOPWORDS for token in LEXICAL_FTS_TOKEN_RE.findall(query))
+
+
+def fuse_bm25_and_rerank(query: str, items: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Blend the FTS bm25 order of ``items`` with the title-aware rerank.
+
+    ``items`` must arrive in bm25 order. Used for sentence queries, where the
+    rerank alone loses bm25's term weighting. Keyword lookups keep the rerank.
+    """
+    reranked = rerank_items(query, items, len(items))
+    bm25_position = {id(item): index for index, item in enumerate(items, start=1)}
+    rerank_position = {id(item): index for index, item in enumerate(reranked, start=1)}
+    fused = sorted(
+        items,
+        key=lambda item: -(1.0 / (RRF_K + bm25_position[id(item)]) + 1.0 / (RRF_K + rerank_position[id(item)])),
+    )
+    return fused[:limit]
 
 
 def rerank_items(query: str, items: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
