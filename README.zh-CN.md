@@ -11,7 +11,7 @@
   Claude Code、Cursor 和 Codex 读的是同一份当前日志，GitHub Action 用它检查每个 PR。
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="https://frankzhang.ca/amb">在线演示</a>（英文） · <a href="docs/COMPARISON.md">对比</a>（英文）</p>
+<p align="center"><a href="README.md">English</a> · <a href="https://frankzhang.ca/amb/?lang=zh">官网</a> · <a href="https://frankzhang.ca/amb/kitchen/?lang=zh">90 秒小游戏</a> · <a href="docs/COMPARISON.md">对比</a>（英文）</p>
 
 <p align="center">
   <a href="https://pypi.org/project/agent-memory-bridge/"><img src="https://img.shields.io/pypi/v/agent-memory-bridge?logo=pypi&logoColor=white" alt="PyPI" /></a>
@@ -95,7 +95,7 @@ Old rule returned: no
 <p align="center">
   <a href="https://frankzhang.ca/amb"><img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/readme-loop-v2.gif" alt="一次 AMB MCP 会话的回放：会话 1 存下一条带理由和来源的决策，会话结束，冷启动的会话 2 召回同一条记录，lineage 完整，recheck 为 current。" width="880" /></a>
 </p>
-<p align="center"><a href="https://frankzhang.ca/amb"><strong>在浏览器里试一下 → frankzhang.ca/amb</strong></a>（页面为英文） · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/assets/readme-loop-v2.mp4">MP4</a></p>
+<p align="center"><a href="https://frankzhang.ca/amb/kitchen/?lang=zh"><strong>玩 90 秒小游戏 → frankzhang.ca/amb/kitchen</strong></a> · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/assets/readme-loop-v2.mp4">MP4</a></p>
 
 ## 快速上手
 
@@ -239,7 +239,7 @@ reason: Broken main blocked two releases this month.
 
 自由格式的 `kind="memory"` 笔记依然可以被 `recall` 召回，而 `explore` 和 `inspect` 会列出声明了 `record_type: decision` 或 `record_type: constraint` 的记录。
 
-最初的证明是一段本地 stdio 录制：一个进程存下一条决策，同一个 AMB home 上的第二个进程召回主张和理由。来源是 [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast)，用 `python ./scripts/build_first_win_cast.py` 重新生成。上面的动画是从已安装的服务器捕获的一次 MCP 会话的回放，录自 [frankzhang.ca/amb](https://frankzhang.ca/amb)。
+最初的证明是一段本地 stdio 录制：一个进程存下一条决策，同一个 AMB home 上的第二个进程召回主张和理由。来源是 [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast)，用 `python ./scripts/build_first_win_cast.py` 重新生成。上面的动画是从已安装的服务器捕获的一次 MCP 会话的回放，录自早期版本的 [frankzhang.ca/amb](https://frankzhang.ca/amb)。
 
 ```text
 # Session A: store one explicit decision
