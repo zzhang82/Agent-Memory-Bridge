@@ -11,7 +11,7 @@
   Claude Code, Cursor and Codex read the same current log, and the GitHub Action checks every pull request against it.
 </p>
 
-<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Live demo</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
+<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Website</a> · <a href="https://frankzhang.ca/amb/kitchen/">90-second game</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
 
 <p align="center">
   <a href="https://pypi.org/project/agent-memory-bridge/"><img src="https://img.shields.io/pypi/v/agent-memory-bridge?logo=pypi&logoColor=white" alt="PyPI" /></a>
@@ -110,7 +110,7 @@ The cold session asked in plain words and got one answer: the current rule, its 
 <p align="center">
   <a href="https://frankzhang.ca/amb"><img src="https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/main/assets/readme-loop-v2.gif" alt="Replay of a captured AMB MCP session: session 1 stores a decision with its reason and source, the session ends, and a cold session 2 recalls the same record with lineage intact and recheck current." width="880" /></a>
 </p>
-<p align="center"><a href="https://frankzhang.ca/amb"><strong>Try it in the browser → frankzhang.ca/amb</strong></a> · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/assets/readme-loop-v2.mp4">MP4</a></p>
+<p align="center"><a href="https://frankzhang.ca/amb/kitchen/"><strong>Play the 90-second game → frankzhang.ca/amb/kitchen</strong></a> · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/assets/readme-loop-v2.mp4">MP4</a></p>
 
 ## Quickstart
 
@@ -254,7 +254,7 @@ reason: Broken main blocked two releases this month.
 
 Free-form `kind="memory"` notes still recall, while `explore` and `inspect` list records that declare `record_type: decision` or `record_type: constraint`.
 
-The original proof is a local stdio recording: one process stores a decision, a second process on the same AMB home recalls the claim and the reason. Its source is [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast), regenerated with `python ./scripts/build_first_win_cast.py`. The animation above is a replay of an MCP session from the installed server, recorded from [frankzhang.ca/amb](https://frankzhang.ca/amb).
+The original proof is a local stdio recording: one process stores a decision, a second process on the same AMB home recalls the claim and the reason. Its source is [examples/demo/first-win-demo.cast](examples/demo/first-win-demo.cast), regenerated with `python ./scripts/build_first_win_cast.py`. The animation above is a replay of an MCP session from the installed server, recorded from an earlier version of [frankzhang.ca/amb](https://frankzhang.ca/amb).
 
 ```text
 # Session A: store one explicit decision
