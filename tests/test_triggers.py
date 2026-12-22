@@ -562,6 +562,14 @@ def test_reminders_and_decision_export_use_the_same_default_namespace(tmp_path: 
         assert default_project_namespace(folder, snapshot_root=tmp_path / "snapshots") == "project:my-app"
 
 
+def test_non_ascii_folder_names_get_separate_namespaces(tmp_path: Path) -> None:
+    names = set()
+    for folder in ("厨房", "客厅"):
+        (tmp_path / folder).mkdir()
+        names.add(resolve_trigger_namespace(tmp_path / folder))
+    assert len(names) == 2 and "project:project" not in names
+
+
 def test_user_wide_rules_do_not_name_one_project(tmp_path: Path) -> None:
     repo, home = tmp_path / "one-project", tmp_path / "home"
     repo.mkdir()

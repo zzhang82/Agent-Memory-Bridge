@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,7 +36,9 @@ class ProjectInitPlan:
 
 def propose_project_namespace(repository_name: str) -> str:
     token = NAMESPACE_TOKEN_RE.sub("-", repository_name.casefold()).strip("-")
-    token = token[:63].strip("-") or "project"
+    token = token[:63].strip("-")
+    if not token:  # a name with no ASCII letters or digits, such as 厨房, must not share one namespace with others
+        token = f"project-{hashlib.sha256(repository_name.encode('utf-8')).hexdigest()[:8]}"
     if token[0].isdigit():
         token = f"repo-{token}"[:63].strip("-")
     return f"project:{token}"
