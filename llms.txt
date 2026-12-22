@@ -6,7 +6,7 @@ Use it when a project's agents should follow current team decisions ("we use pnp
 
 Before writing any client config, confirm the target client and whether the config is user-scoped or project-scoped with the human. Do not enable automatic tool approval without their approval.
 
-Current release: `0.43.0` on PyPI as `agent-memory-bridge` ([GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)). Python 3.11 or newer.
+Current release: `0.44.0` on PyPI as `agent-memory-bridge` ([GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)). Python 3.11 or newer.
 
 Quick start:
 
@@ -14,7 +14,7 @@ Quick start:
 - Any MCP client: run `uvx agent-memory-bridge serve` as a stdio server; every client shares one store in `~/.local/share/agent-memory-bridge`
 - Check the rules a repo already has, read-only: `uvx agent-memory-bridge scan` (paths that no longer exist, package-manager commands that do not match the lockfile, undefined scripts and make targets, one rule with two values)
 - Turn existing rules into decisions: `uvx agent-memory-bridge decisions import` (preview first, saves only what the human picks)
-- Check pull requests: `uses: zzhang82/Agent-Memory-Bridge@v0.43.0` in a workflow
+- Check pull requests: `uses: zzhang82/Agent-Memory-Bridge@v0.44.0` in a workflow
 
 MCP tools (13 by default): `store`, `recall`, `browse`, `stats`, `forget`, `feedback`, `promote`, `annotate`, `revise`, `export`, `claim_signal`, `extend_signal_lease`, `ack_signal`. Store a stated decision with `store` and its reason; replace a changed one with `revise`; look decisions up with `recall` before acting on a rule.
 

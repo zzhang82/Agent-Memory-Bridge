@@ -14,7 +14,7 @@ python -c "import os; from pathlib import Path; print((Path('.amb-venv') / ('Scr
 Use the printed interpreter as `<venv-python>`:
 
 ```text
-<venv-python> -m pip install agent-memory-bridge==0.43.0
+<venv-python> -m pip install agent-memory-bridge==0.44.0
 <venv-python> -m agent_mem_bridge doctor
 <venv-python> -m agent_mem_bridge verify
 ```
@@ -106,7 +106,7 @@ docker run --rm -i \
   -e AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT=generic \
   -e AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT=stdio \
   -v /absolute/path/to/bridge-home:/data/agent-memory-bridge \
-  ghcr.io/zzhang82/agent-memory-bridge:0.43.0 \
+  ghcr.io/zzhang82/agent-memory-bridge:0.44.0 \
   agent-memory-bridge serve --transport stdio
 ```
 
