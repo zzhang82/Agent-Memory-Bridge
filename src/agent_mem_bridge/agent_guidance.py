@@ -9,7 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .mcp_boundary import package_version
+
 SKILL_NAME = "amb"
+_SKILL_NAMES = (SKILL_NAME, "amb-connect")
 SKILL_INSTALL_COMMAND = "npx skills add zzhang82/Agent-Memory-Bridge --skill amb"
 
 # The shape that `decisions export` and `decisions check` read.
@@ -33,16 +36,27 @@ def server_instructions() -> str:
     )
 
 
-def skill_installed(*, cwd: Path | None = None, home: Path | None = None) -> bool:
-    """Return True when an `amb` skill folder exists in the project or the home folder."""
+def installed_skill_files(*, cwd: Path | None = None, home: Path | None = None) -> list[Path]:
+    """Return every installed copy of the AMB skills in the project and the home folder."""
 
     roots = (cwd or Path.cwd(), home or Path.home())
-    return any((root / folder / SKILL_NAME / "SKILL.md").is_file() for root in roots for folder in _SKILL_DIRS)
+    return [
+        path
+        for root in roots
+        for folder in _SKILL_DIRS
+        for name in _SKILL_NAMES
+        if (path := root / folder / name / "SKILL.md").is_file()
+    ]
 
 
 def skill_hint(*, cwd: Path | None = None, home: Path | None = None) -> str | None:
-    """Return a one-line suggestion to install the skill, or None when it is already there."""
+    """Return a one-line suggestion to install or update the skills, or None when they are current."""
 
-    if skill_installed(cwd=cwd, home=home):
-        return None
-    return f"tip: give the agent the full AMB procedure with the `{SKILL_NAME}` skill: {SKILL_INSTALL_COMMAND}"
+    files = installed_skill_files(cwd=cwd, home=home)
+    if not any(path.parent.name == SKILL_NAME for path in files):
+        return f"tip: give the agent the full AMB procedure with the `{SKILL_NAME}` skill: {SKILL_INSTALL_COMMAND}"
+    current = f"amb-version: {package_version()}"
+    outdated = [path for path in files if current not in path.read_text(encoding="utf-8", errors="replace")]
+    if outdated:
+        return f"tip: {outdated[0]} is from an older AMB version. Remove it and run: {SKILL_INSTALL_COMMAND}"
+    return None

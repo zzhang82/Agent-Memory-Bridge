@@ -150,13 +150,18 @@ def test_skill_links_resolve() -> None:
             assert (page.parent / target.split("#", 1)[0]).exists(), f"{page.relative_to(ROOT)} -> {target}"
 
 
-def test_skill_hint_only_when_the_skill_is_missing(tmp_path: Path) -> None:
+def test_skill_hint_asks_to_install_or_update(tmp_path: Path) -> None:
     project, home = tmp_path / "project", tmp_path / "home"
     project.mkdir()
     home.mkdir()
     hint = skill_hint(cwd=project, home=home)
     assert hint is not None and SKILL_INSTALL_COMMAND in hint
+
     skill_file = home / ".claude" / "skills" / "amb" / "SKILL.md"
     skill_file.parent.mkdir(parents=True)
-    skill_file.write_text("---\nname: amb\n---\n", encoding="utf-8")
+    skill_file.write_text("---\nname: amb\nversion: 1.2.0\n---\n", encoding="utf-8")
+    hint = skill_hint(cwd=project, home=home)
+    assert hint is not None and "older AMB version" in hint and SKILL_INSTALL_COMMAND in hint
+
+    skill_file.write_text(_read(AMB / "SKILL.md"), encoding="utf-8")
     assert skill_hint(cwd=project, home=home) is None
