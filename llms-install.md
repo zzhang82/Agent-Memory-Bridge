@@ -4,10 +4,10 @@ Use this file when an agent is installing Agent Memory Bridge for a human from
 the public project. The normal release install path is PyPI; an exact source
 checkout remains the development and audit path.
 
-> **Recommended Agent Setup**: Use the official companion skills from [Agent-Memory-Skills](https://github.com/zzhang82/Agent-Memory-Skills):
-> - **`amb-connect`**: Discovers host capabilities, configures stdio / Streamable HTTP MCP, sets tool profiles, and verifies connection.
-> - **`amb`**: Everyday memory recall, decision storage, revision, and metadata annotation.
-> Install via `npx skills add zzhang82/Agent-Memory-Skills --skill amb` (and `--skill amb-connect`) or read them directly at [Agent-Memory-Skills](https://github.com/zzhang82/Agent-Memory-Skills).
+> **Recommended Agent Setup**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
+> - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
+> - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
+> The Claude Code plugin includes both. For other agents, run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 ## Requirements
 

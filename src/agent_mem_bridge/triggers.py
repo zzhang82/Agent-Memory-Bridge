@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, Literal, Mapping
 
+from .agent_guidance import DECISION_SHAPE
 from .connectors import (
     SUPPORTED_CONNECTOR_CLIENTS,
     ConnectorScope,
@@ -490,7 +491,8 @@ def _startup_rules_text(namespace: str) -> str:
         "(4) after two failed attempts at the same fix: stop and recall gotchas; "
         "(5) before handing work to a subagent: include the namespace and recalled record IDs; "
         "(6) when the user states a lasting project decision: recall the topic; if nothing current conflicts, "
-        "`store` it right away with the user's words as the source, without asking; if it replaces or contradicts "
+        f"`store` it right away as {DECISION_SHAPE}, with the user's words as the source, without asking; "
+        "if it replaces or contradicts "
         "a recalled decision, ask once, then `revise`. After a store or `revise`, tell the user in one line what "
         "you saved or replaced. When a recalled decision changes what you do, name it in one line. "
         "Store a gotcha once you have reproduced and fixed it. Do not store your own guesses."
@@ -507,8 +509,9 @@ def _intent_note(namespace: str) -> str:
 def _decision_note(namespace: str) -> str:
     return (
         f"[amb-trigger] This prompt may state a lasting project decision. If it does, `recall` the topic on "
-        f"`{namespace}`. Nothing current conflicts: `store` it now with the user's words as the source, without "
-        "asking. It replaces or contradicts a recalled decision: ask the user once, then `revise`. "
+        f"`{namespace}`. Nothing current conflicts: `store` it now as {DECISION_SHAPE}, with the user's words "
+        "as the source, without asking. It replaces or contradicts a recalled decision: ask the user once, "
+        "then `revise`. "
         "Either way, tell the user in one line what you saved or replaced. One-off edit instructions are not decisions."
     )
 
@@ -801,7 +804,7 @@ def render_managed_instruction_block(namespace: str = "project:<workspace>") -> 
             "3. **First file change of the session (when no recall happened yet)**: Call `recall` on the files or module you are changing.",
             "4. **Two failed attempts at the same fix**: Stop and call `recall` for known gotchas before a third attempt.",
             "5. **Before handing work to a subagent**: Pass the resolved `namespace` and recalled record IDs in the handoff.",
-            "6. **The user states a lasting project decision**: `recall` the topic. If nothing current conflicts, `store` it right away with the user's words as the source, without asking. If it replaces or contradicts a recalled decision, ask once, then `revise`. After a store or `revise`, tell the user in one line what you saved or replaced. Store a gotcha once you have reproduced and fixed it. Do not store your own guesses.",
+            f"6. **The user states a lasting project decision**: `recall` the topic. If nothing current conflicts, `store` it right away as {DECISION_SHAPE}, with the user's words as the source, without asking. If it replaces or contradicts a recalled decision, ask once, then `revise`. After a store or `revise`, tell the user in one line what you saved or replaced. Store a gotcha once you have reproduced and fixed it. Do not store your own guesses.",
             "When a recalled decision changes what you do, name it in one line.",
             MANAGED_BLOCK_END,
         ]

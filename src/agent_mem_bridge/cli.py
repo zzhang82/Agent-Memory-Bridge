@@ -1735,7 +1735,17 @@ def _run_connect(namespace: argparse.Namespace) -> int:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
         print(render_connector_report_markdown(report))
+        if report["ok"] and not namespace.check and not namespace.dry_run:
+            _print_skill_hint()
     return 0 if report["ok"] else 1
+
+
+def _print_skill_hint() -> None:
+    from .agent_guidance import skill_hint
+
+    hint = skill_hint()
+    if hint:
+        print(hint)
 
 
 def _run_triggers(namespace: argparse.Namespace) -> int:
@@ -1774,6 +1784,8 @@ def _run_triggers(namespace: argparse.Namespace) -> int:
                     )
                 for warn in report.get("warnings") or []:
                     print(f"warning: {warn}")
+                if not report.get("dry_run"):
+                    _print_skill_hint()
             return 0
         if subcmd == "test":
             report = verify_client_triggers(namespace.client, scope=namespace.scope)
