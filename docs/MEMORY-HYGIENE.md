@@ -128,7 +128,7 @@ Use when capturing a reusable engineering rule or verified constraint.
 
 ```yaml
 record_type: learn
-claim: Keep public MCP tool surface frozen at 17 tools; derived views belong in CLI.
+claim: Keep the default MCP tool surface at 13 tools; derived views belong in CLI.
 trigger: Proposing new inspection or exploration features.
 rationale: Broadening tool count increases tool-selection ambiguity for client LLMs without improving capability.
 ```

@@ -2,9 +2,9 @@
 
 Every read and write names one namespace. A namespace is a bucket, not a permission grant. Seeing `global` in a tool schema does not authorize writing operating rules there.
 
-By default a project's namespace is `project:<slug>`, where the slug is the repository's folder name in lowercase, with every other character turned into a hyphen: `My_App` becomes `project:my-app`. A name that starts with a digit gets `repo-` in front, and a name with no letters a to z or digits, such as `厨房`, gets a code: take the name from the reminder or from `decisions import`, which prints it. Reminders and the `decisions` commands use the same default.
+By default a project's namespace is `project:<slug>`, where the slug is the repository's folder name in lowercase, with every other character turned into a hyphen: `My_App` becomes `project:my-app`. A name that starts with a digit gets `repo-` in front, and a name with no letters a to z or digits, such as `厨房`, gets a code: take the name from the reminder or from `decisions import`, which prints it. A Git worktree uses the main checkout's name. Reminders and the `decisions` commands use the same default.
 
-`project init` can bind a checkout to a fixed name instead. Use it when folder names differ, such as with Git worktrees or a second clone. Resolution reads that binding. It does not create one.
+`project init` can bind a checkout to a fixed name instead. Use it when folder names differ, such as with a second clone. Resolution reads that binding. It does not create one.
 
 ## Repository-backed projects
 
