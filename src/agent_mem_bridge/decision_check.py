@@ -21,9 +21,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .decision_import import default_decision_namespace
 from .memory_cli import list_memories
 from .namespaces import canonical_namespace
+from .paths import resolve_repository_snapshot_root
+from .project_resolution import default_project_namespace
 from .storage import MemoryStore
 from .structured_record import parse_structured_content
 
@@ -247,7 +248,11 @@ def _decision_lines(decision: dict) -> list[str]:
 
 
 def run_decisions_export(args: argparse.Namespace) -> int:
-    namespace = canonical_namespace(args.namespace) if args.namespace else default_decision_namespace(Path.cwd())
+    namespace = (
+        canonical_namespace(args.namespace)
+        if args.namespace
+        else default_project_namespace(Path.cwd(), snapshot_root=resolve_repository_snapshot_root())
+    )
     decisions = current_decisions(MemoryStore.from_env(), namespace)
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

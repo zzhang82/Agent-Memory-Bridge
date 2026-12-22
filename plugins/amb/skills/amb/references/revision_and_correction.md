@@ -13,8 +13,8 @@ Durable facts change by succession, not by a quiet overwrite and not by a second
 
 ## Behavior to expect
 
-- Since v0.38.3, default `recall` hides a memory that a current `supersedes` or `contradicts` relation targets. After a `revise`, the old row stops appearing in normal recall. The old row is kept, but MCP `recall` has no switch to show it: `eligibility="historical"` is an internal storage option, not a public tool argument. Keep the predecessor id from your own `revise` call if you need to cite it later.
-- Since v0.38.4, on an HTTP gateway with roles (RBAC), a non-admin caller may `revise` or `annotate` only memories whose stored actor is that caller. A row written by another principal, or with an empty actor, is refused. Ask an admin, or store a new record and name the old id. Local stdio and the single static-token profile are not restricted.
+- Since v0.38.3, default `recall` hides a memory that a current `supersedes` or `contradicts` relation targets. After a `revise`, the old row stops appearing in `recall` and `browse`. The old row is kept and `export` still lists it, but `recall` has no switch to show it: `eligibility="historical"` is an internal storage option, not a public tool argument. Keep the predecessor id from your own `revise` call if you need to cite it later.
+- Since v0.38.4, on an HTTP gateway with roles (RBAC), a non-admin caller may `revise` or `annotate` only memories whose stored actor is that caller. A row written by another principal, or with an empty actor, is refused. Ask an admin, or `store` a new record with the line `supersedes: <old id>` in its content, which hides the old one. Local stdio and the single static-token profile are not restricted.
 
 ## Find the predecessor id
 

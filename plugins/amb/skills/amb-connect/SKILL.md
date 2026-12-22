@@ -27,9 +27,11 @@ This skill connects a host. The `amb` skill uses AMB once it is connected.
 | Host | Path |
 |---|---|
 | Claude Code | Install the plugin. It adds the MCP server, the reminder hooks and both AMB skills. |
-| Cursor, Codex, Cline, VS Code | `agent-memory-bridge connect <client>`, then optionally `triggers install <client>`. |
-| OpenCode | Add a stdio MCP entry by hand, then optionally `triggers install opencode`. |
+| Cursor, Codex, Cline, VS Code | `connect <client>`, then optionally `triggers install <client>`. Cline also needs `--scope user`. |
+| OpenCode | Add [its own MCP entry](references/local_stdio_recipe.md#opencode) by hand, then optionally `triggers install opencode`. |
 | Any other MCP host | Add a stdio or Streamable HTTP entry by hand. |
+
+The commands below run through [uv](https://docs.astral.sh/uv/). In a virtualenv install, write `<venv-python> -m agent_mem_bridge` instead of `uvx agent-memory-bridge`.
 
 ### Claude Code plugin
 
@@ -38,14 +40,14 @@ This skill connects a host. The `amb` skill uses AMB once it is connected.
 /plugin install amb@agent-memory-bridge
 ```
 
-The plugin runs `uvx agent-memory-bridge@0.43.0`, so the host needs [uv](https://docs.astral.sh/uv/). To add only the server, without hooks or skills: `claude mcp add amb -- uvx agent-memory-bridge serve`.
+The plugin runs `uvx agent-memory-bridge@0.43.0`. To add only the server, without hooks or skills: `claude mcp add amb -- uvx agent-memory-bridge serve`.
 
 ### `connect` for the five supported clients
 
 ```bash
-agent-memory-bridge connect <client> --dry-run   # preview the change
-agent-memory-bridge connect <client>             # write it
-agent-memory-bridge connect <client> --check     # read-only check
+uvx agent-memory-bridge connect <client> --dry-run   # preview the change
+uvx agent-memory-bridge connect <client>             # write it
+uvx agent-memory-bridge connect <client> --check     # read-only check
 ```
 
 `<client>` is `claude-code`, `cursor`, `codex`, `cline` or `vscode`. A bare `connect <client>` writes at once and keeps a backup. `--yes` is accepted for scripts and is not a confirmation gate, so always run `--dry-run` first. `connect <client> --check` is read-only and does not write. `connect --bridge-check --from-client <A> --to-client <B>` writes only inside a temporary workspace.
@@ -79,7 +81,7 @@ Details: [transports and auth](references/transports_and_auth.md).
 
 ### 3. Pick a tool profile
 
-AMB 0.43.0 serves 13 MCP tools. Everyday work needs six: `recall`, `browse`, `stats`, `store`, `revise`, `annotate`. The four run ledger tools appear only when the server sets `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`.
+AMB serves 13 MCP tools. Everyday work needs six: `recall`, `browse`, `stats`, `store`, `revise`, `annotate`. The four run ledger tools appear only when the server sets `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`.
 
 A client allowlist is not server authorization. A bearer token can call every tool the server exposes.
 
@@ -90,10 +92,10 @@ Details: [tool profiles](references/tool_profiles.md).
 An MCP server on its own only adds tools. Reminders tell the agent when to use them: at the start of a task, on why or bug questions, before the first file change, after two failed fixes, before a handoff, and when the user states a decision.
 
 ```bash
-agent-memory-bridge triggers matrix
-agent-memory-bridge triggers install <client> --dry-run
-agent-memory-bridge triggers install <client>
-agent-memory-bridge triggers test <client>
+uvx agent-memory-bridge triggers matrix
+uvx agent-memory-bridge triggers install <client> --dry-run
+uvx agent-memory-bridge triggers install <client>
+uvx agent-memory-bridge triggers test <client>
 ```
 
 `<client>` is `claude-code`, `cursor`, `codex`, `cline`, `vscode` or `opencode`. The Claude Code plugin already includes these hooks. For a host with no hooks, put the same six rules in the file it always loads, such as `AGENTS.md`.

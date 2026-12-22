@@ -7,17 +7,17 @@ Use this when clients cannot launch a local AMB process, or when several machine
 A local rehearsal on the authority host:
 
 ```text
-agent-memory-bridge serve --transport streamable-http
-agent-memory-bridge doctor --url http://127.0.0.1:8000/mcp --json
-agent-memory-bridge verify --url http://127.0.0.1:8000/mcp --json
+uvx agent-memory-bridge serve --transport streamable-http
+uvx agent-memory-bridge doctor --url http://127.0.0.1:8000/mcp --json
+uvx agent-memory-bridge verify --url http://127.0.0.1:8000/mcp --json
 ```
 
 The default listener is loopback. `--url` probes do not open a fallback local database and do not write a diagnostic memory.
 
-For a non-loopback process, start with a token file and explicit allowlists:
+To put the server behind a TLS proxy or a tunnel on the same machine, keep it on loopback and add a token file and explicit allowlists:
 
 ```text
-agent-memory-bridge serve --transport streamable-http \
+uvx agent-memory-bridge serve --transport streamable-http \
   --host 127.0.0.1 \
   --port 8000 \
   --token-file /private/amb/http-token \
@@ -36,7 +36,7 @@ The MCP URL is the `/mcp` path. Health URLs are not the MCP URL.
 ```json
 {
   "mcpServers": {
-    "agentMemoryBridge": {
+    "agent-memory-bridge": {
       "url": "https://amb.example.test/mcp",
       "headers": {
         "Authorization": "Bearer ${AMB_HTTP_TOKEN}"
@@ -68,7 +68,7 @@ That selection is HTTP-only. A failed remote call must not open a local database
 | Remote server agent | Same URL and token as the other clients | Do not create a second home on that server. |
 | Local coding client that can do either transport | Use HTTP only when it should share the remote authority | Do not keep a separate local home for the same project. |
 
-For `claude-code`, `cursor`, `codex`, `cline`, and `vscode`, preview first with `agent-memory-bridge connect <client> --url https://amb.example.test/mcp --token-file /private/amb/http-token --dry-run`, then run without `--dry-run` to write the HTTP entry directly (use `--force` when replacing an existing stdio entry). For other hosts, the operator maps the generic shape above onto the host.
+For `claude-code`, `cursor`, `codex`, `cline`, and `vscode`, preview first with `uvx agent-memory-bridge connect <client> --url https://amb.example.test/mcp --token-file /private/amb/http-token --scope user --dry-run`, then run without `--dry-run` to write the HTTP entry directly (use `--force` when replacing an existing stdio entry). `connect` refuses to write a token into a project file, so keep `--scope user`. For other hosts, the operator maps the generic shape above onto the host.
 
 ## 4. Checks that are not connection proof
 

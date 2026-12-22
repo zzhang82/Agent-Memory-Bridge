@@ -46,7 +46,7 @@ Pass the minted `run_id` every time. Events that attach to an active work item m
 record_run_event(
   workspace_key="project:demo-app",
   run_id="<from begin_run>",
-  work_item_id="<root work_item_id from begin_run>",
+  work_item_id="<root_work_item_id from begin_run>",
   event_type="observation",
   summary="README tool list matches the server tools.",
   idempotency_key="<unique per event>"
@@ -85,7 +85,17 @@ Use this after compaction or a new session. Do not rebuild state from chat.
 
 ### Finish
 
+Close every work item first, the root one included. Otherwise `complete_run` is rejected.
+
 ```text
+record_run_event(
+  workspace_key="project:demo-app",
+  run_id="<from begin_run>",
+  work_item_id="<root_work_item_id from begin_run>",
+  event_type="work_item_completed",
+  summary="README tool list checked.",
+  idempotency_key="<unique per event>"
+)
 complete_run(
   workspace_key="project:demo-app",
   run_id="<from begin_run>",
@@ -97,9 +107,9 @@ complete_run(
 
 | Outcome | Rule |
 |---|---|
-| `verified_success` | Requires `verification_receipt_id` minted by the server. Ordinary MCP callers cannot mint it. Agent `evaluator_type` cannot establish this outcome. |
+| `verified_success` | An agent cannot establish it. A governed-v2 run needs a `verification_receipt_id` minted by the server. Any other run needs `evidence` and `evaluator_type` `human` or `deterministic_verifier`, and rejects a receipt. |
 | `partial_success`, `unverified`, `failed`, `abandoned` | Agent-declared. Say what was not verified. |
-| `user_corrected` | The user changed the conclusion. Pass `supersedes_outcome_id` when correcting the current head. |
+| `user_corrected` | The user changed the conclusion. Pass `supersedes_outcome_id` only when the run already has an outcome. |
 | `regression` | Requires `regression_of_run_id`: a different run in the same workspace whose current outcome is `verified_success`. |
 
 Outcomes are append-only. Correcting one supersedes the head; it does not edit the old row. Completing a run does not change memory ranking.
@@ -172,7 +182,7 @@ recall(
 ## Redlines
 
 - Do not put durable decisions only in a run event. Events are the episode. Project memory is the belief.
-- Do not mark `verified_success` without a server-minted receipt.
+- Do not mark `verified_success` on your own word.
 - Do not treat `memory_scopes`, a client allowlist, or `workspace_key` as permission.
 - Do not send `ttl_seconds` or `expires_at` on memory writes while working beside this mode.
 - Do not ack a signal you do not own when it has an active claim.

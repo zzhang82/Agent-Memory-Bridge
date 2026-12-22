@@ -98,8 +98,8 @@ Every client that should share project memory must use the same user-chosen
 persistent `AGENT_MEMORY_BRIDGE_HOME`. An optional bridge `config.toml` is not
 required for this baseline. If no such file exists, `doctor` may warn and the baseline server can
 still run. Restart or reload the client, then use its own MCP status/tool view
-to confirm the server connects and exposes the documented 17-tool public
-surface. That client registration check is the gate that proves the config was
+to confirm the server connects and exposes its 13 public tools (17 with
+`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`). That client registration check is the gate that proves the config was
 loaded.
 
 The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. The current source/package line is `0.43.0`; for live release availability, consult GitHub Releases.

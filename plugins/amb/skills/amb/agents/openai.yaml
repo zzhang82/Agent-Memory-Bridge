@@ -1,5 +1,4 @@
-name: amb
-display_name: AMB Project Decisions
-short_description: Recall, store and revise a project's current decisions with Agent Memory Bridge.
-description: "Keep a project's current decisions and their reasons in Agent Memory Bridge. Use at task start, on why/history/bug requests, before the first file change, after two failed fixes, before handoffs, and when the user states a lasting decision (store it right away; ask only if it conflicts, then revise)."
-default_prompt: "Use AMB at the six moments. Resolve the namespace, recall with limit 5 or less, check the code, store stated decisions as record_type: decision with claim and reason, and replace changed decisions with revise."
+interface:
+  display_name: "AMB project decisions"
+  short_description: "Recall, store and replace a project's decisions"
+  default_prompt: "Use $amb to recall this project's current decisions before you start."

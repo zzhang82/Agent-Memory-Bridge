@@ -2,13 +2,7 @@
 
 Use the six-tool profile: `recall`, `browse`, `stats`, `store`, `revise`, `annotate`.
 
-Resolve scope before any of these. Inside a bound git checkout:
-
-```bash
-agent-memory-bridge project resolve .
-```
-
-Continue only when `status` is `bound`. Otherwise stop and use the explicit namespace the user named, or route initialization to `amb-connect`. Namespace rules: [scope_and_namespaces.md](scope_and_namespaces.md).
+Pick the namespace before any of these: [scope_and_namespaces.md](scope_and_namespaces.md).
 
 Record shapes: [record_templates.md](record_templates.md).
 
@@ -78,7 +72,7 @@ A lesson that you worked out yourself, and that the user did not state, is not a
 
 A gotcha needs a symptom and a fix you actually checked. A hunch is not a gotcha. Once you have reproduced and fixed it, store it without asking.
 
-1. Recall `kind:gotcha` or the symptom terms.
+1. Recall with "gotcha" and the symptom in `query`. Do not filter by a `kind:gotcha` tag: `store` does not add one.
 2. Reproduce or point at the check that failed, then the check that passed.
 3. Store symptom, cause, and fix together.
 

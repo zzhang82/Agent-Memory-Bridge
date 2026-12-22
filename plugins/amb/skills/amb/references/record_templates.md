@@ -33,7 +33,7 @@ confidence: validated
 source: user-direction
 ```
 
-- `record_type`, `claim` and `reason` are required.
+- `record_type` and `claim` are required. If the user gave no reason, leave `reason` out. Do not make one up.
 - `applies_to`: the pull request check reminds a change that touches these paths.
 - `forbids`: the pull request check flags a change that adds or edits these paths.
 

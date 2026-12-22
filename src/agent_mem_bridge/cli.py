@@ -1743,7 +1743,10 @@ def _run_connect(namespace: argparse.Namespace) -> int:
 def _print_skill_hint() -> None:
     from .agent_guidance import skill_hint
 
-    hint = skill_hint()
+    try:
+        hint = skill_hint()
+    except (OSError, RuntimeError):
+        return  # an unreadable skills folder must not fail the install that just succeeded
     if hint:
         print(hint)
 

@@ -1,12 +1,12 @@
 # AMB tool matrix
 
-AMB 0.43.0, schema v12, serves 13 public MCP tools in this order:
+AMB, schema v12, serves 13 public MCP tools in this order:
 
 `store`, `recall`, `browse`, `stats`, `forget`, `feedback`, `promote`, `annotate`, `revise`, `export`, `claim_signal`, `extend_signal_lease`, `ack_signal`.
 
-With `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` on the server, four run ledger tools follow: `begin_run`, `record_run_event`, `get_run`, `complete_run`.
+With `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` on the server, four run ledger tools join them after `export`: `begin_run`, `record_run_event`, `get_run`, `complete_run`.
 
-Client prefixes (`agentMemoryBridge_store`) are allowlist labels. They do not add tools or authority.
+Client prefixes (`mcp__agent-memory-bridge__store`) are allowlist labels. They do not add tools or authority.
 
 Profiles used by the `amb` skill:
 
@@ -21,10 +21,10 @@ Profiles used by the `amb` skill:
 `project resolve` is a CLI read, not an MCP tool:
 
 ```bash
-agent-memory-bridge project resolve .
+uvx agent-memory-bridge project resolve .
 ```
 
-Use the `namespace` field only when `status` is `bound`.
+Use the `namespace` field only when `status` is `bound`. For the other cases see [scope_and_namespaces.md](scope_and_namespaces.md).
 
 ## Everyday (6)
 
@@ -52,7 +52,7 @@ Required: `namespace`.
 
 Inputs: `domain` (plain name, no `domain:` prefix), `kind`, `limit` (1–100, default 10). `signal_status` is signal-only.
 
-Returns recent entries for those filters. It does not rank by relevance.
+Returns recent entries for those filters, without replaced records. It does not rank by relevance.
 
 Invoke to see what a namespace holds, scan a domain, or confirm signals exist before writing a real query.
 
@@ -150,7 +150,7 @@ Required: `namespace`.
 
 Inputs: `format` (`markdown` default, `json`, `text`), `query`, `kind`, `tags_any`, `limit` (1–500, default 100). `signal_status` is signal-only.
 
-Returns a portable snapshot. The export is derived. It is not a second authority and not a training set.
+Returns a portable snapshot. It includes replaced records: an id that another record's relations list as `supersedes` is not current. The export is derived. It is not a second authority and not a training set.
 
 Invoke for a human-readable dump or interchange. Do not use it as everyday recall.
 
@@ -200,9 +200,9 @@ Required: `workspace_key`, `run_id`, `outcome`, `evaluator_type`, `idempotency_k
 
 Governed-v2 runs require CAS fields: `expected_database_epoch`, `expected_run_generation`, and `expected_last_sequence`.
 
-Outcomes: `verified_success` (for governed runs, requires matching server-minted `verification_receipt_id`), `partial_success`, `unverified`, `user_corrected` (requires `supersedes_outcome_id`), `regression` (requires `regression_of_run_id` pointing at a different same-workspace run whose current outcome is `verified_success`), `failed`, `abandoned`.
+Outcomes: `verified_success` (governed runs need a server-minted `verification_receipt_id`; other runs need `evidence` and a `human` or `deterministic_verifier` evaluator, and take no receipt), `partial_success`, `unverified`, `user_corrected`, `regression` (requires `regression_of_run_id` pointing at a different same-workspace run whose current outcome is `verified_success`), `failed`, `abandoned`.
 
-Evaluator types: `agent`, `deterministic_verifier`, `human`, `system`. Agent self-report cannot establish `verified_success`. Corrections pass `supersedes_outcome_id`.
+Evaluator types: `agent`, `deterministic_verifier`, `human`, `system`. Agent self-report cannot establish `verified_success`. Every work item must be completed, failed or abandoned before the first outcome. Pass `supersedes_outcome_id` only to correct an existing outcome.
 
 Returns the outcome head. Ranking and memory policy are unchanged.
 

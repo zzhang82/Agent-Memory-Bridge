@@ -1458,3 +1458,13 @@ def test_store_rejects_signal_expiry_for_memory_kind(tmp_path: Path) -> None:
             kind="memory",
             ttl_seconds=30,
         )
+
+
+def test_browse_leaves_out_replaced_records(tmp_path: Path) -> None:
+    store = MemoryStore(tmp_path / "bridge.db", log_dir=tmp_path / "logs")
+    first = store.store(namespace="project:app", kind="memory", content="record_type: decision\nclaim: Use pnpm.")
+    second = store.revise(first["id"], replacement_content="record_type: decision\nclaim: Use bun.")
+
+    assert [item["id"] for item in store.browse("project:app", limit=1)["items"]] == [second["successor_id"]]
+    assert store.browse("project:app")["count"] == 1
+    assert store.browse("project:app", eligibility="historical")["count"] == 2
