@@ -14,6 +14,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import Tool as MCPTool
 from pydantic import Field
 
+from .agent_guidance import server_instructions
 from .mcp_boundary import (
     MCP_CACHE_HINTS,
     SERVER_DESCRIPTION,
@@ -1377,6 +1378,7 @@ def create_mcp_server(
         name=SERVER_NAME,
         title=SERVER_TITLE,
         description=SERVER_DESCRIPTION,
+        instructions=server_instructions(),
         version=package_version(),
         log_level="WARNING",
         lifespan=lifespan,

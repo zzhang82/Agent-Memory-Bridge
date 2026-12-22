@@ -127,7 +127,7 @@ You need [uv](https://docs.astral.sh/uv/). For other ways to install, see [Going
 
 ### 1. Add the server to your agent
 
-For Claude Code, install the plugin. It adds the server and hooks that remind the agent when to check.
+For Claude Code, install the plugin. It adds the server, hooks that remind the agent when to check, and the `amb` skill.
 
 ```text
 /plugin marketplace add zzhang82/Agent-Memory-Bridge
@@ -158,7 +158,7 @@ For more clients, remote setups and the exact command shape, see [Integrations](
 
 ### 2. Tell the agent when to use it
 
-If you installed the Claude Code plugin, skip this step. The plugin hooks do it.
+If you installed the Claude Code plugin, skip this step. The plugin hooks and skill do it.
 
 An MCP server on its own only adds tools. Paste these rules into `CLAUDE.md`, `AGENTS.md` or your Cursor rules so that the agent checks:
 
@@ -172,6 +172,12 @@ An MCP server on its own only adds tools. Paste these rules into `CLAUDE.md`, `A
 ```
 
 To put the reminder in hooks instead of a rules file, run `triggers install <client>`. See [Going further](#going-further).
+
+For the full procedure, also give the agent the `amb` skill. It works in Claude Code, Codex, Cursor and other agents that load skills:
+
+```bash
+npx skills add zzhang82/Agent-Memory-Bridge --skill amb
+```
 
 ### 3. Try it
 
@@ -297,11 +303,11 @@ Install trigger reminders and see which client supports which kind of hook:
 
 If you have an existing bridge at `~/.codex/mem-bridge`, v0.36 and later do not open it automatically. Set `AGENT_MEMORY_BRIDGE_HOME` to that folder, or copy it to `~/.local/share/agent-memory-bridge`. The [configuration guide](docs/CONFIGURATION.md) has the steps.
 
-Optional companion skills from [Agent-Memory-Skills](https://github.com/zzhang82/Agent-Memory-Skills) help the agent find and use AMB:
+Two skills ship in [plugins/amb/skills](plugins/amb/skills) and follow the same version as the package. `amb` is the everyday procedure. `amb-connect` covers installing, connecting and repairing. The Claude Code plugin includes both. For other agents:
 
 ```bash
-npx skills add zzhang82/Agent-Memory-Skills --skill amb
-npx skills add zzhang82/Agent-Memory-Skills --skill amb-connect
+npx skills add zzhang82/Agent-Memory-Bridge --skill amb
+npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect
 ```
 
 To see what AMB knows, and why a record surfaced, run the read-only views:
