@@ -8,6 +8,17 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
+## v0.44.0 — Bundled Skills and One Default Namespace
+
+- The `amb` and `amb-connect` skills now live in this repository and ship with the Claude Code plugin. Other agents install them with `npx skills add zzhang82/Agent-Memory-Bridge --skill amb`. They replace the retired Agent-Memory-Skills repository, whose last version described 0.39 (#155).
+- The MCP server sends short instructions when a client connects: the six moments to use AMB, the shape of a decision, and where the full skill is. `connect` and `triggers install` print a tip when the skill is missing or older than the package (#155, #156).
+- **Changed:** in a repository without a `project init` binding, trigger reminders and the `decisions` commands use the same namespace, `project:<repository folder name>` in lowercase with hyphens. A subfolder gives the same name. A folder name without ASCII letters or digits gets its own name instead of `project:project` (#156).
+- **Changed:** `browse` leaves out replaced records and other records that `recall` hides. `export` and `explore` still read them (#156).
+- User-wide rules files that `triggers install` writes no longer name one project's namespace (#156).
+- Leaves schema v12, 13 public MCP tools by default and the tool-schema digest unchanged.
+
+See [v0.44.0 announcement](docs/v0.44.0-announcement.md).
+
 ## v0.43.0 — Rules Scan, Better Recall, and Public Benchmarks
 
 - Adds a decision-recall benchmark (`scripts/run_decision_recall_benchmark.py`): 24 decisions that each changed once, 48 questions. AMB returns the current decision in the top 3 for 83.3% of questions and never returns a replaced one; storing every version with the same search returns a replaced decision in the top 3 for 79.2%.
@@ -18,7 +29,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - Adds a LoCoMo evidence-retrieval benchmark (`scripts/run_locomo_benchmark.py`, [Benchmarks](docs/BENCHMARKS.md)). Default recall finds the evidence turn in the top 10 for 71.2% of 1,536 questions, up from 53.4% in 0.42.0; plain BM25 scores 59.5%.
 - Adds `agent-memory-bridge scan`. It reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor and Copilot rules and lists, with `file:line`, paths that no longer exist, package-manager commands that do not match the lockfile, undefined scripts and make targets, and one rule with two values for the same folder. It needs no store or network. See [Scan your agent rules](docs/SCAN.md).
 
-See [v0.43.0 announcement](docs/v0.43.0-announcement.md).
+See the v0.43.0 GitHub Release.
 
 ## v0.42.0 — Store Without Asking, Smaller Tool Surface
 
@@ -284,7 +295,8 @@ See [Production Status](docs/PRODUCTION-STATUS.md) for current-source facts.
 | v0.32.1 source/release line | **PyPI Distribution** | The release line adds a PyPI install path and release-triggered Trusted Publishing without changing runtime behavior, schema, public MCP surface, or authority boundaries. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.32.2 source/release line | **Governed Project Memory** | Repositions AMB around governed project memory, synchronizes the new hero and bilingual README story, and makes install-versus-client-registration boundaries explicit without changing runtime behavior or authority. | [Production Status](docs/PRODUCTION-STATUS.md), [Integrations](docs/INTEGRATIONS.md) |
 | v0.33.0 source/release line | **Operationalization** | Fresh-session first-win evidence, MCP 2.x floor/latest gates, cross-platform liveness semantics, public/internal error separation, and single-authority multi-machine guidance strengthen release and operational confidence without expanding durable authority. | [MCP compatibility](docs/MCP-2026-COMPATIBILITY.md) |
-| v0.43.0 source/release line | **Rules Scan, Better Recall, and Public Benchmarks** | `agent-memory-bridge scan` checks agent rules files against the repo (#148); sentence-query ranking and Porter stemming raise LoCoMo evidence hit@10 from 53.4% to 71.2% (#146, #149); decision-recall benchmark and the Mem0 side-by-side guide (#151); MCP SDK 2.4 digest compatibility (#147). Schema v12 and 13 default tools stay unchanged. | [v0.43.0 announcement](docs/v0.43.0-announcement.md) |
+| v0.44.0 source/release line | **Bundled Skills and One Default Namespace** | The `amb` and `amb-connect` skills ship with the plugin, with server instructions and an update tip (#155); reminders, skills and `decisions` commands share one default namespace, and `browse` leaves out replaced records (#156). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.44.0 announcement](docs/v0.44.0-announcement.md) |
+| v0.43.0 source/release line | **Rules Scan, Better Recall, and Public Benchmarks** | `agent-memory-bridge scan` checks agent rules files against the repo (#148); sentence-query ranking and Porter stemming raise LoCoMo evidence hit@10 from 53.4% to 71.2% (#146, #149); decision-recall benchmark and the Mem0 side-by-side guide (#151); MCP SDK 2.4 digest compatibility (#147). Schema v12 and 13 default tools stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.42.0 source/release line | **Store Without Asking, Smaller Tool Surface** | Trigger hooks store stated decisions at once and ask only on a conflict, and the plugin's Stop hook is removed (#137); run-ledger tools are opt-in, 13 tools by default (#139); removal of migration tooling, old announcements, write-side capture and unused files (#136, #138, #140). Schema v12 stays unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.41.0 source/release line | **Decision Import and Pull Request Decision Check** | `decisions import` from rules files and ADRs (#132), `applies_to` / `forbids` paths with `decisions export` and `decisions check` plus a GitHub Action that comments on pull requests (#133), and removal of the uncalled Context Compiler (#134). Schema v12, exactly 17 tools, and the tool-schema digest stay unchanged. | [Decision check](docs/DECISION-CHECK.md) |
 | v0.40.0 source/release line | **Claude Code Plugin, OpenCode Triggers, and uvx-Safe Connect** | Claude Code plugin install (#128), OpenCode trigger plugin and a 6×6 trigger matrix (#125, #130), `uvx`-safe `connect` and `triggers install` (#127), README rewrite (#126), and dead-code removal (#129). Schema v12, exactly 17 tools, and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |

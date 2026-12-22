@@ -9,7 +9,7 @@ Agent Memory Bridge is a local-first stdio MCP server. The generic installer and
 
 Connecting a specific coding client can be done either with AMB's `connect` CLI command (for Claude Code, Cursor, Codex, Cline, and VS Code) or by writing the client's native MCP stdio configuration manually. The historical `v0.35.0` tag still contains the older v0.35 notes.
 
-The current source/package line is `0.43.0`; current source exposes 13 public MCP tools by default and 17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`. The normal install route is `pip install agent-memory-bridge`; GitHub Releases remains the publication authority for source tags and release notes. Published release availability is listed in GitHub Releases; the published v0.30.0 source archive is `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`. The pinned `v0.27.0` route is a historical published baseline.
+The current source/package line is `0.44.0`; current source exposes 13 public MCP tools by default and 17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`. The normal install route is `pip install agent-memory-bridge`; GitHub Releases remains the publication authority for source tags and release notes. Published release availability is listed in GitHub Releases; the published v0.30.0 source archive is `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`. The pinned `v0.27.0` route is a historical published baseline.
 
 ## One-Command Client Connectors and Three-Tier Check
 

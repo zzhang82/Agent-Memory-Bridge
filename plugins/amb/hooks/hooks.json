@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.43.0 trigger-hook --client claude-code"
+            "command": "uvx agent-memory-bridge@0.44.0 trigger-hook --client claude-code"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.43.0 trigger-hook --client claude-code"
+            "command": "uvx agent-memory-bridge@0.44.0 trigger-hook --client claude-code"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.43.0 trigger-hook --client claude-code"
+            "command": "uvx agent-memory-bridge@0.44.0 trigger-hook --client claude-code"
           }
         ],
         "matcher": "Edit|Write|NotebookEdit|MultiEdit|Bash"
@@ -34,7 +34,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.43.0 trigger-hook --client claude-code"
+            "command": "uvx agent-memory-bridge@0.44.0 trigger-hook --client claude-code"
           }
         ],
         "matcher": "Task|Agent"
@@ -45,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.43.0 trigger-hook --client claude-code"
+            "command": "uvx agent-memory-bridge@0.44.0 trigger-hook --client claude-code"
           }
         ]
       }

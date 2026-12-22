@@ -4,12 +4,12 @@ Deploy one official AMB server with Compose. This is a new authority unless the 
 
 ## Official shape
 
-The published image is `ghcr.io/zzhang82/agent-memory-bridge:0.43.0`. It runs `agent-memory-bridge serve --transport streamable-http` as UID/GID `10001`, exposes port `8000`, and uses `/readyz` as its health check.
+The published image is `ghcr.io/zzhang82/agent-memory-bridge:0.44.0`. It runs `agent-memory-bridge serve --transport streamable-http` as UID/GID `10001`, exposes port `8000`, and uses `/readyz` as its health check.
 
 Use the `compose.yml` of the same release:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/v0.43.0/compose.yml
+curl -fsSLO https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/v0.44.0/compose.yml
 ```
 
 It uses a read-only root filesystem, drops all capabilities, keeps the database in the named volume `amb-home`, reads the bearer token from the file in `AMB_HTTP_TOKEN_FILE`, and publishes `127.0.0.1:${AMB_HTTP_PORT:-8000}`.
