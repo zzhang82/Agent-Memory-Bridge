@@ -1474,24 +1474,6 @@ def load_server_tool_names(path: Path) -> set[str]:
     return tool_names
 
 
-def load_literal_module_constant(path: Path, name: str) -> object:
-    """Read one static top-level module constant without importing runtime code."""
-
-    module = ast.parse(path.read_text(encoding="utf-8"))
-    matches = [
-        node.value
-        for node in module.body
-        if isinstance(node, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
-    ]
-    if len(matches) != 1:
-        raise ValueError(f"{name} must have exactly one top-level assignment")
-    try:
-        return ast.literal_eval(matches[0])
-    except ValueError as exc:
-        raise ValueError(f"{name} must have a literal value") from exc
-
-
 def is_mcp_tool_decorator(node: ast.expr) -> bool:
     target = node.func if isinstance(node, ast.Call) else node
     return (

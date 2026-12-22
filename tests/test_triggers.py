@@ -11,6 +11,7 @@ import pytest
 from agent_mem_bridge.cli import main
 from agent_mem_bridge.lifecycle_activation import activate
 from agent_mem_bridge.project_resolution import default_project_namespace
+from agent_mem_bridge.repository_snapshot_store import RepositorySnapshotStore, repository_identity
 from agent_mem_bridge.service_lock import ServiceFileLock
 from agent_mem_bridge.triggers import (
     MANAGED_BLOCK_START,
@@ -560,6 +561,30 @@ def test_reminders_and_decision_export_use_the_same_default_namespace(tmp_path: 
     for folder in (repo, repo / "src"):
         assert resolve_trigger_namespace(folder) == "project:my-app"
         assert default_project_namespace(folder, snapshot_root=tmp_path / "snapshots") == "project:my-app"
+
+
+def test_a_worktree_shares_the_main_checkouts_namespace(tmp_path: Path) -> None:
+    def git(repo: Path, *args: str) -> None:
+        subprocess.run(
+            ["git", "-C", str(repo), "-c", "user.name=a", "-c", "user.email=a@example.invalid", *args], check=True
+        )
+
+    repo, module = tmp_path / "shop", tmp_path / "Pay_Lib"
+    for folder in (repo, module):
+        folder.mkdir()
+        git(folder, "init", "-q")
+        git(folder, "commit", "-q", "--allow-empty", "-m", "initial")
+    worktree = repo / ".claude" / "worktrees" / "brave-fox"
+    git(repo, "worktree", "add", "-q", str(worktree), "-b", "side")
+    git(repo, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(module), "Pay_Lib")
+    snapshots = tmp_path / "snapshots"
+
+    assert default_project_namespace(worktree, snapshot_root=snapshots) == "project:shop"
+    assert default_project_namespace(repo / "Pay_Lib", snapshot_root=snapshots) == "project:pay-lib"
+
+    repository_id = repository_identity(repo)["repository_id"]
+    RepositorySnapshotStore(snapshots).bind_namespace("project:storefront", repository_id)
+    assert default_project_namespace(worktree, snapshot_root=snapshots) == "project:storefront"
 
 
 def test_non_ascii_folder_names_get_separate_namespaces(tmp_path: Path) -> None:

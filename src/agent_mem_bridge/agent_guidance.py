@@ -20,7 +20,9 @@ SKILL_INSTALL_COMMAND = f"{_SKILL_ADD} --skill {SKILL_NAME}"
 # The shape that `decisions export` and `decisions check` read.
 DECISION_SHAPE = "`record_type: decision` with `claim` and `reason`"
 # Where a project's decisions go when nothing else names a namespace. See `default_project_namespace`.
-DEFAULT_NAMESPACE_RULE = "`project:<repository folder name>`, in lowercase with hyphens"
+DEFAULT_NAMESPACE_RULE = (
+    "`project:<repository folder name>`, in lowercase with hyphens (in a worktree, the main checkout's)"
+)
 
 # Where skill installers put a skill, relative to a project or the home folder.
 _SKILL_DIRS = (".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills")
@@ -33,8 +35,8 @@ def server_instructions() -> str:
 
     return (
         "Agent Memory Bridge keeps a project's current decisions and their reasons. "
-        "Follow the project's own rules or AMB reminders about it, if any. "
-        f"Otherwise use the namespace {DEFAULT_NAMESPACE_RULE}. "
+        "Follow the project's own rules or AMB reminders. "
+        f"Otherwise use namespace {DEFAULT_NAMESPACE_RULE}. "
         "`recall` (limit 5 or less) when a task starts, when a request asks why or reports a bug, "
         "before the first file change, and after two failed fixes. "
         "Give subagents the namespace and recalled ids. "

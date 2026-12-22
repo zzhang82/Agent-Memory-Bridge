@@ -61,7 +61,7 @@ Use one namespace per project. Take the first of these that applies:
 1. The scope the user names: `project:<name>`, `domain:<name>` or `global`.
 2. The namespace that the project's rules or an `[amb-trigger]` reminder names.
 3. `namespace` from `uvx agent-memory-bridge project resolve .`, when `status` is `bound`.
-4. `project:<repository folder name>`, in lowercase with hyphens: `My_App` becomes `project:my-app`. The reminders and the `decisions` commands use the same default.
+4. `project:<repository folder name>`, in lowercase with hyphens: `My_App` becomes `project:my-app`. In a Git worktree, use the main checkout's folder name. The reminders and the `decisions` commands use the same default.
 
 If `status` is `ambiguous_binding`, tell the user instead of picking one.
 

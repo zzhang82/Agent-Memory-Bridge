@@ -150,6 +150,8 @@ def namespace_for_host_adapter(result: Mapping[str, Any]) -> str | None:
 def default_project_namespace(path: Path | str, *, snapshot_root: Path) -> str:
     """The bound namespace, else ``project:<slug>`` of the repository folder, or of ``path`` outside Git.
 
+    A linked worktree uses the main checkout's namespace: agents make worktrees with throwaway
+    names, and a decision stored under one of those would be lost to the project.
     Trigger reminders and the ``decisions`` commands share this, so a decision an agent
     stores after a reminder is one that ``decisions export`` finds.
     """
@@ -157,9 +159,28 @@ def default_project_namespace(path: Path | str, *, snapshot_root: Path) -> str:
     bound = namespace_for_host_adapter(result)
     if bound:
         return bound
+    main = _main_checkout(result)
+    if main:
+        return default_project_namespace(main, snapshot_root=snapshot_root)
     identity = result.get("repository_identity") or {}
     folder = Path(identity.get("git_root") or Path(path).expanduser().resolve())
     return propose_project_namespace(folder.name)
+
+
+def _main_checkout(result: Mapping[str, Any]) -> Path | None:
+    """The main checkout when ``result`` is for a linked worktree of it, else None."""
+    identity = result.get("repository_identity")
+    if not identity:
+        return None
+    checkout = Path(identity["git_root"])
+    common = snapshots._git(checkout, "rev-parse", "--git-common-dir")
+    if not common:
+        return None
+    git_dir = (checkout / common).resolve()
+    # A submodule or a bare repository has no checkout next to its Git directory.
+    if git_dir.name != ".git" or git_dir.parent == checkout:
+        return None
+    return git_dir.parent
 
 
 def resolution_exit_code(result: Mapping[str, Any]) -> int:

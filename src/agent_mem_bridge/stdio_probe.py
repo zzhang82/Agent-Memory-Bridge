@@ -35,12 +35,12 @@ async def run_dual_stdio_probe(project_root: Path, runtime_dir: Path) -> dict[st
         _check(
             "mcp_modern_stdio",
             bool(modern.get("ok")),
-            "Modern server/discover, list, and 17-tool business flow completed.",
+            "Modern server/discover, list, and tool flow (run ledger on) completed.",
         ),
         _check(
             "mcp_legacy_stdio",
             bool(legacy.get("ok")),
-            "Legacy initialize, list, and 17-tool business flow completed.",
+            "Legacy initialize, list, and tool flow (run ledger on) completed.",
         ),
     ]
     return {
@@ -132,7 +132,7 @@ async def _run_era_probe(
             discovery_ok,
             "Used the expected protocol-era entry path.",
         ),
-        _check("tool_surface", list_contract_ok, "Listed the canonical 17-tool surface in contract order."),
+        _check("tool_surface", list_contract_ok, "Listed all 17 tools, run ledger included, in contract order."),
     ]
     if mode == "auto":
         checks.append(

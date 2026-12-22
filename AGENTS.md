@@ -54,7 +54,8 @@ python ./scripts/check_onboarding_contract.py
   explicit: `store`, `recall`, `browse`, `stats`, `forget`, `feedback`,
   `promote`, `annotate`, `revise`, `export`, `begin_run`, `record_run_event`,
   `get_run`, `complete_run`, `claim_signal`, `extend_signal_lease`, and
-  `ack_signal`.
+  `ack_signal`. The four run ledger tools (`begin_run`, `record_run_event`,
+  `get_run`, `complete_run`) register only with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`.
 - `storage.py`, `repository.py`, and `schema.py` own durable record behavior.
   `signals.py` owns Signal lifecycle rules. `query.py` and index modules own
   retrieval and derived indexes.
