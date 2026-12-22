@@ -36,6 +36,7 @@ from .promotion import promote_entry
 from .provenance import normalize_provenance_mapping, normalize_provenance_value
 from .query import build_tag_filter, recall_candidates, recall_signal_poll_page
 from .recall_eligibility import (
+    DEFAULT_RECALL_ELIGIBILITY,
     HISTORICAL_RECALL_ELIGIBILITY,
     filter_default_recall_candidates,
     normalize_recall_eligibility,
@@ -659,7 +660,9 @@ class MemoryStore:
         kind: str | None = None,
         signal_status: str | None = None,
         limit: int = 10,
+        eligibility: str = DEFAULT_RECALL_ELIGIBILITY,
     ) -> dict[str, Any]:
+        """List recent items. Like recall, this leaves out replaced records unless ``eligibility="historical"``."""
         cleaned_namespace = canonical_namespace(namespace)
         if not cleaned_namespace:
             raise ValueError("namespace must not be empty")
@@ -668,6 +671,7 @@ class MemoryStore:
 
         search_limit = max(1, min(limit, 100))
         normalized_signal_status = normalize_signal_status_filter(signal_status)
+        eligibility_mode = normalize_recall_eligibility(eligibility)
         tags_any = [f"domain:{domain.strip()}"] if domain and domain.strip() else None
         with self.telemetry.span(
             "amb.store.browse",
@@ -679,18 +683,27 @@ class MemoryStore:
                 "limit": search_limit,
             },
         ) as span:
-            items = recall_candidates(
+            candidate_limit = _recall_candidate_limit(search_limit, eligibility=eligibility_mode)
+            items = _collect_default_recall_items(
                 self,
-                namespace=cleaned_namespace,
-                query="",
+                lambda excluded_ids: recall_candidates(
+                    self,
+                    namespace=cleaned_namespace,
+                    query="",
+                    limit=candidate_limit,
+                    kind=kind,
+                    signal_status=normalized_signal_status,
+                    tags_any=tags_any,
+                    session_id=None,
+                    actor=None,
+                    correlation_id=None,
+                    since=None,
+                    exclude_ids=excluded_ids,
+                ),
+                candidate_limit=candidate_limit,
                 limit=search_limit,
-                kind=kind,
-                signal_status=normalized_signal_status,
-                tags_any=tags_any,
-                session_id=None,
-                actor=None,
-                correlation_id=None,
-                since=None,
+                eligibility=eligibility_mode,
+                diagnostics={},
             )
             self._strip_internal_fields(items)
             payload = {

@@ -164,7 +164,7 @@ An MCP server on its own only adds tools. Paste these rules into `CLAUDE.md`, `A
 
 ```markdown
 ## Project decisions (Agent Memory Bridge)
-- Before starting a task, call `recall` with namespace `project:<this repo's folder name>` and the task as the query. Follow current decisions. Each one includes its reason.
+- Before starting a task, call `recall` with namespace `project:<this repo's folder name>` (lowercase, with hyphens) and the task as the query. Follow current decisions. Each one includes its reason.
 - When I state a decision ("from now on X, because Y"), `recall` the topic first. If nothing conflicts, `store` it right away as `record_type: decision`, `claim: ...`, `reason: ...` with my words as the source. Don't ask. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
 - If it replaces or contradicts a current decision, ask me once, then call `revise` on the old record instead of storing a second one.
 - After a `store` or `revise`, tell me in one line what you saved or replaced.

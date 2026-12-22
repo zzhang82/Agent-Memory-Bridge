@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import pytest
 
 from agent_mem_bridge.cli import main
 from agent_mem_bridge.lifecycle_activation import activate
+from agent_mem_bridge.project_resolution import default_project_namespace
 from agent_mem_bridge.service_lock import ServiceFileLock
 from agent_mem_bridge.triggers import (
     MANAGED_BLOCK_START,
@@ -23,6 +25,7 @@ from agent_mem_bridge.triggers import (
     is_scratch_path,
     render_managed_instruction_block,
     render_trigger_matrix_markdown,
+    resolve_trigger_namespace,
     run_trigger_hook,
     verify_client_triggers,
 )
@@ -548,3 +551,29 @@ def test_reinstall_removes_stop_hooks_left_by_older_installs(tmp_path: Path) -> 
     )
     install_client_triggers("cursor", scope="project", cwd=workspace, home=user_home)
     assert "stop" not in json.loads(cursor_hooks.read_text(encoding="utf-8"))["hooks"]
+
+
+def test_reminders_and_decision_export_use_the_same_default_namespace(tmp_path: Path) -> None:
+    repo = tmp_path / "My_App"
+    (repo / "src").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    for folder in (repo, repo / "src"):
+        assert resolve_trigger_namespace(folder) == "project:my-app"
+        assert default_project_namespace(folder, snapshot_root=tmp_path / "snapshots") == "project:my-app"
+
+
+def test_non_ascii_folder_names_get_separate_namespaces(tmp_path: Path) -> None:
+    names = set()
+    for folder in ("厨房", "客厅"):
+        (tmp_path / folder).mkdir()
+        names.add(resolve_trigger_namespace(tmp_path / folder))
+    assert len(names) == 2 and "project:project" not in names
+
+
+def test_user_wide_rules_do_not_name_one_project(tmp_path: Path) -> None:
+    repo, home = tmp_path / "one-project", tmp_path / "home"
+    repo.mkdir()
+    install_client_triggers("codex", scope="user", cwd=repo, home=home)
+    install_client_triggers("codex", cwd=repo, home=home)
+    assert "one-project" not in (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
+    assert "`project:one-project`" in (repo / "AGENTS.md").read_text(encoding="utf-8")

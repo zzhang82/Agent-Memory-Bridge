@@ -1,5 +1,4 @@
-name: amb-connect
-display_name: AMB Connect
-short_description: Install Agent Memory Bridge, connect it to an agent host and check the connection.
-description: "Use when installing or connecting Agent Memory Bridge (AMB) 0.43.0: the Claude Code plugin, `connect` for Claude Code, Cursor, Codex, Cline or VS Code, stdio or Streamable HTTP for other hosts, the Docker server, tool profiles, trigger reminders, or repairing a client that lists the wrong tools."
-default_prompt: "Pick the path for the host, preview with --dry-run before connect or triggers install, keep the Everyday six tools unless asked, check with connect <client> --check, doctor and verify, then prove a stored decision comes back in a fresh session."
+interface:
+  display_name: "AMB Connect"
+  short_description: "Install, connect and check Agent Memory Bridge"
+  default_prompt: "Use $amb-connect to connect Agent Memory Bridge to this agent and check it."

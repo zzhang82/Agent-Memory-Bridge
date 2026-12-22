@@ -111,7 +111,8 @@ persistent `AGENT_MEMORY_BRIDGE_HOME`.
    AMB stdio runtime. Neither proves the client loaded its config.
 7. If the client already has a running MCP server process, ask the human to
    restart that client, then use its MCP status/tool view to confirm the server
-   registration and its 17-tool public surface.
+   registration and its 13 public tools (17 with
+   `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`).
 
 An optional bridge `config.toml` is not required for this baseline. If its
 default path has no file, `doctor` may warn and the baseline server can still

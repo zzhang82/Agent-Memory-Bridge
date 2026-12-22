@@ -18,8 +18,7 @@ from pathlib import Path
 
 from .namespaces import canonical_namespace
 from .paths import resolve_repository_snapshot_root
-from .project_init import propose_project_namespace
-from .project_resolution import namespace_for_host_adapter, resolve_project_context
+from .project_resolution import default_project_namespace
 from .storage import MemoryStore
 from .structured_record import build_structured_content
 from .triggers import MANAGED_BLOCK_END, MANAGED_BLOCK_START
@@ -216,12 +215,6 @@ def _display_path(path: Path, root: Path) -> str:
         return path.as_posix()
 
 
-def default_decision_namespace(root: Path) -> str:
-    """Use the bound namespace, else ``project:<folder name>`` as the README suggests."""
-    resolved = resolve_project_context(root, snapshot_root=resolve_repository_snapshot_root())
-    return namespace_for_host_adapter(resolved) or propose_project_namespace(root.resolve().name)
-
-
 def _unique_claims(decisions: Iterable[ImportedDecision]) -> list[ImportedDecision]:
     """Keep the first copy of a rule that appears in more than one file (CLAUDE.md and AGENTS.md often match)."""
     seen: set[str] = set()
@@ -269,7 +262,11 @@ def run_import(args: argparse.Namespace) -> int:
         paths = find_source_files(root)
 
     decisions = _unique_claims(decision for path in paths for decision in extract_decisions(path, root))
-    namespace = canonical_namespace(args.namespace) if args.namespace else default_decision_namespace(root)
+    namespace = (
+        canonical_namespace(args.namespace)
+        if args.namespace
+        else default_project_namespace(root, snapshot_root=resolve_repository_snapshot_root())
+    )
 
     selected: list[int] = []
     if args.only:

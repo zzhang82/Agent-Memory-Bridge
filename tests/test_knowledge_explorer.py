@@ -29,7 +29,7 @@ class FakeMemoryStore:
         self.items = items
         self.browse_calls: list[tuple[str, int]] = []
 
-    def browse(self, namespace: str, *, limit: int) -> dict[str, object]:
+    def browse(self, namespace: str, *, limit: int, eligibility: str = "default") -> dict[str, object]:
         self.browse_calls.append((namespace, limit))
         return {"items": self.items[:limit]}
 

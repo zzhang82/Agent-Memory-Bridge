@@ -56,12 +56,14 @@ Do not store it:
 
 ### 1. Resolve the namespace
 
-Use one project namespace. Do not guess it from the folder name.
+Use one namespace per project. Take the first of these that applies:
 
-- In a checkout bound with `project init`: run `agent-memory-bridge project resolve .` and use `namespace` only when `status` is `bound`. It looks like `project:<slug>`.
-- `no_binding`, `ambiguous_binding`, `not_a_repository` and `repository_unavailable` are not namespaces. Binding the repository belongs to `amb-connect`.
-- If the user names a scope, use it: `project:<name>`, `domain:<name>` or `global`.
-- If the project's rules name a namespace, such as `project:<this repo's folder name>`, use that.
+1. The scope the user names: `project:<name>`, `domain:<name>` or `global`.
+2. The namespace that the project's rules or an `[amb-trigger]` reminder names.
+3. `namespace` from `uvx agent-memory-bridge project resolve .`, when `status` is `bound`.
+4. `project:<repository folder name>`, in lowercase with hyphens: `My_App` becomes `project:my-app`. The reminders and the `decisions` commands use the same default.
+
+If `status` is `ambiguous_binding`, tell the user instead of picking one.
 
 Details: [scope_and_namespaces.md](references/scope_and_namespaces.md).
 
@@ -74,7 +76,7 @@ recall(namespace="project:demo-app", query="package manager dependency", kind="m
 - Use the task's nouns, not the whole prompt.
 - Use `browse` only when you have no query yet, and `stats` for counts.
 - Each current decision comes back with its reason. Follow it. When it changes what you do, say so in one line.
-- A replaced decision does not come back, so you do not need to filter it.
+- A replaced decision does not come back from `recall` or `browse`, so you do not need to filter it.
 
 ### 3. Check the code
 
@@ -94,7 +96,7 @@ store(
 )
 ```
 
-- `record_type`, `claim` and `reason` are required.
+- `record_type` and `claim` are required. Write the `reason` the user gave. If they gave none, leave `reason` out. Do not make one up.
 - `applies_to` and `forbids` are optional path globs, separated by `|`. The pull request check reminds a change that touches `applies_to`, and flags a change that adds or edits a file in `forbids`.
 - Write `confidence:` as a bare label, `observed` or `validated`. Extra words after it are rejected.
 - Leave out `ttl_seconds`, `expires_at` and `signal_status`. They are for signals only.
@@ -104,7 +106,7 @@ More shapes: [record_templates.md](references/record_templates.md).
 
 ### 5. Replace a decision with `revise`
 
-When a decision changes, call `revise` with the old record's id and the full new content. The old record stays for history and is no longer recalled.
+When a decision changes, call `revise` with the old record's id, a new title and the full new content. Without a title, the new record keeps the old one's. The old record stays for history and is no longer recalled.
 
 - A second `store` with a different claim creates a parallel record. Use `revise`.
 - Use `annotate` only for a title, tags or provenance. It does not change the content.
@@ -114,7 +116,7 @@ Details: [revision_and_correction.md](references/revision_and_correction.md).
 
 ## Tools
 
-AMB 0.43.0 exposes 13 public MCP tools. Six cover everyday work: `recall`, `browse`, `stats`, `store`, `revise`, `annotate`.
+AMB exposes 13 public MCP tools. Six cover everyday work: `recall`, `browse`, `stats`, `store`, `revise`, `annotate`.
 
 The other seven are for maintenance and coordination:
 
@@ -129,14 +131,14 @@ Full reference: [tool_matrix.md](references/tool_matrix.md). Runs and signals: [
 
 ## Rules files and pull requests
 
-These are CLI commands, not MCP tools. Run them in the repository when the user asks.
+These are CLI commands, not MCP tools. Run them in the repository when the user asks. They need [uv](https://docs.astral.sh/uv/). In a virtualenv install, write `<venv-python> -m agent_mem_bridge` instead of `uvx agent-memory-bridge`.
 
 | Command | What it does |
 |---|---|
-| `agent-memory-bridge scan` | Lists rules in `CLAUDE.md`, `AGENTS.md`, Cursor rules and similar files that no longer match the repository: missing paths, scripts or make targets, the wrong package manager, or two files that disagree. |
-| `agent-memory-bridge decisions import` | Turns rules from those files and ADRs into decisions. It previews first and saves only what the user picks. |
-| `agent-memory-bridge decisions export` | Writes the current decisions to `.amb/decisions.md` to commit. |
-| `agent-memory-bridge decisions check` | Reports changed files that a decision forbids or applies to. The GitHub Action runs the same check on pull requests. |
+| `uvx agent-memory-bridge scan` | Lists rules in `CLAUDE.md`, `AGENTS.md`, Cursor rules and similar files that no longer match the repository: missing paths, scripts or make targets, the wrong package manager, or two files that disagree. |
+| `uvx agent-memory-bridge decisions import` | Turns rules from those files and ADRs into decisions. It previews first and saves only what the user picks. |
+| `uvx agent-memory-bridge decisions export` | Writes the current decisions to `.amb/decisions.md` to commit. |
+| `uvx agent-memory-bridge decisions check --base origin/main` | Reports changed files that a decision forbids or applies to. The GitHub Action runs the same check on pull requests. |
 
 ## Redlines
 

@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 from pathlib import Path
 
 import pytest
 
-from agent_mem_bridge.agent_guidance import DECISION_SHAPE, SKILL_INSTALL_COMMAND, server_instructions, skill_hint
+from agent_mem_bridge.agent_guidance import (
+    DECISION_SHAPE,
+    DEFAULT_NAMESPACE_RULE,
+    SKILL_INSTALL_COMMAND,
+    server_instructions,
+    skill_hint,
+)
+from agent_mem_bridge.cli import _build_parser, main
 from agent_mem_bridge.mcp_boundary import package_version
 from agent_mem_bridge.server import _PUBLIC_TOOL_HANDLERS, _RUN_LEDGER_TOOL_HANDLERS, create_mcp_server
 from agent_mem_bridge.structured_record import parse_structured_content
@@ -43,6 +51,15 @@ def _tools_in(text: str) -> set[str]:
 
 def _ordered_tools(section: str) -> list[str]:
     return re.findall(r"^\d+\.\s+`(\w+)`", section, re.MULTILINE)
+
+
+def test_pinned_versions_in_the_skills_match_the_package() -> None:
+    pin = re.compile(r"(?:==|bridge[@:]|Bridge/v|\bAMB v?|amb-version: )(\d+\.\d+\.\d+)")
+    pins = [
+        (page.name, version) for page in SKILLS.rglob("*") if page.is_file() for version in pin.findall(_read(page))
+    ]
+    assert pins
+    assert [found for found in pins if found[1] != package_version()] == []
 
 
 @pytest.mark.parametrize("skill", [AMB, CONNECT])
@@ -131,7 +148,22 @@ def test_server_instructions_point_to_the_skill() -> None:
     server = create_mcp_server()
     assert server.instructions == server_instructions()
     assert SKILL_INSTALL_COMMAND in server.instructions
-    assert len(server.instructions.split()) <= 90
+    assert DEFAULT_NAMESPACE_RULE in server.instructions
+    assert len(server.instructions.split()) <= 125
+
+
+def test_server_instructions_cover_every_moment() -> None:
+    words = {
+        "session_start": "when a task starts",
+        "prompt_intent": "asks why or reports a bug",
+        "first_write": "before the first file change",
+        "repeated_failure": "after two failed fixes",
+        "subagent_handoff": "subagents",
+        "decision_stated": "states a lasting decision",
+    }
+    assert set(words) == set(TRIGGER_MOMENTS)
+    for moment, phrase in words.items():
+        assert phrase in server_instructions(), moment
 
 
 def test_hooks_reference_covers_every_moment_and_client() -> None:
@@ -150,18 +182,56 @@ def test_skill_links_resolve() -> None:
             assert (page.parent / target.split("#", 1)[0]).exists(), f"{page.relative_to(ROOT)} -> {target}"
 
 
+def _install_skill(root: Path, name: str, version: str | None) -> Path:
+    path = root / ".claude" / "skills" / name / "SKILL.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stated = f"metadata:\n  amb-version: {version}\n" if version else "version: 1.2.0\n"
+    path.write_text(f"---\nname: {name}\n{stated}---\n", encoding="utf-8")
+    return path
+
+
 def test_skill_hint_asks_to_install_or_update(tmp_path: Path) -> None:
     project, home = tmp_path / "project", tmp_path / "home"
     project.mkdir()
     home.mkdir()
-    hint = skill_hint(cwd=project, home=home)
-    assert hint is not None and SKILL_INSTALL_COMMAND in hint
 
-    skill_file = home / ".claude" / "skills" / "amb" / "SKILL.md"
-    skill_file.parent.mkdir(parents=True)
-    skill_file.write_text("---\nname: amb\nversion: 1.2.0\n---\n", encoding="utf-8")
-    hint = skill_hint(cwd=project, home=home)
-    assert hint is not None and "older AMB version" in hint and SKILL_INSTALL_COMMAND in hint
+    def hint() -> str:
+        return skill_hint(cwd=project, home=home) or ""
 
-    skill_file.write_text(_read(AMB / "SKILL.md"), encoding="utf-8")
-    assert skill_hint(cwd=project, home=home) is None
+    assert SKILL_INSTALL_COMMAND in hint()
+
+    old = _install_skill(home, "amb", None)
+    assert str(old) in hint() and hint().endswith("Agent-Memory-Bridge -g --skill amb")
+
+    _install_skill(home, "amb", package_version())
+    assert hint() == ""
+
+    # The command names the skill that is old, not always `amb`.
+    _install_skill(project, "amb-connect", "0.39.0")
+    assert hint().endswith("Agent-Memory-Bridge --skill amb-connect")
+
+
+def test_skill_hint_leaves_a_newer_skill_alone(tmp_path: Path) -> None:
+    _install_skill(tmp_path, "amb", "999.0.0")
+    assert skill_hint(cwd=tmp_path, home=tmp_path / "home") is None
+
+
+def test_an_unreadable_skill_does_not_fail_the_command(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def deny() -> str:
+        raise PermissionError("skills folder")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("agent_mem_bridge.agent_guidance.skill_hint", deny)
+    assert main(["triggers", "install", "cursor"]) == 0
+
+
+def test_documented_commands_parse() -> None:
+    parser = _build_parser()
+    commands: set[str] = set()
+    for page in SKILLS.rglob("*.md"):
+        text = _read(page).replace("\\\n", " ")
+        commands.update(re.findall(r"uvx agent-memory-bridge ([a-z][^`\n#]*)", text))
+    assert len(commands) > 20
+    for command in sorted(commands):
+        concrete = command.replace("<client>", "cursor").replace("<A>", "cursor").replace("<B>", "codex")
+        parser.parse_args(shlex.split(concrete))

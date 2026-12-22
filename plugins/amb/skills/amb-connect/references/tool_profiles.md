@@ -1,6 +1,6 @@
 # Tool profiles
 
-AMB 0.43.0 serves 13 public MCP tools on stdio and Streamable HTTP. The four run ledger tools are off by default. Set `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` in the server's environment to add them, for 17 in all. Stored runs are kept either way.
+AMB serves 13 public MCP tools on stdio and Streamable HTTP. The four run ledger tools are off by default. Set `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` in the server's environment to add them, for 17 in all. Stored runs are kept either way.
 
 A profile is a client-side exposure choice. It does not remove tools from the server, create an ACL, or make a bearer token partial.
 
@@ -22,7 +22,7 @@ Public order:
 12. `extend_signal_lease`
 13. `ack_signal`
 
-Run ledger order, only with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`:
+Run ledger order, only with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`, listed after `export`:
 
 1. `begin_run`
 2. `record_run_event`
@@ -55,7 +55,7 @@ JSON hosts that support an enabled-tools list:
 ```json
 {
   "mcpServers": {
-    "agentMemoryBridge": {
+    "agent-memory-bridge": {
       "command": "<venv-python>",
       "args": ["-m", "agent_mem_bridge"],
       "env": {

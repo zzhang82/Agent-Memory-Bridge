@@ -8,7 +8,7 @@ from typing import Any
 
 from . import repository_snapshot_store as snapshots
 from .namespaces import canonical_namespace
-from .project_init import PROJECT_NAMESPACE_RE
+from .project_init import PROJECT_NAMESPACE_RE, propose_project_namespace
 
 SCHEMA_VERSION = "project.resolution.v1"
 NON_AUTHORITY_INPUTS = (
@@ -145,6 +145,21 @@ def namespace_for_host_adapter(result: Mapping[str, Any]) -> str | None:
     if not isinstance(namespace, str) or PROJECT_NAMESPACE_RE.fullmatch(namespace) is None:
         return None
     return namespace
+
+
+def default_project_namespace(path: Path | str, *, snapshot_root: Path) -> str:
+    """The bound namespace, else ``project:<slug>`` of the repository folder, or of ``path`` outside Git.
+
+    Trigger reminders and the ``decisions`` commands share this, so a decision an agent
+    stores after a reminder is one that ``decisions export`` finds.
+    """
+    result = resolve_project_context(path, snapshot_root=snapshot_root)
+    bound = namespace_for_host_adapter(result)
+    if bound:
+        return bound
+    identity = result.get("repository_identity") or {}
+    folder = Path(identity.get("git_root") or Path(path).expanduser().resolve())
+    return propose_project_namespace(folder.name)
 
 
 def resolution_exit_code(result: Mapping[str, Any]) -> int:

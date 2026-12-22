@@ -1,6 +1,6 @@
 # Local stdio recipe
 
-Use this when the host can launch a local process. For Claude Code, the plugin is simpler: see [SKILL.md](../SKILL.md#claude-code-plugin). For `claude-code`, `cursor`, `codex`, `cline` and `vscode`, preview with `agent-memory-bridge connect <client> --dry-run` before running `agent-memory-bridge connect <client>`. Without `--dry-run` it writes at once; `--yes` is accepted for scripts but is not a confirmation gate. For other hosts, show the generic snippet, confirm the target file, and let the operator apply it.
+Use this when the host can launch a local process. For Claude Code, the plugin is simpler: see [SKILL.md](../SKILL.md#claude-code-plugin). For `claude-code`, `cursor`, `codex`, `cline` and `vscode`, preview with `uvx agent-memory-bridge connect <client> --dry-run` before running `uvx agent-memory-bridge connect <client>`. Without `--dry-run` it writes at once; `--yes` is accepted for scripts but is not a confirmation gate. For other hosts, show the generic snippet, confirm the target file, and let the operator apply it.
 
 ## 1. Install into an isolated virtualenv
 
@@ -36,7 +36,7 @@ An optional config file can live at `~/.config/agent-memory-bridge/config.toml`.
 ```json
 {
   "mcpServers": {
-    "agentMemoryBridge": {
+    "agent-memory-bridge": {
       "command": "<venv-python>",
       "args": ["-m", "agent_mem_bridge"],
       "env": {
@@ -52,6 +52,25 @@ An optional config file can live at `~/.config/agent-memory-bridge/config.toml`.
 No-argument `-m agent_mem_bridge` is stdio. Do not add HTTP flags to this command.
 
 If the host calls the console script directly, the equivalent command is `agent-memory-bridge` with no arguments, using the same environment.
+
+### OpenCode
+
+OpenCode does not read `mcpServers`. Put this in `opencode.json`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "agent-memory-bridge": {
+        "type": "local",
+        "command": ["uvx", "agent-memory-bridge", "serve"]
+      }
+    }
+  }
+}
+```
+
+OpenCode 1.x has no `servers` level: put `agent-memory-bridge` directly under `mcp`.
 
 ## 4. One-command connectors and other hosts
 
@@ -74,7 +93,8 @@ For the five supported clients, preview first with `--dry-run`, then run `connec
 | `codex` | `.codex/config.toml` or `~/.codex/config.toml`, `[mcp_servers.agent-memory-bridge]` | Targeted TOML section merge preserving `[features]` and other tables. Set `AGENT_MEMORY_BRIDGE_HOME` explicitly if the old database is `~/.codex/mem-bridge`. |
 | `cline` | `--scope user` (`$CLINE_MCP_SETTINGS_PATH`, `~/.cline/data/settings/cline_mcp_settings.json`, or VS Code `globalStorage`) or `--config-path` | Sets `disabled: false` and `autoApprove: []`. Rejects project scope without `--config-path`. |
 | `vscode` | `.vscode/mcp.json` (`servers`, `--vscode-format servers`) or Copilot `.mcp.json` / `~/.copilot/mcp-config.json` (`mcpServers`, `--vscode-format copilot`) | Includes `"type": "stdio"`. Rejects relative commands and unexpanded `${workspaceFolder}`. |
-| OpenCode / Claude Desktop / Generic | Manual JSON config using section 3 above | Reload or restart the host after editing. |
+| OpenCode | `opencode.json` or `~/.config/opencode/opencode.json`, `mcp.servers.agent-memory-bridge` | See [OpenCode](#opencode). |
+| Claude Desktop / Generic | Manual JSON config using section 3 above | Reload or restart the host after editing. |
 
 Do not claim a GUI IDE has reloaded its config until `tier3_host_registration_status` is `host_cli_verified` or the reloaded host lists `store` and `recall`.
 
@@ -90,7 +110,7 @@ docker run --rm -i \
   agent-memory-bridge serve --transport stdio
 ```
 
-Keep stdin open. The mount must be a local filesystem, not NFS or CIFS. Prefer the Compose HTTP service in [docker_deployment.md](docker_deployment.md) for a shared remote authority.
+Keep stdin open. The container runs as UID 10001, so on Linux give it the folder first: `sudo chown 10001:10001 /absolute/path/to/bridge-home`. The mount must be a local filesystem, not NFS or CIFS. Prefer the Compose HTTP service in [docker_deployment.md](docker_deployment.md) for a shared remote authority.
 
 ## 6. Hand-off
 

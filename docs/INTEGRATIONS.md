@@ -113,17 +113,21 @@ Clients launch the local stdio subprocess independently using their native confi
 ```json
 {
   "mcp": {
-    "agent-memory-bridge": {
-      "type": "local",
-      "command": ["<venv-python>", "-m", "agent_mem_bridge"],
-      "environment": {
-        "AGENT_MEMORY_BRIDGE_HOME": "/path/to/shared-bridge-home",
-        "AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT": "opencode"
+    "servers": {
+      "agent-memory-bridge": {
+        "type": "local",
+        "command": ["<venv-python>", "-m", "agent_mem_bridge"],
+        "environment": {
+          "AGENT_MEMORY_BRIDGE_HOME": "/path/to/shared-bridge-home",
+          "AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT": "opencode"
+        }
       }
     }
   }
 }
 ```
+
+OpenCode 1.x has no `servers` level: put `agent-memory-bridge` directly under `mcp`.
 
 ### Zero-Install Runner (`uvx`)
 

@@ -20,8 +20,8 @@ Local stdio:
 Remote Streamable HTTP:
 
 ```text
-agent-memory-bridge doctor --url https://amb.example.test/mcp --token-file /private/amb/http-token --json
-agent-memory-bridge verify --url https://amb.example.test/mcp --token-file /private/amb/http-token --json
+uvx agent-memory-bridge doctor --url https://amb.example.test/mcp --token-file /private/amb/http-token --json
+uvx agent-memory-bridge verify --url https://amb.example.test/mcp --token-file /private/amb/http-token --json
 ```
 
 Remote probes are read-only. They must not open a local database when the URL fails. `/healthz` and `/readyz` are only process and readiness checks.
@@ -54,7 +54,7 @@ For `claude-code`, `cursor`, `codex`, `cline`, and `vscode`, run the automated 3
 
 ## Client tool visibility
 
-Restart or reload the host after config edits. In the host, list the `agentMemoryBridge` tools.
+Restart or reload the host after config edits. In the host, list the `agent-memory-bridge` tools.
 
 - Everyday expects `recall`, `browse`, `stats`, `store`, `revise`, `annotate`.
 - Full expects the 13 default tools, or 17 when the server sets `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`.
@@ -93,7 +93,7 @@ The same test works over HTTP when both sessions use the same `/mcp` URL and tok
 | Remote URL fails and a local database answers | Forbidden fallback | Remove the local fallback. Keep `AGENT_MEMORY_BRIDGE_AUTHORITY_URL` and fail closed. |
 | HTTP 401 or token error | Token file mode, wrong file, or header not sent | Mode `0600`, regular file, `Authorization: Bearer`. Do not print the token. |
 | Non-loopback server exits immediately | Missing token or allowlists | Set token file, allowed hosts, and allowed origins. Do not bind wildcard without them. |
-| The agent follows old AMB rules: 17 tools, or asks before storing a stated decision | An `amb` skill from the retired Agent-Memory-Skills repository, or a server older than 0.43 | Remove the old skill and run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb`. `connect` and `triggers install` print the same tip. Upgrade the server too; a local or Docker HTTP server keeps working across the upgrade. |
+| The agent follows old AMB rules: 17 tools, or asks before storing a stated decision | An `amb` skill from the retired Agent-Memory-Skills repository, or a server older than 0.42 | Run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb` over the old skill. Add `-g` if it is in the home folder. With the Claude Code plugin, remove the separate copy instead: `npx skills remove amb`. Upgrade the server too; a local or Docker HTTP server keeps working across the upgrade. |
 | Two clients recall different memories | Different homes or URLs | Point both at one `AGENT_MEMORY_BRIDGE_HOME` or one authority URL. |
 | Need to destroy or unbind data | Operator intent | Stop. Confirm explicitly before `unbind-repo`, restore, or volume deletion. |
 

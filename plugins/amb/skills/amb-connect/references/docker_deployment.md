@@ -1,50 +1,18 @@
 # Docker deployment
 
-Deploy one official AMB 0.43.0 server with Compose. This is a new authority unless the operator explicitly mounts an existing local home. It is not a migration or a license to replace production.
+Deploy one official AMB server with Compose. This is a new authority unless the operator explicitly mounts an existing local home. It is not a migration or a license to replace production.
 
 ## Official shape
 
 The published image is `ghcr.io/zzhang82/agent-memory-bridge:0.43.0`. It runs `agent-memory-bridge serve --transport streamable-http` as UID/GID `10001`, exposes port `8000`, and uses `/readyz` as its health check.
 
-Use the `compose.yml` from the AMB `v0.43.0` tag. The operational contract is:
+Use the `compose.yml` of the same release:
 
-```yaml
-name: agent-memory-bridge
-
-services:
-  amb-mcp:
-    image: ghcr.io/zzhang82/agent-memory-bridge:0.43.0
-    user: "10001:10001"
-    restart: unless-stopped
-    read_only: true
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=64m
-    environment:
-      AGENT_MEMORY_BRIDGE_HOME: /data/agent-memory-bridge
-      AGENT_MEMORY_BRIDGE_OPERATING_PROFILE: hardened-local
-      AGENT_MEMORY_BRIDGE_HTTP_HOST: 0.0.0.0
-      AGENT_MEMORY_BRIDGE_HTTP_PORT: "8000"
-      AGENT_MEMORY_BRIDGE_HTTP_TOKEN_FILE: /run/secrets/amb_http_token
-      AGENT_MEMORY_BRIDGE_HTTP_ALLOWED_HOSTS: ${AMB_ALLOWED_HOSTS:-localhost:8000,127.0.0.1:8000}
-      AGENT_MEMORY_BRIDGE_HTTP_ALLOWED_ORIGINS: ${AMB_ALLOWED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
-    ports:
-      - "127.0.0.1:${AMB_HTTP_PORT:-8000}:8000"
-    volumes:
-      - amb-home:/data/agent-memory-bridge
-    secrets:
-      - amb_http_token
-
-volumes:
-  amb-home:
-
-secrets:
-  amb_http_token:
-    file: ${AMB_HTTP_TOKEN_FILE:?Set AMB_HTTP_TOKEN_FILE to a private host-local bearer file readable by UID 10001}
+```bash
+curl -fsSLO https://raw.githubusercontent.com/zzhang82/Agent-Memory-Bridge/v0.43.0/compose.yml
 ```
+
+It uses a read-only root filesystem, drops all capabilities, keeps the database in the named volume `amb-home`, reads the bearer token from the file in `AMB_HTTP_TOKEN_FILE`, and publishes `127.0.0.1:${AMB_HTTP_PORT:-8000}`.
 
 The process listens on all container interfaces. Compose still publishes `8000` to host loopback only. Token and Host/Origin checks remain required.
 
@@ -57,12 +25,14 @@ umask 077
 install -d -m 0700 /private/amb
 openssl rand -base64 32 > /private/amb/http-token
 chmod 0600 /private/amb/http-token
+install -m 0600 /private/amb/http-token /private/amb/http-token.server
+sudo chown 10001:10001 /private/amb/http-token.server
 ```
 
-The container user is UID `10001`. The file must be readable by that UID and must not grant group or world access. Export the host path only:
+The container runs as UID `10001` and AMB refuses a token file that grants group or world access, so on Linux the server needs its own copy. Keep the first file for the client commands. Export the host path only:
 
 ```bash
-export AMB_HTTP_TOKEN_FILE=/private/amb/http-token
+export AMB_HTTP_TOKEN_FILE=/private/amb/http-token.server
 docker compose -f compose.yml up -d
 ```
 
@@ -93,8 +63,8 @@ Basic MCP does not need the background service. If the operator enables it, run 
 From the host:
 
 ```text
-agent-memory-bridge doctor --url http://127.0.0.1:8000/mcp --token-file /private/amb/http-token --json
-agent-memory-bridge verify --url http://127.0.0.1:8000/mcp --token-file /private/amb/http-token --json
+uvx agent-memory-bridge doctor --url http://127.0.0.1:8000/mcp --token-file /private/amb/http-token --json
+uvx agent-memory-bridge verify --url http://127.0.0.1:8000/mcp --token-file /private/amb/http-token --json
 ```
 
 Then connect clients with [remote_http_recipe.md](remote_http_recipe.md).

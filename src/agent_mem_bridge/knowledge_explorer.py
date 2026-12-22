@@ -8,7 +8,7 @@ from typing import Any
 
 from .namespaces import canonical_namespace
 from .paths import resolve_bridge_db_path
-from .recall_eligibility import direct_lookup_ineligibility_reasons
+from .recall_eligibility import HISTORICAL_RECALL_ELIGIBILITY, direct_lookup_ineligibility_reasons
 from .relation_metadata import parse_content_fields, parse_relation_metadata
 from .repository_snapshot_store import RepositorySnapshotStore
 
@@ -713,7 +713,7 @@ def _read_governed_memories(
     *, memory_store: Any | None, db_path: Path, namespace: str, limit: int
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if memory_store is not None:
-        payload = memory_store.browse(namespace, limit=PRIMARY_SCAN_CEILING)
+        payload = memory_store.browse(namespace, limit=PRIMARY_SCAN_CEILING, eligibility=HISTORICAL_RECALL_ELIGIBILITY)
         browse_items: list[dict[str, Any]] = [item for item in payload.get("items") or [] if isinstance(item, dict)]
         eligible, suppressed = _apply_memory_governance(browse_items, memory_store=memory_store, connection=None)
         return eligible, suppressed
@@ -797,7 +797,7 @@ def _read_relation_targets(
     if not bounded_ids:
         return [], [], set()
     if memory_store is not None:
-        payload = memory_store.browse(namespace, limit=PRIMARY_SCAN_CEILING)
+        payload = memory_store.browse(namespace, limit=PRIMARY_SCAN_CEILING, eligibility=HISTORICAL_RECALL_ELIGIBILITY)
         raw_items = [item for item in payload.get("items") or [] if isinstance(item, dict)]
         found = {str(item.get("id") or "") for item in raw_items if str(item.get("id") or "") in bounded_ids}
         selected = [item for item in raw_items if str(item.get("id") or "") in bounded_ids]

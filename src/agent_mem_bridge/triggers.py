@@ -11,7 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, Literal, Mapping
 
-from .agent_guidance import DECISION_SHAPE
+from .agent_guidance import DECISION_SHAPE, DEFAULT_NAMESPACE_RULE
 from .connectors import (
     SUPPORTED_CONNECTOR_CLIENTS,
     ConnectorScope,
@@ -19,7 +19,7 @@ from .connectors import (
     normalize_connector_client,
 )
 from .paths import resolve_bridge_home, resolve_repository_snapshot_root
-from .project_resolution import namespace_for_host_adapter, resolve_project_context
+from .project_resolution import default_project_namespace
 from .service_lock import ServiceFileLock, ServiceLockConflict
 
 TriggerClient = Literal["claude-code", "cursor", "codex", "cline", "vscode", "opencode"]
@@ -341,15 +341,10 @@ def render_trigger_matrix_markdown(report: Mapping[str, Any]) -> str:
 
 
 def resolve_trigger_namespace(cwd: str | Path | None) -> str:
-    target = Path(cwd or ".").expanduser()
     try:
-        resolved = resolve_project_context(target, snapshot_root=resolve_repository_snapshot_root())
-        bound = namespace_for_host_adapter(resolved)
-        if bound:
-            return bound
+        return default_project_namespace(Path(cwd or "."), snapshot_root=resolve_repository_snapshot_root())
     except (OSError, ValueError, RuntimeError, KeyError, TypeError):
-        pass
-    return "project:<workspace>"
+        return "project:<workspace>"
 
 
 def is_scratch_path(raw_path: str | None) -> bool:
@@ -792,18 +787,20 @@ def _handle_vscode(
     return {}
 
 
-def render_managed_instruction_block(namespace: str = "project:<workspace>") -> str:
+def render_managed_instruction_block(namespace: str | None = None) -> str:
+    """Render the six rules. ``namespace`` is None for user-wide rules, which cover every project."""
+    where = f"`{namespace}`" if namespace else f"the project namespace ({DEFAULT_NAMESPACE_RULE})"
     return "\n".join(
         [
             MANAGED_BLOCK_START,
             "## Agent Memory Bridge (AMB) Trigger Rules",
             "",
             "Consult Agent Memory Bridge at these six workflow moments (one targeted call each, `limit<=5`):",
-            f"1. **Start of a task in this project**: Resolve the namespace with `project resolve .` (or `{namespace}`) and call `recall`.",
+            f"1. **Start of a task in this project**: Call `recall` on {where}.",
             "2. **Why / earlier work / bug or regression prompt**: Call `recall` for related decisions and gotchas before answering or editing.",
             "3. **First file change of the session (when no recall happened yet)**: Call `recall` on the files or module you are changing.",
             "4. **Two failed attempts at the same fix**: Stop and call `recall` for known gotchas before a third attempt.",
-            "5. **Before handing work to a subagent**: Pass the resolved `namespace` and recalled record IDs in the handoff.",
+            "5. **Before handing work to a subagent**: Pass the namespace and recalled record IDs in the handoff.",
             f"6. **The user states a lasting project decision**: `recall` the topic. If nothing current conflicts, `store` it right away as {DECISION_SHAPE}, with the user's words as the source, without asking. If it replaces or contradicts a recalled decision, ask once, then `revise`. After a store or `revise`, tell the user in one line what you saved or replaced. Store a gotcha once you have reproduced and fixed it. Do not store your own guesses.",
             "When a recalled decision changes what you do, name it in one line.",
             MANAGED_BLOCK_END,
@@ -846,7 +843,8 @@ def install_client_triggers(
     normalized = normalize_trigger_client(client)
     resolved_cwd = (cwd or Path.cwd()).expanduser().resolve()
     resolved_home = (home or Path.home()).expanduser().resolve()
-    namespace = resolve_trigger_namespace(resolved_cwd)
+    # User-wide rules files cover every project, so they must not name this one.
+    namespace = resolve_trigger_namespace(resolved_cwd) if scope == "project" else None
     cmd_str = _hook_command_string(python_path, normalized)
     files_written: list[str] = []
     warnings: list[str] = []
