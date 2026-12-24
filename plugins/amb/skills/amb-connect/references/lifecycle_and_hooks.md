@@ -45,7 +45,7 @@ Every reminder, hook and managed rule file says the same thing as the `amb` skil
 
 Older AMB versions installed a stop hook that asked the agent to list candidates at the end of work. `triggers install` now removes it, because decisions are stored when the user states them.
 
-Prove a wiring with `uvx agent-memory-bridge triggers test <client>`, then a fresh live session: start a session in the project, make one change, and check that the reminder reached the agent.
+Prove a wiring with `uvx agent-memory-bridge triggers test <client>`, which fails when nothing is installed, then a fresh live session: start a session in the project, make one change, and check that the reminder reached the agent.
 
 ## Reminder rules
 

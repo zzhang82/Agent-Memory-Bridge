@@ -76,7 +76,13 @@ def test_vendor_hook_payloads_into_core_lifecycle_hook_stay_ignored() -> None:
 
 @pytest.mark.parametrize("client", SUPPORTED_TRIGGER_CLIENTS)
 def test_all_five_clients_pass_trigger_self_test_and_leak_no_private_namespaces(tmp_path: Path, client: str) -> None:
-    result = verify_client_triggers(client, bridge_home=tmp_path / "amb-home")
+    paths = {"cwd": tmp_path / "repo", "home": tmp_path / "home"}
+    missing = verify_client_triggers(client, **paths)
+    assert missing["ok"] is False
+    assert f"run `triggers install {client}`" in missing["checks"][-1]["error"]
+
+    install_client_triggers(client, **paths)
+    result = verify_client_triggers(client, bridge_home=tmp_path / "amb-home", **paths)
     assert result["ok"] is True, json.dumps(result, indent=2)
     serialized = json.dumps(result)
     assert "cole-" not in serialized
@@ -291,14 +297,15 @@ def test_cli_triggers_and_trigger_hook_entrypoints(
     matrix_out = json.loads(capsys.readouterr().out)
     assert matrix_out["cell_count"] == 36
 
-    assert main(["triggers", "test", "claude-code", "--json"]) == 0
-    test_out = json.loads(capsys.readouterr().out)
-    assert test_out["ok"] is True
-
-    assert main(["triggers", "test", "claude-code", "--scope", "user", "--json"]) == 0
-    user_scope_out = json.loads(capsys.readouterr().out)
-    assert user_scope_out["ok"] is True
-    assert user_scope_out["client"] == "claude-code"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    for scope in ("project", "user"):
+        assert main(["triggers", "test", "claude-code", "--scope", scope]) == 1
+        assert "ok=false\nfailed=installed_command no AMB triggers in" in capsys.readouterr().out
+        assert main(["triggers", "install", "claude-code", "--scope", scope]) == 0
+        capsys.readouterr()
+        assert main(["triggers", "test", "claude-code", "--scope", scope, "--json"]) == 0
+        assert json.loads(capsys.readouterr().out)["ok"] is True
 
     monkeypatch.setattr(
         "sys.stdin",

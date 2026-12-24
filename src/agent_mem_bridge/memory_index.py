@@ -69,6 +69,7 @@ def compile_memory_index(
         f"# Memory Index: `{target_namespace}`",
         "",
         "Compact table of contents for session start. Use targeted `recall` for full details.",
+        "It does not check whether what a record depends on still holds; `memory audit` does.",
         "",
     ]
 
@@ -147,6 +148,7 @@ def write_memory_index(content: str, out_path: Path) -> Path:
     resolved = out_path.resolve()
     resolved.parent.mkdir(parents=True, exist_ok=True)
     temp_path = resolved.with_name(f"{resolved.name}.tmp")
+    temp_path.touch(mode=0o600)
     temp_path.write_text(content, encoding="utf-8")
     temp_path.replace(resolved)
     return resolved

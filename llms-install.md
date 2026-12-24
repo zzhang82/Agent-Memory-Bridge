@@ -52,7 +52,7 @@ Current package/source version is `0.44.0`. Install the release package with:
 
 For development or audit work against an exact checkout, use
 `<venv-python> -m pip install -e .` instead. Published source releases remain
-listed in GitHub Releases; the published v0.30.0 source archive is
+listed in GitHub Releases; an older one is the v0.30.0 source archive,
 `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`.
 The historical `v0.27.0` release-install archive was
 `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.27.0.zip`.

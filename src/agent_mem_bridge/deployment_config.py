@@ -117,12 +117,17 @@ class HttpTransportConfig:
         _validate_allowed_hosts(self.allowed_hosts)
         _validate_allowed_origins(self.allowed_origins)
         if not self.is_loopback:
-            if not self.is_authenticated:
-                raise ValueError("non-loopback HTTP bind requires a bearer token file or gateway config")
-            if not self.allowed_hosts:
-                raise ValueError("non-loopback HTTP bind requires explicit allowed hosts")
-            if not self.allowed_origins:
-                raise ValueError("non-loopback HTTP bind requires explicit allowed origins")
+            missing = [
+                option
+                for option, present in (
+                    ("--token-file or --gateway-config", self.is_authenticated),
+                    ("--allowed-host", self.allowed_hosts),
+                    ("--allowed-origin", self.allowed_origins),
+                )
+                if not present
+            ]
+            if missing:
+                raise ValueError(f"listening on {self.host} also needs {', '.join(missing)}")
         if self.gateway_config_file is not None and self.gateway_config_file.is_file():
             validate_secure_config_file(self.gateway_config_file)
 

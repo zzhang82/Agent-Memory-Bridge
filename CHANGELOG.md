@@ -10,6 +10,16 @@ This document records the durable capability milestones in Agent Memory Bridge (
 
 ## Unreleased
 
+- **Changed:** a Git worktree uses the namespace of its main checkout, so decisions saved in one are found in the other (#158).
+- **Changed:** in a repository without a `project init` binding, the `memory` commands, `compile-index`, `audit-logs` and `first-run` read `project:<repository folder name>`, where agents store decisions. They used to read `project:demo` and find nothing.
+- **Changed:** `triggers test <client>` fails and names the missing file when no triggers are installed. It used to say `ok=true` (#122).
+- The README shows how to see and undo a saved record. `memory forget <id> --dry-run` lists what else would be deleted or marked, and changes nothing. `first-run` prints the home folder and the database path, and says that it stores no memory (#121).
+- `memory show <id> --url` names the record that replaced an old one instead of `record not found` (#119).
+- [Comparison](docs/COMPARISON.md) and the README cover Trail-Code and Claude Code's own memory (#120).
+- `memory audit` no longer proposes to revise a replaced record. `memory list --include-superseded` names the successor (#122).
+- `serve` says which HTTP option is missing, `doctor --url` says when the token is missing or rejected, and `connect` names the file to add to `.gitignore` when it writes a token (#122).
+- `compile-index` writes a private file, prints one line when it cannot write, and says when a namespace has no records (#122).
+- Help texts use the command name instead of `__main__.py` (#123).
 - OpenCode reminders now reach the agent (#124). OpenCode sends a request for the session title before the agent's first request, and the title model took the session rules and the prompt notes. They now travel with the user's message, which only the agent's requests carry. The plugin was run in OpenCode 1.19.6 and 1.1.4 with a scripted model. Run `triggers install opencode` again to replace an installed plugin; `triggers test opencode` now reports one that is out of date.
 - In OpenCode, tools that throw (a missing file, a failed edit) count toward the two-failure reminder, denied tools do not, a folder outside Git uses its own namespace instead of `project:project-e3b0c442`, and a hook command that exits early no longer ends the session.
 - The OpenCode plugin starts the hook only for file writes, shell commands and AMB reads, so other tools run without that delay.

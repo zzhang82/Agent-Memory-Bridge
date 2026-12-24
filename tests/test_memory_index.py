@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
+from agent_mem_bridge.cli import main
 from agent_mem_bridge.memory_cli import run_compile_index
 from agent_mem_bridge.memory_index import (
     MAX_INDEX_BYTES,
@@ -217,6 +219,21 @@ def test_compile_memory_index_write_to_file(tmp_path: Path) -> None:
     assert written == out_file.resolve()
     assert out_file.is_file()
     assert out_file.read_text(encoding="utf-8") == content
+    if os.name == "posix":
+        assert out_file.stat().st_mode & 0o777 == 0o600
+
+
+def test_compile_index_reports_empty_namespace_and_unwritable_path(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(tmp_path))
+    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_DB_PATH", str(tmp_path / "bridge.db"))
+    MemoryStore(tmp_path / "bridge.db", log_dir=tmp_path / "logs")
+    blocker = tmp_path / "file"
+    blocker.write_text("", encoding="utf-8")
+
+    assert main(["compile-index", "--namespace", "project:nope", "--out", str(blocker / "index.md")]) == 1
+    err = capsys.readouterr().err
+    assert "no records in project:nope" in err
+    assert "cannot write" in err
 
 
 def test_compile_index_cli_runner_and_fail_open(tmp_path: Path, monkeypatch, capsys) -> None:

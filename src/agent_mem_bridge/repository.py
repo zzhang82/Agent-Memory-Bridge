@@ -561,6 +561,17 @@ def forget_entry(store: Any, memory_id: str) -> dict[str, Any]:
     }
 
 
+def preview_forget(conn: sqlite3.Connection, memory_id: str) -> dict[str, list[str]]:
+    """The other records that ``forget`` would delete or mark as degraded, without changing any."""
+
+    deletion_order = _indexed_derivation_closure(conn, root_id=memory_id)
+    retained = _indexed_retained_degradation_updates(conn, deleted_ids=set(deletion_order), root_forget_id=memory_id)
+    return {
+        "cascade_deleted_ids": deletion_order[1:],
+        "retained_dependent_ids": [retained_id for retained_id, _ in retained],
+    }
+
+
 def delete_entry_in_transaction(
     conn: sqlite3.Connection,
     *,

@@ -11,6 +11,9 @@ production clients. Rehearse on an isolated copy first; see
 
 ## Local HTTP first
 
+If you installed into a virtual environment, use `<venv-python> -m agent_mem_bridge` in place of
+`agent-memory-bridge` in the commands on this page, or `uvx agent-memory-bridge`.
+
 ```sh
 agent-memory-bridge serve --transport streamable-http
 agent-memory-bridge doctor --url http://127.0.0.1:8000/mcp --json

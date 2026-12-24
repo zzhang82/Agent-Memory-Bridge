@@ -23,4 +23,4 @@ agent-memory-bridge compile-index --out MEMORY-INDEX.md
    The index compiler is a local CLI utility (`compile-index` and `memory compile-index`). It does not add an MCP tool or change the MCP tool-schema digest.
 
 5. **Complements Targeted Recall**:
-   The index provides an overview of knowledge boundaries (solving "unknown unknowns"). When an agent encounters a specific task, it uses targeted `recall` to retrieve full context and relations.
+   The index does not check whether the files and records that a decision depends on still hold; `memory audit` does. The index provides an overview of knowledge boundaries (solving "unknown unknowns"). When an agent encounters a specific task, it uses targeted `recall` to retrieve full context and relations.

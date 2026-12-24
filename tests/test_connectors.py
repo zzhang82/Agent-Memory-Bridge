@@ -525,7 +525,9 @@ def test_project_token_file_is_refused_unless_allowed_and_dry_run_redacts(
     assert preview["ok"] is True
     assert "super-secret-token" not in preview["preview"]
     assert "<REDACTED>" in preview["preview"]
-    assert any("project-scoped" in warning for warning in preview["warnings"])
+    assert ["would be written" in warning and "`.cursor/mcp.json`" in warning for warning in preview["warnings"]] == [
+        True
+    ]
 
     user_home = tmp_path / "home"
     user_home.mkdir()
@@ -623,3 +625,10 @@ def test_build_server_entry_rejects_uv_cache_python_when_uvx_is_missing(
     _fake_uvx_run(tmp_path, monkeypatch, with_uvx=False)
     with pytest.raises(ValueError, match="temporary uvx environment"):
         build_server_entry("cursor", bridge_home=tmp_path / "home")
+
+
+def test_connect_report_does_not_call_a_custom_path_project_scope(tmp_path: Path, capsys) -> None:
+    from agent_mem_bridge.cli import main
+
+    assert main(["connect", "cline", "--config-path", str(tmp_path / "cline.json"), "--dry-run"]) == 0
+    assert "- Scope: `custom`" in capsys.readouterr().out

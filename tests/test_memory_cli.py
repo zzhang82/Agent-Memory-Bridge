@@ -133,12 +133,12 @@ def test_memory_list_hides_superseded_records_until_requested(tmp_path: Path, mo
     assert restored["superseded"] is True
     assert restored["superseded_by"] == [successor_id]
     rendered = render_memory_list(report)
-    assert "[superseded] Deploy to EC2 instances" in rendered
+    assert f"[superseded by {successor_id}] Deploy to EC2 instances" in rendered
 
     assert main(["memory", "list", "--namespace", "project:supersede-list", "--include-superseded"]) == 0
     included = capsys.readouterr().out
     assert original["id"] in included
-    assert "[superseded]" in included
+    assert f"[superseded by {successor_id}]" in included
 
 
 def test_compile_index_help_states_minimum_ceilings(capsys) -> None:
@@ -652,6 +652,15 @@ def test_remote_memory_cli_operations_over_http(tmp_path: Path, monkeypatch, cap
             assert succ_id in listed_ids
             assert rec_id not in listed_ids
 
+            # A replaced record names its successor instead of reading as unknown.
+            remote = ["--url", url, "--token-file", str(token_file), "--namespace", "project:remote-test"]
+            assert main(["memory", "show", rec_id, *remote]) == 1
+            assert f"{rec_id} was replaced by {succ_id}" in capsys.readouterr().err
+            assert main(["memory", "show", rec_id, *remote, "--json"]) == 1
+            assert json.loads(capsys.readouterr().out)["superseded_by"] == [succ_id]
+            assert main(["memory", "forget", succ_id, "--dry-run", *remote[:4]]) == 2
+            assert "local database" in capsys.readouterr().err
+
             # 7. Remote forget
             assert (
                 main(
@@ -704,3 +713,49 @@ def test_remote_memory_cli_errors(capsys) -> None:
     # Unreachable port
     assert main(["memory", "list", "--url", "http://127.0.0.1:1/mcp"]) == 1
     assert "remote list failed" in capsys.readouterr().err
+
+
+def test_memory_forget_dry_run_names_what_would_change(tmp_path: Path, monkeypatch, capsys) -> None:
+    store = _init_store(tmp_path, monkeypatch)
+    base = store.store(
+        namespace="project:dry", kind="memory", content="record_type: decision\nclaim: Use pnpm.\nreason: lockfile"
+    )["id"]
+    dependent = store.store(
+        namespace="project:dry",
+        kind="memory",
+        content=f"record_type: decision\nclaim: Cache the pnpm store.\nreason: speed\ndepends_on: {base}",
+    )["id"]
+
+    assert main(["memory", "forget", base, "--dry-run"]) == 0
+    text = capsys.readouterr().out
+    assert f"Would forget memory {base}: Use pnpm." in text
+    assert dependent in text
+    assert main(["memory", "forget", base, "--dry-run", "--json"]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert store.stats("project:dry")["total_count"] == 2
+
+    assert main(["memory", "forget", base, "--yes", "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    for key in ("cascade_deleted_ids", "retained_dependent_ids"):
+        assert preview[key] == result[key]
+    assert result["retained_dependent_ids"] == [dependent]
+
+
+def test_memory_commands_read_the_namespace_agents_store_in(tmp_path: Path, monkeypatch, capsys) -> None:
+    from agent_mem_bridge.triggers import resolve_trigger_namespace
+
+    store = _init_store(tmp_path, monkeypatch)
+    project = tmp_path / "My_App"
+    project.mkdir()
+    monkeypatch.chdir(project)
+    record = store.store(namespace=resolve_trigger_namespace(project), kind="memory", content="Use pnpm.")
+
+    assert main(["memory", "list"]) == 0
+    assert "Memories in project:my-app" in (listed := capsys.readouterr().out)
+    assert record["id"] in listed
+
+
+def test_help_uses_the_command_name(capsys) -> None:
+    with pytest.raises(SystemExit):
+        main(["memory", "--help"])
+    assert capsys.readouterr().out.startswith("usage: agent-memory-bridge memory")

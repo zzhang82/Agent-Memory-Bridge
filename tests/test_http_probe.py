@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -73,3 +75,32 @@ def test_unavailable_endpoint_is_non_pass_and_does_not_create_home(tmp_path: Pat
     assert all(check["status"] == "fail" for check in report["checks"])
     assert report["local_fallback"] is False
     assert not bridge_home.exists()
+
+
+@pytest.mark.parametrize("with_token", [False, True])
+def test_probe_names_a_missing_or_rejected_token(tmp_path: Path, with_token: bool) -> None:
+    class Unauthorized(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.send_response(401)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        do_GET = do_POST
+
+        def log_message(self, *args: object) -> None:
+            return
+
+    token_file = tmp_path / "token"
+    token_file.write_text("wrong-token\n", encoding="utf-8")
+    token_file.chmod(0o600)
+    server = HTTPServer(("127.0.0.1", 0), Unauthorized)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/mcp"
+        report = asyncio.run(run_http_probe(url, token_file=token_file if with_token else None))
+    finally:
+        server.shutdown()
+        server.server_close()
+    check = next(check for check in report["checks"] if check["name"] == "http_authentication")
+    assert ("rejected" if with_token else "needs a token") in check["detail"]
+    assert "wrong-token" not in json.dumps(report)

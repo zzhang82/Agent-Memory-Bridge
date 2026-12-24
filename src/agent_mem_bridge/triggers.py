@@ -948,19 +948,7 @@ def install_client_triggers(
     else:
         # normalized == "cline"
         block = render_managed_instruction_block(namespace)
-        targets = (
-            [
-                resolved_cwd / ".clinerules" / "amb-triggers.md",
-                resolved_cwd / ".cline" / "rules" / "amb-triggers.md",
-            ]
-            if scope == "project"
-            else [
-                resolved_home / "Documents" / "Cline" / "Rules" / "amb-triggers.md",
-                resolved_home / ".cline" / "rules" / "amb-triggers.md",
-                resolved_home / "Cline" / "Rules" / "amb-triggers.md",
-            ]
-        )
-        for target in targets:
+        for target in _cline_rule_paths(scope=scope, cwd=resolved_cwd, home=resolved_home):
             rendered = _upsert_managed_block(target, block)
             if not dry_run:
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -1308,6 +1296,16 @@ export default AmbTriggersPlugin;
 """
 
 
+def _cline_rule_paths(*, scope: ConnectorScope, cwd: Path, home: Path) -> list[Path]:
+    if scope == "project":
+        return [cwd / ".clinerules" / "amb-triggers.md", cwd / ".cline" / "rules" / "amb-triggers.md"]
+    return [
+        home / "Documents" / "Cline" / "Rules" / "amb-triggers.md",
+        home / ".cline" / "rules" / "amb-triggers.md",
+        home / "Cline" / "Rules" / "amb-triggers.md",
+    ]
+
+
 def _installed_hook_config_path(
     client: TriggerClient,
     *,
@@ -1414,6 +1412,14 @@ def _split_hook_command(command: str) -> list[str]:
     return tokens
 
 
+def _not_installed_check(client: TriggerClient, scope: ConnectorScope, expected: Path) -> dict[str, Any]:
+    user = " --scope user" if scope == "user" else ""
+    error = f"no AMB triggers in {expected}; run `triggers install {client}{user}`"
+    if client == "claude-code":
+        error += " (the Claude Code plugin brings its own hooks, which this command does not test)"
+    return {"moment": "installed_command", "installed": False, "ok": False, "error": error}
+
+
 def _verify_installed_hook_command(
     client: TriggerClient,
     *,
@@ -1422,15 +1428,16 @@ def _verify_installed_hook_command(
     home: Path,
     temp_home: Path,
 ) -> dict[str, Any]:
-    installed_cmds = _installed_trigger_commands(client, scope=scope, cwd=cwd, home=home)
-    commands = installed_cmds or [_hook_command_string(None, client)]
+    config_path = _installed_hook_config_path(client, scope=scope, cwd=cwd, home=home)
+    assert config_path is not None  # only Cline has none, and it is checked by its rule files
+    commands = _installed_trigger_commands(client, scope=scope, cwd=cwd, home=home)
+    if not commands:
+        return _not_installed_check(client, scope, config_path)
     payload = json.dumps(_session_start_hook_payload(client))
     env = {**os.environ, "AGENT_MEMORY_BRIDGE_HOME": str(temp_home)}
     failures: list[str] = []
-    if client == "opencode" and installed_cmds:
-        plugin = _installed_hook_config_path(client, scope=scope, cwd=cwd, home=home)
-        if plugin and plugin.read_text(encoding="utf-8") != _render_opencode_plugin_js(installed_cmds[0]):
-            failures.append(f"{plugin}: written by another AMB version; run `triggers install opencode` again")
+    if client == "opencode" and config_path.read_text(encoding="utf-8") != _render_opencode_plugin_js(commands[0]):
+        failures.append(f"{config_path}: written by another AMB version; run `triggers install opencode` again")
     checked_command = commands[-1]
     for command in commands:
         try:
@@ -1466,7 +1473,7 @@ def _verify_installed_hook_command(
     item: dict[str, Any] = {
         "moment": "installed_command",
         "command": checked_command,
-        "installed": bool(installed_cmds),
+        "installed": True,
         "ok": not failures,
     }
     if failures:
@@ -1495,9 +1502,12 @@ def verify_client_triggers(
             block = render_managed_instruction_block("project:demo")
             ok = MANAGED_BLOCK_START in block and "six workflow moments" in block
             checks.append({"moment": "instruction_block", "support": "instruction_rule", "ok": ok})
+            rule_paths = _cline_rule_paths(scope=scope, cwd=resolved_cwd, home=resolved_home)
+            if not any(path.is_file() for path in rule_paths):
+                checks.append(_not_installed_check(normalized, scope, rule_paths[0]))
             return {
                 "schema": TRIGGER_TEST_SCHEMA,
-                "ok": ok,
+                "ok": all(bool(item["ok"]) for item in checks),
                 "client": normalized,
                 "checks": checks,
             }

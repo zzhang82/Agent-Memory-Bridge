@@ -2,7 +2,7 @@
 
 This document compares **decision categories**, not benchmark scores or vendor rankings. Agent Memory Bridge (AMB), broad memory layers, packaged coding-agent memory, managed Context Graph platforms, temporal graph frameworks, and memory operating systems can all be described as “agent memory,” but they make materially different choices about authority, deployment, context construction, automation, and review.
 
-**Externally reviewed:** 2026-11-13. External product facts below are limited to the primary sources listed in [Sources reviewed](#sources-reviewed). Product capabilities and release information can change after that review date.
+**Externally reviewed:** 2026-11-13; Claude Code and Trail-Code on 2026-12-24. External product facts below are limited to the primary sources listed in [Sources reviewed](#sources-reviewed). Product capabilities and release information can change after that review date.
 
 > **Comparison discipline:** a documented feature is not proof of feature parity, production fitness, adoption, security certification, or superior outcomes. Architectural fit is an interpretation stated as such; it is not a vendor ranking.
 
@@ -26,6 +26,8 @@ The entries below are intentionally adjacent but **not treated as interchangeabl
 | **MemOS** | A memory operating-system project with unified memory APIs, MemCubes, multiple memory representations, scheduling, cloud/self-hosted paths, and agent plugins. [5] [6] | Broader memory-system architecture with cloud, self-hosted, and local-plugin routes. [5] [6] | Consider when a team wants a wider memory operating system, including memory modules and plugin ecosystem, rather than a narrow engineering-memory bridge. |
 | **basic-memory** | Local Markdown files connected over MCP to Claude, Codex, and Cursor, with a Claude Code plugin. [7] [8] | File-based memory that the agent searches and writes into during a session. [7] [8] | Consider when plain Markdown files in the project, read and written by the agent over MCP, are the desired record. |
 | **Letta Code** | Letta's coding harness, where memory is MemFS, a git-backed memory filesystem updated by background "dreaming" subagents. [9] [10] | Agent-managed memory with an optional review step that does not ask for approval. [10] | Consider when a git-backed memory filesystem maintained by background agents fits the workflow. |
+| **Claude Code memory** | Built in. `CLAUDE.md` or `AGENTS.md` files that you write, plus auto memory: notes that Claude writes for itself. [14] | Loaded into each session as context, "not enforced configuration". Auto memory is local files, one folder per repository. [14] | Keep it for build and test instructions and personal preferences. It is enough when you use only Claude Code and rarely change decisions. |
+| **Trail-Code** | A code map, plus learnings: Markdown files in `.trail/learnings/` that say what was decided, what was ruled out and what to watch for. [16] | Files committed with the code and shared through Git, with no server. `trail check` compares a branch with the learnings. [16] | Choose when a team wants learnings reviewed in pull requests and a map of the code in the same tool. |
 
 ## The Decision Dimensions That Matter
 
@@ -85,6 +87,24 @@ Letta Code is Letta's coding harness in the `letta-ai/letta` repository. [9] Its
 
 **Architectural-fit interpretation.** Letta Code fits when background agents should maintain a git-tracked memory filesystem on their own. AMB does not run background memory updates, and a change to durable memory stays an explicit, reviewed action.
 
+### Claude Code memory: CLAUDE.md, auto memory and Projects
+
+Claude Code has two mechanisms, and both load at the start of a session. You write `CLAUDE.md` files. Claude writes auto memory: "notes Claude writes itself based on your corrections and preferences." Auto memory is on by default in local sessions and is stored per repository under `~/.claude/projects/<project>/memory/`. The first 200 lines or 25KB of its `MEMORY.md` index load at the start. Claude Code also reads `AGENTS.md` when there is no `CLAUDE.md`. [14]
+
+When a rule changes, you or Claude edit the file. The docs say that "if two instructions contradict each other, Claude may pick one arbitrarily", and `/doctor prompt-audit` looks for outdated and conflicting instructions when you run it. [14] One user reports that a session left open keeps the old version of a memory file after another session changed it. [15]
+
+The redesigned Projects, in beta, add a memory that a project's threads share: "Every thread now adds to and draws from a shared memory." The announcement does not say what happens to an entry that is replaced. [18]
+
+**Architectural-fit interpretation.** Claude Code's own memory needs no setup and is the right place for instructions and preferences. AMB adds two things for decisions that change: a replaced decision stays in the history but is no longer recalled, and Cursor, Codex and other clients read the same store. AMB does not read, write or replace Claude Code's memory. AMB's `scan` and `/doctor prompt-audit` overlap: both look for instructions that no longer match the project.
+
+### Trail-Code: a code map and learnings in the repository
+
+Trail-Code, formerly Graft, builds a map of the code and keeps learnings next to it. A learning is a Markdown file in `.trail/learnings/`, committed and reviewed like any other change. The agent brings in the learnings that touch the code at hand and "saves one when you ask". `trail check` compares a branch with the learnings, and the agent is told to run it before it commits, pushes or opens a pull request. Personal learnings stay in `~/.trail`. [16]
+
+It also handles changed decisions. `trail note --replaces <file>` "supersedes an old one": the old file stays as the record. [17] In its [source](https://github.com/trailhq/Trail-Code/blob/main/src/notes/learning-fields.ts), recall and `trail check` read only the newest one. A learning about code that no longer exists is marked as possibly stale. [17]
+
+**Architectural-fit interpretation.** This is the project closest to AMB, and the two agree on the main point: a replaced decision should leave recall and stay in the history. They differ in where decisions live and when they are saved. Trail-Code keeps them as files in each repository, so a team shares and reviews them through Git, and adds a code map. AMB keeps them in one local store that covers all your projects. The agent saves a decision when you state one, and asks only if it conflicts with a saved one. To share AMB decisions with a team, you commit an export, `.amb/decisions.md`, which the GitHub Action checks on each pull request. AMB has no code map.
+
 ### Cursor Memories (removed in 2.1.x)
 
 Cursor previously shipped a built-in Memories feature. Per a Cursor staff forum reply, that feature "was intentionally removed starting from version 2.1.x," and users were directed to "Export memories" into Rules or to downgrade to 2.0.77. [13] This comparison records that removal; it does not describe a current Cursor memory product.
@@ -104,6 +124,10 @@ Choose **MemOS** when the principal need is a broader memory operating system wi
 Choose **basic-memory** when the principal need is local Markdown files the agent searches and writes over MCP, including session-start briefings from its Claude Code plugin. [7] [8]
 
 Choose **Letta Code** when the principal need is a coding harness whose memory is a git-backed filesystem updated by background subagents. [9] [10]
+
+Choose **Claude Code's own memory** when Claude Code is the only agent you use, and its notes and your `CLAUDE.md` rarely contradict each other. [14]
+
+Choose **Trail-Code** when a team wants learnings as reviewed files in the repository, shared through Git, together with a code map. [16]
 
 ## AMB’s Deliberate Boundaries
 
@@ -128,6 +152,11 @@ These boundaries should remain visible when comparing AMB with products that int
 | [Mem0 README][11] | Single-pass ADD-only extraction where memories accumulate and nothing is overwritten. | 2026-11-13 |
 | [Graphiti README][12] | Fact validity windows and invalidation of old facts instead of deletion. | 2026-11-13 |
 | [Cursor forum: Memories removal][13] | Staff reply that built-in Memories was removed starting in version 2.1.x. | 2026-11-13 |
+| [Claude Code memory documentation][14] | CLAUDE.md, AGENTS.md, auto memory and `/doctor prompt-audit`. | 2026-12-24 |
+| [Claude Code issue 109125][15] | One user's report of a session that keeps an old memory file. Not a product fact. | 2026-12-24 |
+| [Trail-Code README][16] | Code map, learnings, sharing through Git and `trail check`, at version 0.32.0. | 2026-12-24 |
+| [Trail-Code changelog][17] | `--replaces` in 0.24.0 and the mark for stale learnings in 0.30.0. | 2026-12-24 |
+| [Anthropic: Projects redesigned][18] | Shared memory between a project's threads, in beta. | 2026-12-24 |
 
 [1]: https://docs.mem0.ai/introduction "Mem0 Documentation — Build with Mem0"
 [2]: https://mem0.ai/openmemory "OpenMemory — Mem0"
@@ -142,3 +171,8 @@ These boundaries should remain visible when comparing AMB with products that int
 [11]: https://github.com/mem0ai/mem0/blob/main/README.md "Mem0 — README"
 [12]: https://github.com/getzep/graphiti/blob/main/README.md "Graphiti — README"
 [13]: https://forum.cursor.com/t/are-my-memories-gone/144057 "Cursor forum — Are my memories gone?"
+[14]: https://code.claude.com/docs/en/memory "Claude Code — How Claude remembers your project"
+[15]: https://github.com/anthropics/claude-code/issues/109125 "Claude Code — issue 109125"
+[16]: https://github.com/trailhq/Trail-Code/blob/main/README.md "Trail-Code — README"
+[17]: https://github.com/trailhq/Trail-Code/blob/main/CHANGELOG.md "Trail-Code — Changelog"
+[18]: https://claude.com/resources/articles/projects-redesigned "Anthropic — Projects redesigned"

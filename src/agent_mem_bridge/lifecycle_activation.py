@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .activation_policy import POLICY_SOURCE, classify_task_need
+from .filesystem_safety import ensure_private_directory
 from .paths import (
     resolve_bridge_db_path,
     resolve_bridge_home,
@@ -495,7 +496,7 @@ def _scope_block_context(status: str) -> str:
 def _append_evidence(observation: ActivationObservation) -> None:
     path = activation_evidence_path()
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        ensure_private_directory(path.parent, tighten_existing=True)
         record = observation.evidence_record(recorded_at=datetime.now(UTC).isoformat())
         line = (json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
         fd = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)

@@ -30,6 +30,7 @@ from .knowledge_explorer import (
     render_explorer_technical_markdown,
 )
 from .memory_cli import (
+    resolve_default_namespace,
     run_compile_index,
     run_log_audit,
     run_memory_audit,
@@ -53,7 +54,7 @@ from .project_init import (
     render_project_init_preview,
     render_project_init_success,
 )
-from .project_resolution import namespace_for_host_adapter, resolution_exit_code, resolve_project_context
+from .project_resolution import resolution_exit_code, resolve_project_context
 from .repository_bootstrap import compile_repository_snapshot, render_snapshot_markdown
 from .repository_snapshot_store import RepositorySnapshotStore
 from .review_queue import build_review_queue_report, render_review_queue_markdown
@@ -90,8 +91,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             try:
                 run_http_server(config_from_namespace(namespace))
-            except (OSError, ValueError):
-                print("agent-memory-bridge: HTTP configuration or authority startup failed", file=sys.stderr)
+            except (OSError, ValueError) as exc:
+                print(f"agent-memory-bridge: HTTP server did not start: {exc}", file=sys.stderr)
                 return 2
             return 0
         if any(
@@ -232,8 +233,88 @@ def _run_lifecycle_hook(_namespace: argparse.Namespace) -> int:
     return 0
 
 
+def _add_memory_audit_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--namespace",
+        help="Namespace to audit (default: bound namespace, else project:<folder>).",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=20,
+        help="Maximum candidates to inspect/stage (default: 20).",
+    )
+    parser.add_argument(
+        "--stage",
+        action="store_true",
+        help="Stage eligible candidates with candidate_status=needs_review in the hidden review queue.",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Output format.",
+    )
+    parser.add_argument(
+        "--path",
+        type=Path,
+        default=None,
+        help="Repository root path to compare against (defaults to current checkout).",
+    )
+
+
+def _add_compile_index_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--namespace",
+        help="Namespace to index (default: bound namespace, else project:<folder>).",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output file path (defaults to stdout).",
+    )
+    parser.add_argument(
+        "--max-lines",
+        type=int,
+        default=200,
+        help="Hard ceiling on output lines (default: 200, min: 10, max: 200).",
+    )
+    parser.add_argument(
+        "--max-bytes",
+        type=int,
+        default=25600,
+        help="Hard ceiling on output bytes (default: 25600, min: 1024, max: 25600).",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Output format.",
+    )
+    parser.add_argument(
+        "--no-fail-open",
+        action="store_false",
+        dest="fail_open",
+        default=True,
+        help="Exit with error on missing store instead of failing open.",
+    )
+
+
+def _add_log_audit_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("log_file", type=Path, help="Path to transcript or log file.")
+    parser.add_argument("--namespace", help="Target namespace (default: bound namespace, else project:<folder>).")
+    parser.add_argument("--limit", type=int, default=10, help="Maximum candidates to extract/stage (default: 10).")
+    parser.add_argument(
+        "--stage",
+        action="store_true",
+        help="Stage candidates into the review queue with candidate_status=needs_review.",
+    )
+    parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Agent Memory Bridge CLI")
+    parser = argparse.ArgumentParser(prog="agent-memory-bridge", description="Agent Memory Bridge CLI")
     subparsers = parser.add_subparsers(dest="command")
 
     serve_parser = subparsers.add_parser("serve", help="Start the MCP server (stdio by default).")
@@ -317,7 +398,7 @@ def _build_parser() -> argparse.ArgumentParser:
     first_run_parser.add_argument(
         "--namespace",
         default=None,
-        help="Project namespace for the durable-memory loop (defaults to the bound repository namespace or project:demo).",
+        help="Project namespace for the durable-memory loop (default: bound namespace, else project:<folder>).",
     )
     first_run_parser.add_argument(
         "--query",
@@ -618,6 +699,10 @@ def _build_parser() -> argparse.ArgumentParser:
     memory_parser = subparsers.add_parser(
         "memory",
         help="List, show, forget, revise, or audit durable memories directly from the terminal.",
+        description=(
+            "Read and correct what is stored. There is no `store` here on purpose: a decision needs your words "
+            "as its source, so your agent stores it with the MCP tool. `decisions import` saves rules from files."
+        ),
     )
     memory_subparsers = memory_parser.add_subparsers(dest="memory_command")
 
@@ -627,7 +712,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     memory_list_parser.add_argument(
         "--namespace",
-        help="Namespace to list. Defaults to the bound repository namespace or project:demo.",
+        help="Namespace to list (default: bound namespace, else project:<folder>).",
     )
     memory_list_parser.add_argument(
         "--all",
@@ -682,7 +767,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     memory_show_parser.add_argument(
         "--namespace",
-        help="Namespace to search for memory ID. Defaults to bound repository namespace or project:demo.",
+        help="With --url, the namespace to search (default: bound namespace, else project:<folder>).",
     )
     memory_show_parser.add_argument(
         "--json",
@@ -712,6 +797,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "-y",
         action="store_true",
         help="Confirm deletion without prompting.",
+    )
+    memory_forget_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be deleted or marked, and change nothing.",
     )
     memory_forget_parser.add_argument(
         "--reason",
@@ -791,181 +881,37 @@ def _build_parser() -> argparse.ArgumentParser:
         "audit",
         help="Audit durable memories against live repository state and dependencies.",
     )
-    memory_audit_parser.add_argument(
-        "--namespace",
-        help="Namespace to audit (defaults to bound repository namespace).",
-    )
-    memory_audit_parser.add_argument(
-        "--limit",
-        type=int,
-        default=20,
-        help="Maximum candidates to inspect/stage (default: 20).",
-    )
-    memory_audit_parser.add_argument(
-        "--stage",
-        action="store_true",
-        help="Stage eligible candidates with candidate_status=needs_review in the hidden review queue.",
-    )
-    memory_audit_parser.add_argument(
-        "--format",
-        choices=("markdown", "json"),
-        default="markdown",
-        help="Output format.",
-    )
-    memory_audit_parser.add_argument(
-        "--path",
-        type=Path,
-        default=None,
-        help="Repository root path to compare against (defaults to current checkout).",
-    )
+    _add_memory_audit_arguments(memory_audit_parser)
 
     memory_compile_index_parser = memory_subparsers.add_parser(
         "compile-index",
         help="Compile an operator-visible, compact Markdown index (<=200 lines / <=25KB).",
     )
-    memory_compile_index_parser.add_argument(
-        "--namespace",
-        help="Namespace to index (defaults to bound repository namespace).",
-    )
-    memory_compile_index_parser.add_argument(
-        "--out",
-        type=Path,
-        default=None,
-        help="Output file path (defaults to stdout).",
-    )
-    memory_compile_index_parser.add_argument(
-        "--max-lines",
-        type=int,
-        default=200,
-        help="Hard ceiling on output lines (default: 200, min: 10, max: 200).",
-    )
-    memory_compile_index_parser.add_argument(
-        "--max-bytes",
-        type=int,
-        default=25600,
-        help="Hard ceiling on output bytes (default: 25600, min: 1024, max: 25600).",
-    )
-    memory_compile_index_parser.add_argument(
-        "--format",
-        choices=("markdown", "json"),
-        default="markdown",
-        help="Output format.",
-    )
-    memory_compile_index_parser.add_argument(
-        "--no-fail-open",
-        action="store_false",
-        dest="fail_open",
-        default=True,
-        help="Exit with error on missing store instead of failing open.",
-    )
+    _add_compile_index_arguments(memory_compile_index_parser)
 
     memory_audit_logs_parser = memory_subparsers.add_parser(
         "audit-logs",
         help="Audit an operator-provided session log and stage candidate lessons.",
     )
-    memory_audit_logs_parser.add_argument("log_file", type=Path, help="Path to transcript or log file.")
-    memory_audit_logs_parser.add_argument(
-        "--namespace", help="Target namespace (defaults to bound repository namespace)."
-    )
-    memory_audit_logs_parser.add_argument(
-        "--limit", type=int, default=10, help="Maximum candidates to extract/stage (default: 10)."
-    )
-    memory_audit_logs_parser.add_argument(
-        "--stage",
-        action="store_true",
-        help="Stage candidates into the review queue with candidate_status=needs_review.",
-    )
-    memory_audit_logs_parser.add_argument(
-        "--format", choices=("markdown", "json"), default="markdown", help="Output format."
-    )
+    _add_log_audit_arguments(memory_audit_logs_parser)
 
     audit_memory_parser = subparsers.add_parser(
         "audit-memory",
         help="Audit durable memories against live repository state and dependencies.",
     )
-    audit_memory_parser.add_argument(
-        "--namespace",
-        help="Namespace to audit (defaults to bound repository namespace).",
-    )
-    audit_memory_parser.add_argument(
-        "--limit",
-        type=int,
-        default=20,
-        help="Maximum candidates to inspect/stage (default: 20).",
-    )
-    audit_memory_parser.add_argument(
-        "--stage",
-        action="store_true",
-        help="Stage eligible candidates with candidate_status=needs_review in the hidden review queue.",
-    )
-    audit_memory_parser.add_argument(
-        "--format",
-        choices=("markdown", "json"),
-        default="markdown",
-        help="Output format.",
-    )
-    audit_memory_parser.add_argument(
-        "--path",
-        type=Path,
-        default=None,
-        help="Repository root path to compare against (defaults to current checkout).",
-    )
+    _add_memory_audit_arguments(audit_memory_parser)
 
     compile_index_parser = subparsers.add_parser(
         "compile-index",
         help="Compile an operator-visible, compact Markdown index (<=200 lines / <=25KB).",
     )
-    compile_index_parser.add_argument(
-        "--namespace",
-        help="Namespace to index (defaults to bound repository namespace).",
-    )
-    compile_index_parser.add_argument(
-        "--out",
-        type=Path,
-        default=None,
-        help="Output file path (defaults to stdout).",
-    )
-    compile_index_parser.add_argument(
-        "--max-lines",
-        type=int,
-        default=200,
-        help="Hard ceiling on output lines (default: 200, min: 10, max: 200).",
-    )
-    compile_index_parser.add_argument(
-        "--max-bytes",
-        type=int,
-        default=25600,
-        help="Hard ceiling on output bytes (default: 25600, min: 1024, max: 25600).",
-    )
-    compile_index_parser.add_argument(
-        "--format",
-        choices=("markdown", "json"),
-        default="markdown",
-        help="Output format.",
-    )
-    compile_index_parser.add_argument(
-        "--no-fail-open",
-        action="store_false",
-        dest="fail_open",
-        default=True,
-        help="Exit with error on missing store instead of failing open.",
-    )
+    _add_compile_index_arguments(compile_index_parser)
 
     audit_logs_parser = subparsers.add_parser(
         "audit-logs",
         help="Audit an operator-provided session log and stage candidate lessons.",
     )
-    audit_logs_parser.add_argument("log_file", type=Path, help="Path to transcript or log file.")
-    audit_logs_parser.add_argument("--namespace", help="Target namespace (defaults to bound repository namespace).")
-    audit_logs_parser.add_argument(
-        "--limit", type=int, default=10, help="Maximum candidates to extract/stage (default: 10)."
-    )
-    audit_logs_parser.add_argument(
-        "--stage",
-        action="store_true",
-        help="Stage candidates into the review queue with candidate_status=needs_review.",
-    )
-    audit_logs_parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
+    _add_log_audit_arguments(audit_logs_parser)
 
     add_scan_parser(subparsers)
 
@@ -1128,18 +1074,11 @@ def _confirm_setup_mutation(prompt: str) -> bool:
         return False
 
 
-def _resolve_first_run_namespace(explicit_namespace: str | None) -> str:
-    if explicit_namespace is not None:
-        return explicit_namespace
-    resolved = resolve_project_context(Path.cwd(), snapshot_root=resolve_repository_snapshot_root())
-    return namespace_for_host_adapter(resolved) or "project:demo"
-
-
 def _run_first_run(namespace: argparse.Namespace) -> int:
     store = MemoryStore.from_env()
     report = build_first_run_report(
         store,
-        namespace=_resolve_first_run_namespace(namespace.namespace),
+        namespace=resolve_default_namespace(namespace.namespace),
         query=namespace.query,
     )
     if namespace.format == "json":
@@ -1727,6 +1666,8 @@ def _run_connect(namespace: argparse.Namespace) -> int:
                 force=namespace.force,
                 dry_run=namespace.dry_run,
             )
+        if namespace.config_path is not None:
+            report["scope"] = "custom"
     except (OSError, ValueError) as exc:
         print(f"agent-memory-bridge: connect failed: {exc}", file=sys.stderr)
         return 2

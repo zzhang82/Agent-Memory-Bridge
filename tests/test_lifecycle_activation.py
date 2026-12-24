@@ -251,6 +251,8 @@ def test_session_start_resolves_binding_without_recall_or_dump(tmp_path: Path, m
         }
     )
     row = evidence_rows(home)[-1]
+    if os.name == "posix":
+        assert (home / "lifecycle").stat().st_mode & 0o777 == 0o700
     assert response == {"decision": "skip", "context": ""}
     assert row["resolution_status"] == "bound"
     assert row["namespace"] == "project:fixture"

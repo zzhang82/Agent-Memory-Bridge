@@ -171,6 +171,12 @@ def test_memory_audit_detects_superseded_memory_dependency(tmp_path: Path) -> No
     )
     assert consumer["id"]
 
+    # A replaced record is not proposed for revision again.
+    store.revise(
+        consumer["id"],
+        replacement_content=f"record_type: decision\ndepends_on: {dep_orig['id']}\nclaim: Shared cache.",
+    )
+
     # Revise the target dependency
     store.revise(
         dep_orig["id"],
@@ -188,6 +194,7 @@ def test_memory_audit_detects_superseded_memory_dependency(tmp_path: Path) -> No
     assert report["needs_recheck_count"] >= 1
     reasons = [r for item in report["items"] for r in item["recheck_reasons"]]
     assert any("depends_on:superseded" in r for r in reasons)
+    assert consumer["id"] not in {item["predecessor_id"] for item in report["items"]}
 
 
 def test_memory_audit_cli_runner(tmp_path: Path, monkeypatch, capsys) -> None:
