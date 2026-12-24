@@ -8,7 +8,7 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
-## Unreleased
+## v0.44.1 — First-Run Fixes and Worktrees
 
 - **Changed:** a Git worktree uses the namespace of its main checkout, so decisions saved in one are found in the other (#158).
 - **Changed:** in a repository without a `project init` binding, the `memory` commands, `compile-index`, `audit-logs` and `first-run` read `project:<repository folder name>`, where agents store decisions. They used to read `project:demo` and find nothing.
@@ -23,6 +23,9 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - OpenCode reminders now reach the agent (#124). OpenCode sends a request for the session title before the agent's first request, and the title model took the session rules and the prompt notes. They now travel with the user's message, which only the agent's requests carry. The plugin was run in OpenCode 1.19.6 and 1.1.4 with a scripted model. Run `triggers install opencode` again to replace an installed plugin; `triggers test opencode` now reports one that is out of date.
 - In OpenCode, tools that throw (a missing file, a failed edit) count toward the two-failure reminder, denied tools do not, a folder outside Git uses its own namespace instead of `project:project-e3b0c442`, and a hook command that exits early no longer ends the session.
 - The OpenCode plugin starts the hook only for file writes, shell commands and AMB reads, so other tools run without that delay.
+- Leaves schema v12, 13 public MCP tools by default and the tool-schema digest unchanged.
+
+See [v0.44.1 announcement](docs/v0.44.1-announcement.md).
 
 ## v0.44.0 — Bundled Skills and One Default Namespace
 
@@ -33,7 +36,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - User-wide rules files that `triggers install` writes no longer name one project's namespace (#156).
 - Leaves schema v12, 13 public MCP tools by default and the tool-schema digest unchanged.
 
-See [v0.44.0 announcement](docs/v0.44.0-announcement.md).
+See the v0.44.0 GitHub Release.
 
 ## v0.43.0 — Rules Scan, Better Recall, and Public Benchmarks
 
@@ -311,7 +314,8 @@ See [Production Status](docs/PRODUCTION-STATUS.md) for current-source facts.
 | v0.32.1 source/release line | **PyPI Distribution** | The release line adds a PyPI install path and release-triggered Trusted Publishing without changing runtime behavior, schema, public MCP surface, or authority boundaries. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.32.2 source/release line | **Governed Project Memory** | Repositions AMB around governed project memory, synchronizes the new hero and bilingual README story, and makes install-versus-client-registration boundaries explicit without changing runtime behavior or authority. | [Production Status](docs/PRODUCTION-STATUS.md), [Integrations](docs/INTEGRATIONS.md) |
 | v0.33.0 source/release line | **Operationalization** | Fresh-session first-win evidence, MCP 2.x floor/latest gates, cross-platform liveness semantics, public/internal error separation, and single-authority multi-machine guidance strengthen release and operational confidence without expanding durable authority. | [MCP compatibility](docs/MCP-2026-COMPATIBILITY.md) |
-| v0.44.0 source/release line | **Bundled Skills and One Default Namespace** | The `amb` and `amb-connect` skills ship with the plugin, with server instructions and an update tip (#155); reminders, skills and `decisions` commands share one default namespace, and `browse` leaves out replaced records (#156). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.44.0 announcement](docs/v0.44.0-announcement.md) |
+| v0.44.1 source/release line | **First-Run Fixes and Worktrees** | A worktree shares its main checkout's namespace (#158); OpenCode reminders reach the agent (#159); `memory` commands read the namespace agents store in, `triggers test` fails when nothing is installed, `memory forget --dry-run`, and a comparison with Trail-Code and Claude Code's own memory (#160). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.44.1 announcement](docs/v0.44.1-announcement.md) |
+| v0.44.0 source/release line | **Bundled Skills and One Default Namespace** | The `amb` and `amb-connect` skills ship with the plugin, with server instructions and an update tip (#155); reminders, skills and `decisions` commands share one default namespace, and `browse` leaves out replaced records (#156). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.43.0 source/release line | **Rules Scan, Better Recall, and Public Benchmarks** | `agent-memory-bridge scan` checks agent rules files against the repo (#148); sentence-query ranking and Porter stemming raise LoCoMo evidence hit@10 from 53.4% to 71.2% (#146, #149); decision-recall benchmark and the Mem0 side-by-side guide (#151); MCP SDK 2.4 digest compatibility (#147). Schema v12 and 13 default tools stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.42.0 source/release line | **Store Without Asking, Smaller Tool Surface** | Trigger hooks store stated decisions at once and ask only on a conflict, and the plugin's Stop hook is removed (#137); run-ledger tools are opt-in, 13 tools by default (#139); removal of migration tooling, old announcements, write-side capture and unused files (#136, #138, #140). Schema v12 stays unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.41.0 source/release line | **Decision Import and Pull Request Decision Check** | `decisions import` from rules files and ADRs (#132), `applies_to` / `forbids` paths with `decisions export` and `decisions check` plus a GitHub Action that comments on pull requests (#133), and removal of the uncalled Context Compiler (#134). Schema v12, exactly 17 tools, and the tool-schema digest stay unchanged. | [Decision check](docs/DECISION-CHECK.md) |

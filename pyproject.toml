@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-memory-bridge"
-version = "0.44.0"
+version = "0.44.1"
 description = "Your coding agent keeps following rules you already changed. AMB keeps one current decision, with its reason, in every tool and PR."
 readme = "README.md"
 license = "MIT"
