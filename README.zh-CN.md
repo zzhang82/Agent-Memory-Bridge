@@ -223,7 +223,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.44.0
+      - uses: zzhang82/Agent-Memory-Bridge@v0.44.1
 ```
 
 推送之前，运行 `agent-memory-bridge decisions check --base origin/main` 能看到同样的报告。匹配规则和选项见 [Decision check](docs/DECISION-CHECK.md)（英文）。
@@ -260,13 +260,13 @@ AMB 只存你说过的话，以及复现过的坑，每条都带来源。agent �
 
 AMB 需要 **Python 3.11+** 和 Git。
 
-当前包/源码版本：`0.44.0`。
+当前包/源码版本：`0.44.1`。
 
 不用 uv 的话，装进虚拟环境，再把客户端指向它：
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.44.0
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.44.1
 .amb-venv/bin/python -m agent_mem_bridge project init . --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
 ```
@@ -368,7 +368,7 @@ AMB 提供 **13 个公开 MCP 工具**：
 
 ## 当前状态
 
-版本 `0.44.0`，数据库 schema v12。AMB 没有自动学习，只存你或你的 agent 让它存的东西。当前的证据和已知限制见[生产状态](docs/PRODUCTION-STATUS.md)（英文）。发布的版本在 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
+版本 `0.44.1`，数据库 schema v12。AMB 没有自动学习，只存你或你的 agent 让它存的东西。当前的证据和已知限制见[生产状态](docs/PRODUCTION-STATUS.md)（英文）。发布的版本在 [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases)。
 
 | 文档 | 内容 |
 |---|---|
