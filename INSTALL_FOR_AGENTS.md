@@ -32,7 +32,7 @@ The historical `v0.27.0` release-install route exposed `17` public MCP tools at 
 The current source/package line is `0.44.0`. Install the release package with
 `<venv-python> -m pip install agent-memory-bridge==0.44.0`. Use a source checkout
 with `<venv-python> -m pip install -e .` when evaluating an exact checkout.
-Published source releases and pinned archives are listed in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases); the published v0.30.0 source archive remains `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`.
+Published source releases and pinned archives are listed in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases); an older one is the v0.30.0 source archive, `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`.
 
 Startup and task-time context assembly are derived views over those records.
 There are no separate `startup_packet`, `task_packet`, or Task Brief MCP tools.
@@ -79,8 +79,6 @@ persistent `AGENT_MEMORY_BRIDGE_HOME`.
 3. Derive the venv interpreter as described in `llms-install.md`, then install
    the current release with `<venv-python> -m pip install agent-memory-bridge==0.44.0`.
    For an exact source checkout, use `<venv-python> -m pip install -e .`.
-   The published v0.30.0 source archive remains
-   `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`.
 4. Choose one persistent bridge home directory owned by the human and use it in
    every pilot client config.
 5. Configure the approved client with `connect <client> --yes`, or copy the
@@ -200,7 +198,7 @@ After the client is connected, use
 <venv-python> -m agent_mem_bridge first-run --namespace project:demo --query "What should I check before submitting changes?" --format json
 ```
 
-The report guides a human and connected coding agent through:
+The report names the home folder and the database it reads. It guides a human and connected coding agent through:
 
 - remembering one or two concise project facts with the existing `store` tool
 - asking a realistic task question

@@ -47,11 +47,11 @@ def test_loopback_defaults_and_non_loopback_boundary(tmp_path: Path) -> None:
     assert "127.0.0.1:*" in config.effective_allowed_hosts
     assert "http://localhost:*" in config.effective_allowed_origins
 
-    with pytest.raises(ValueError, match="bearer token file"):
+    with pytest.raises(ValueError, match="needs --token-file or --gateway-config, --allowed-host, --allowed-origin$"):
         HttpTransportConfig(host="0.0.0.0").validate()
-    with pytest.raises(ValueError, match="explicit allowed hosts"):
+    with pytest.raises(ValueError, match="needs --allowed-host, --allowed-origin$"):
         HttpTransportConfig(host="0.0.0.0", token_file=tmp_path / "token").validate()
-    with pytest.raises(ValueError, match="explicit allowed origins"):
+    with pytest.raises(ValueError, match="needs --allowed-origin$"):
         HttpTransportConfig(
             host="0.0.0.0",
             token_file=tmp_path / "token",
@@ -213,3 +213,10 @@ def test_readiness_rejects_bad_schema_and_authority_epoch_change(
             connection.execute("UPDATE bridge_metadata SET value = 'changed-epoch' WHERE key = 'database_epoch'")
         changed_epoch = client.get("/readyz")
     assert changed_epoch.status_code == 503
+
+
+def test_serve_says_which_http_option_is_missing(capsys) -> None:
+    from agent_mem_bridge.cli import main
+
+    assert main(["serve", "--transport", "streamable-http", "--host", "0.0.0.0"]) == 2
+    assert "--allowed-host" in capsys.readouterr().err

@@ -332,7 +332,7 @@ def connect_client(
             "preview": preview,
         }
         if token_file is not None:
-            dry_report["warnings"] = _bearer_token_warnings(scope)
+            dry_report["warnings"] = _bearer_token_warnings(scope, target_path, cwd, dry_run=True)
         return dry_report
 
     backup_path = target_path.with_name(f"{target_path.name}.amb-backup.bak") if existed_before else None
@@ -360,7 +360,7 @@ def connect_client(
             "action": "unchanged",
             "unrelated_server_count": merge_result["unrelated_server_count"],
             "check": check_report,
-        } | ({"warnings": _bearer_token_warnings(scope)} if token_file is not None else {})
+        } | ({"warnings": _bearer_token_warnings(scope, target_path, cwd)} if token_file is not None else {})
 
     target_path.parent.mkdir(parents=True, exist_ok=True)
     if backup_path is not None and original_bytes is not None:
@@ -419,7 +419,7 @@ def connect_client(
         "check": check_report,
     }
     if token_file is not None:
-        written["warnings"] = _bearer_token_warnings(scope)
+        written["warnings"] = _bearer_token_warnings(scope, target_path, cwd)
     return written
 
 
@@ -542,13 +542,18 @@ def _redact_bearer_token(text: str, bearer_token: str | None) -> str:
     return redacted
 
 
-def _bearer_token_warnings(scope: ConnectorScope) -> list[str]:
+def _bearer_token_warnings(
+    scope: ConnectorScope, target_path: Path, cwd: Path | None, *, dry_run: bool = False
+) -> list[str]:
+    written = "would be written" if dry_run else "was written"
     if scope == "project":
+        root = (cwd or Path.cwd()).expanduser().resolve()
+        shown = target_path.relative_to(root).as_posix() if target_path.is_relative_to(root) else str(target_path)
         return [
-            "Bearer token from --token-file was written into a project-scoped config file; "
-            "keep it untracked/gitignored and never commit it."
+            f"Bearer token from --token-file {written} into a project-scoped config file. "
+            f"Never commit it: add `{shown}` to .gitignore."
         ]
-    return ["Bearer token from --token-file was written into your user-level config file (mode 0600); keep it private."]
+    return [f"Bearer token from --token-file {written} into your user-level config file (mode 0600); keep it private."]
 
 
 def _json_root_key(client: ConnectorClient, *, target_path: Path, vscode_format: VSCodeFormat) -> str:

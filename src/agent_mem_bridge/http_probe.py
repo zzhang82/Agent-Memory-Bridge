@@ -112,9 +112,11 @@ async def run_http_probe(
         checks.append(_check("http_readiness", False, "Readiness endpoint unavailable.", error_type=type(exc).__name__))
 
     reports = {}
+    rejected = False
     modes: tuple[tuple[Literal["auto", "legacy"], str], ...] = (("auto", "modern"), ("legacy", "legacy"))
     for mode, era in modes:
         report = await _run_era(url, headers=headers, mode=mode, timeout=timeout)
+        rejected = report.pop("unauthorized", False) or rejected
         reports[era] = report
         checks.append(
             _check(
@@ -124,6 +126,13 @@ async def run_http_probe(
                 + ("passed." if report["ok"] else "failed."),
             )
         )
+    if rejected:
+        reason = (
+            "The server rejected the token in --token-file."
+            if token_file
+            else "The server needs a token: pass --token-file."
+        )
+        checks.append(_check("http_authentication", False, reason))
     return {
         "ok": all(check["ok"] for check in checks),
         "transport": "streamable-http",
@@ -147,10 +156,19 @@ async def _run_era(
     mode: Literal["auto", "legacy"],
     timeout: float,
 ) -> dict[str, Any]:
+    statuses: set[int] = set()
+
+    async def note_status(response: httpx2.Response) -> None:
+        statuses.add(response.status_code)
+
     try:
         async with asyncio.timeout(timeout):
             async with httpx2.AsyncClient(
-                headers=headers, timeout=timeout, follow_redirects=False, trust_env=False
+                headers=headers,
+                timeout=timeout,
+                follow_redirects=False,
+                trust_env=False,
+                event_hooks={"response": [note_status]},
             ) as http:
                 async with Client(streamable_http_client(url, http_client=http), mode=mode) as client:
                     listed = await client.list_tools(cache_mode="bypass")
@@ -170,7 +188,12 @@ async def _run_era(
                     }
     except Exception as exc:
         # Transport exception strings may contain URLs, headers or response bodies.
-        return {"ok": False, "error_type": type(exc).__name__, "error": "HTTP MCP probe failed"}
+        return {
+            "ok": False,
+            "error_type": type(exc).__name__,
+            "error": "HTTP MCP probe failed",
+            "unauthorized": 401 in statuses,
+        }
 
 
 def _check(name: str, ok: bool, detail: str, **extra: Any) -> dict[str, Any]:

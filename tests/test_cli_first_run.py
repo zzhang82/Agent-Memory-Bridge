@@ -115,6 +115,8 @@ def test_first_run_empty_state_guides_existing_store_without_writing(tmp_path: P
     markdown = render_first_run_markdown(report)
 
     assert store.stats(NAMESPACE)["total_count"] == before == 0
+    assert "This guide stores no memory." in markdown
+    assert f"- Database: `{store.db_path}`" in markdown
     assert report["remember"]["state"] == "guided_action_required"
     assert report["recall"]["count"] == 0
     assert "No suitable memory surfaced yet." in markdown
@@ -330,5 +332,5 @@ def test_first_run_without_namespace_uses_bound_repo_namespace_after_project_ini
     monkeypatch.chdir(unbound)
     assert main(["first-run", "--format", "markdown"]) == 0
     rendered = capsys.readouterr().out
-    assert "Reading namespace: `project:demo`" in rendered
+    assert "Reading namespace: `project:unbound`" in rendered
     assert "--namespace <namespace>" in rendered

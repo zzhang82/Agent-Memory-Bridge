@@ -12,6 +12,7 @@ from typing import Any
 
 from .mcp_boundary import package_version
 from .memory_cli import truncate_on_word
+from .paths import resolve_bridge_home
 from .storage import MemoryStore
 from .structured_record import parse_structured_content
 from .task_brief import build_task_brief_report
@@ -71,6 +72,8 @@ def build_first_run_report(
         "package_version": RELEASE_VERSION,
         "namespace": cleaned_namespace,
         "query": cleaned_query,
+        "home": str(resolve_bridge_home()),
+        "database": str(store.db_path),
         "mutation_boundary": FIRST_RUN_BOUNDARY,
         "boundary": {
             "mutation_allowed": False,
@@ -115,6 +118,11 @@ def render_first_run_markdown(report: dict[str, Any]) -> str:
     feedback = report["feedback"]
     lines = [
         "# AMB First Run",
+        "",
+        "This guide stores no memory. It only reads.",
+        "",
+        f"- Home: `{report['home']}`",
+        f"- Database: `{report['database']}`",
         "",
         "## Connection",
         "",

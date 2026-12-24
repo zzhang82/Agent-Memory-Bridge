@@ -84,7 +84,7 @@ CLAUDE.md 留着写怎么构建和测试。决策不一样，因为决策会变�
 |---|---|---|
 | 决策变了 | 旧的那行一直在，直到有人发现并删掉。 | 新决策取代旧的。旧的留在历史里，但不再作为当前答案返回。 |
 | 为什么这么定 | 很少写下来。 | 每条决策都带着你的原话、理由和来源。 |
-| 谁在读 | 每个工具读自己的文件。 | Claude Code、Cursor、Codex、Cline、VS Code 和 OpenCode 读同一个本地库。 |
+| 谁在读 | 看工具。没有 `CLAUDE.md` 时，Claude Code 才读 `AGENTS.md`。 | Claude Code、Cursor、Codex、Cline、VS Code 和 OpenCode 读同一个本地库。 |
 | Pull request | 没人对照检查。 | GitHub Action 在 PR 违反某条决策时留言，并引用理由。 |
 
 AMB 保存决策的方式和[架构决策记录（ADR）](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)一样。想和 Mem0 或其他记忆层一起用，见 [Use AMB next to Mem0](docs/WITH-OTHER-MEMORY.md)（英文）。
@@ -185,7 +185,20 @@ npx skills add zzhang82/Agent-Memory-Bridge --skill amb
 
 开一个新会话，让 agent 加一个依赖。它会召回这条规则，用 pnpm。之后改主意：*"我们换成 bun 了，修改包管理器那条决策。"* 新会话就只拿到 bun 那条。
 
-### 4. 导入你已经写好的规则
+### 4. 查看或撤销存下的内容
+
+在项目文件夹里运行：
+
+```bash
+uvx agent-memory-bridge memory list                   # 这个项目存了什么
+uvx agent-memory-bridge memory show <id>              # 看一条，带理由
+uvx agent-memory-bridge memory forget <id> --dry-run  # 先看撤销它会动到什么
+uvx agent-memory-bridge memory forget <id>            # 撤销它
+```
+
+故意没有 `memory store` 命令。决策要以你的原话为来源，所以由 agent 在你说出来的时候存。`uvx agent-memory-bridge first-run` 会显示库在哪里，以及问一个示例问题能拿回什么。它不存任何记忆。
+
+### 5. 导入你已经写好的规则
 
 在项目根目录运行 `uvx agent-memory-bridge decisions import`。它列出在 `CLAUDE.md`、`AGENTS.md` 和 ADR（`docs/adr` 和 `docs/decisions`）里找到的规则，每条带文件和行号。你选之前什么都不存。`--only 1,3,5-7` 存这几条，`--yes` 全部存下。再跑一次会跳过已经存过的。
 
@@ -219,13 +232,15 @@ jobs:
 
 CLAUDE.md 仍然适合写怎么构建和测试。AMB 管的是会变的决策。下表根据各项目 2026 年 12 月的官方文档整理，来源和细节见[对比](docs/COMPARISON.md)（英文）。
 
-| | `CLAUDE.md` 和规则文件 | Claude Code 自动记忆 | mem0 和 OpenMemory | claude-mem | **AMB** |
-|---|---|---|---|---|---|
-| 谁决定存什么 | 你，手动编辑文件 | Claude | LLM 抽取事实 | 每个会话自动记录 | **你说出来，agent 存下，只有冲突时才问** |
-| 决策变了 | 手动改。两条规则冲突时，agent 可能随便选一条。 | 让 Claude 合并或删掉过时的笔记 | 新事实加进来，旧的还在 | 没有写明 | **`revise` 取代旧的。旧规则不再被召回，历史保留。** |
-| 规则带不带理由 | 你写了才有 | 有时有 | 没有 | 在摘要里 | **总是带：主张、理由和来源** |
-| Claude Code、Cursor 和 Codex 共用 | 每个工具一个文件 | 只有 Claude Code | 可以，通过 MCP | 以 Claude Code 为主 | **可以，一个本地库，通过 MCP** |
-| 存在哪里 | 你的仓库 | `~/.claude` | 托管服务，或用 Docker 自建 | 本地 SQLite | **本地 SQLite，不用账号** |
+| | `CLAUDE.md` 和规则文件 | Claude Code 自动记忆 | mem0 和 OpenMemory | claude-mem | Trail-Code | **AMB** |
+|---|---|---|---|---|---|---|
+| 谁决定存什么 | 你，手动编辑文件 | Claude | LLM 抽取事实 | 每个会话自动记录 | 你开口，agent 写下来 | **你说出来，agent 存下，只有冲突时才问** |
+| 决策变了 | 手动改。两条规则冲突时，agent 可能随便选一条。 | 让 Claude 合并或删掉过时的笔记 | 新事实加进来，旧的还在 | 没有写明 | `--replaces` 让旧的那条退场，文件留着 | **`revise` 取代旧的。旧规则不再被召回，历史保留。** |
+| 规则带不带理由 | 你写了才有 | 有时有 | 没有 | 在摘要里 | 带：定了什么、排除了什么、要小心什么 | **总是带：主张、理由和来源** |
+| Claude Code、Cursor 和 Codex 共用 | 部分可以：没有 `CLAUDE.md` 时，Claude Code 才读 `AGENTS.md` | 只有 Claude Code | 可以，通过 MCP | 以 Claude Code 为主 | 可以，通过仓库里的文件 | **可以，一个本地库，通过 MCP** |
+| 存在哪里 | 你的仓库 | `~/.claude` | 托管服务，或用 Docker 自建 | 本地 SQLite | 仓库里的文件，通过 Git 共享 | **本地 SQLite，不用账号** |
+
+Trail-Code 和 AMB 最像，而且功能更多：它还会画代码地图。团队想把经验当成一个仓库里的文件来评审和共享，选它。想让所有项目和工具共用一个库，并且说出决策 agent 就直接存下，选 AMB。
 
 AMB 只存你说过的话，以及复现过的坑，每条都带来源。agent 不存自己的猜测。召回结果保持精简，之后也不用清理。
 

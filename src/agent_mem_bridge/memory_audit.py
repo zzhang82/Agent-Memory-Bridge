@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .learning_policy import evaluate_learning_candidate
-from .memory_cli import resolve_default_namespace
+from .memory_cli import _SUPERSEDED_SQL, resolve_default_namespace
 from .query import _confirmation_commits, _dependency_states
 from .recheck import dependency_recheck_status
 from .repository import MEMORY_ROW_SELECT, MemoryRow
@@ -41,6 +41,7 @@ def build_memory_audit_report(
             WHERE namespace = ?
               AND kind = 'memory'
               AND COALESCE(is_learning_candidate, 0) = 0
+              AND NOT {_SUPERSEDED_SQL}
             ORDER BY created_at DESC
             LIMIT 500
             """,

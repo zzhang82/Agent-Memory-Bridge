@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .paths import resolve_repository_snapshot_root
-from .project_resolution import namespace_for_host_adapter, resolve_project_context
+from .project_resolution import default_project_namespace
 from .query import _recheck_fields, escape_like
 from .repository import (
     MEMORY_ROW_SELECT,
@@ -17,6 +17,7 @@ from .repository import (
     canonical_namespace,
     fetch_row_by_id,
     fetch_tombstone_metadata,
+    preview_forget,
 )
 from .storage import MemoryStore
 from .structured_record import parse_structured_content
@@ -95,12 +96,10 @@ def display_memory_label(title: str | None, content: str, *, fallback: str = "-"
 
 
 def resolve_default_namespace(explicit_namespace: str | None) -> str:
-    """Resolve the default memory namespace from the current bound checkout or project:demo."""
+    """The given namespace, else the one agents and ``decisions`` use for the current directory."""
     if explicit_namespace is not None and explicit_namespace.strip():
         return canonical_namespace(explicit_namespace.strip())
-    resolved = resolve_project_context(Path.cwd(), snapshot_root=resolve_repository_snapshot_root())
-    ns = namespace_for_host_adapter(resolved)
-    return ns if ns else "project:demo"
+    return default_project_namespace(Path.cwd(), snapshot_root=resolve_repository_snapshot_root())
 
 
 def list_memories(
@@ -344,8 +343,8 @@ def render_memory_list(report: dict[str, Any]) -> str:
     lines: list[str] = [
         f"Memories in {ns} (showing {count}):",
         "",
-        f"{'ID':<25}  {'KIND':<8}  {'TYPE':<10}  {'TITLE'}",
-        f"{'-' * 25}  {'-' * 8}  {'-' * 10}  {'-' * 40}",
+        f"{'ID':<29}  {'KIND':<8}  {'TYPE':<10}  {'TITLE'}",
+        f"{'-' * 29}  {'-' * 8}  {'-' * 10}  {'-' * 40}",
     ]
 
     for item in items:
@@ -353,10 +352,10 @@ def render_memory_list(report: dict[str, Any]) -> str:
         kind = str(item.get("kind", ""))
         record_type = str(item.get("record_type") or "-")
         title = display_memory_label(item.get("title"), str(item.get("content") or ""), fallback="-")
-        if item.get("superseded"):
-            title = f"[superseded] {title}"
         title = truncate_on_word(title, 50)
-        lines.append(f"{item_id:<25}  {kind:<8}  {record_type:<10}  {title}")
+        if item.get("superseded"):
+            title = f"[superseded by {', '.join(item['superseded_by'])}] {title}"
+        lines.append(f"{item_id:<29}  {kind:<8}  {record_type:<10}  {title}")
 
     return "\n".join(lines)
 
@@ -384,6 +383,8 @@ def render_memory_show(lookup: dict[str, Any]) -> str:
     recheck_status = item.get("recheck_status") or "-"
     recheck_reasons = item.get("recheck_reasons") or []
     recheck_display = f"{recheck_status} ({', '.join(recheck_reasons)})" if recheck_reasons else recheck_status
+    if item.get("superseded"):
+        recheck_display = "not needed (superseded)"
     lines = [
         f"Memory ID:    {item.get('id', '')}",
         f"Namespace:    {item.get('namespace', '')}",
@@ -464,6 +465,15 @@ def _successor_display(item: dict[str, Any]) -> str:
 
 def render_memory_forget(result: dict[str, Any]) -> str:
     """Format memory forget result as human-readable text."""
+    if result.get("dry_run"):
+        cascade = result["cascade_deleted_ids"]
+        retained = result["retained_dependent_ids"]
+        return (
+            f"Would forget memory {result['id']}: {result['title']}\n"
+            f"Also deleted, because they were derived from it: {', '.join(cascade) or 'none'}\n"
+            f"Kept, but marked as missing this record: {', '.join(retained) or 'none'}\n"
+            "Nothing was changed."
+        )
     if result.get("already_forgotten"):
         tombstone = result.get("tombstone") or {}
         return (
@@ -562,9 +572,15 @@ def run_memory_forget(args: argparse.Namespace) -> int:
             print(render_memory_forget(result))
         return 0
 
+    item = lookup["item"] or {}
+    title = truncate_on_word(display_memory_label(item.get("title"), item.get("content", "")), 72)
+    if args.dry_run:
+        with store._connect() as conn:
+            result = {"id": args.id, "dry_run": True, "deleted": False, "title": title, **preview_forget(conn, args.id)}
+        print(json.dumps(result, indent=2, ensure_ascii=False) if args.json else render_memory_forget(result))
+        return 0
+
     if not args.yes:
-        item = lookup["item"] or {}
-        title = item.get("title") or item.get("content", "").split("\n")[0][:40]
         prompt = f"Forget memory {args.id} ('{title}')? [y/N]: "
         try:
             confirmed = input(prompt).strip().lower() in {"y", "yes"}
@@ -615,7 +631,7 @@ def run_memory_revise(args: argparse.Namespace) -> int:
 
     if not args.yes:
         item = lookup["item"] or {}
-        title = item.get("title") or item.get("content", "").split("\n")[0][:40]
+        title = truncate_on_word(display_memory_label(item.get("title"), item.get("content", "")), 72)
         prompt = f"Revise memory {args.id} ('{title}') with new content? [y/N]: "
         try:
             confirmed = input(prompt).strip().lower() in {"y", "yes"}
@@ -692,7 +708,6 @@ def run_compile_index(args: argparse.Namespace) -> int:
     from .memory_index import (
         build_memory_index_metadata,
         compile_memory_index,
-        write_memory_index,
     )
     from .paths import resolve_bridge_db_path
 
@@ -705,11 +720,7 @@ def run_compile_index(args: argparse.Namespace) -> int:
                 f"# Memory Index: `{target_namespace}`\n\n"
                 f"(No durable database found at {db_path}; failing open. Use targeted recall when database is initialized.)\n"
             )
-            if getattr(args, "out", None):
-                write_memory_index(fallback, args.out)
-            else:
-                sys.stdout.write(fallback)
-            return 0
+            return _emit_index(fallback, args.out)
         print(f"agent-memory-bridge: database not found at {db_path}", file=sys.stderr)
         return 1
 
@@ -744,11 +755,26 @@ def run_compile_index(args: argparse.Namespace) -> int:
     for adjustment in _index_limit_adjustments(requested_max_lines, requested_max_bytes):
         print(f"agent-memory-bridge: note: {adjustment}", file=sys.stderr)
 
-    if getattr(args, "out", None):
-        out_file = write_memory_index(content, args.out)
-        print(f"Compiled memory index written to {out_file}")
-    else:
+    if "index total: 0 records" in content:
+        print(
+            f"agent-memory-bridge: note: no records in {target_namespace}; `memory list --all` shows every namespace",
+            file=sys.stderr,
+        )
+    return _emit_index(content, args.out)
+
+
+def _emit_index(content: str, out: Path | None) -> int:
+    from .memory_index import write_memory_index
+
+    if out is None:
         sys.stdout.write(content)
+        return 0
+    try:
+        written = write_memory_index(content, out)
+    except OSError as exc:
+        print(f"agent-memory-bridge: cannot write {out}: {exc.strerror or exc}", file=sys.stderr)
+        return 1
+    print(f"Compiled memory index written to {written}")
     return 0
 
 
@@ -964,9 +990,21 @@ async def _async_memory_show(
                 "limit": 20,
             },
         )
+        superseded_by: list[str] = []
         for item in payload.get("items", []):
             if str(item.get("id")) == cleaned_id:
                 return {"found": True, "forgotten": False, "item": item, "tombstone": None}
+            if cleaned_id in (item.get("relations") or {}).get("supersedes", []):
+                superseded_by.append(str(item["id"]))
+        if superseded_by:
+            # A server recalls only current records, so the replaced one itself cannot be shown.
+            return {
+                "found": False,
+                "forgotten": False,
+                "superseded_by": superseded_by,
+                "item": None,
+                "tombstone": None,
+            }
         browse_payload = await _remote_call_tool(
             client,
             "browse",
@@ -1003,7 +1041,11 @@ def _run_remote_memory_show(args: argparse.Namespace) -> int:
         return 0 if lookup["found"] else 1
 
     if not lookup["found"]:
-        print(f"agent-memory-bridge: record not found: {args.id}", file=sys.stderr)
+        if successors := lookup.get("superseded_by"):
+            message = f"{args.id} was replaced by {', '.join(successors)}"
+        else:
+            message = f"record not found: {args.id} in {resolve_default_namespace(args.namespace)}"
+        print(f"agent-memory-bridge: {message} (--url shows only current records)", file=sys.stderr)
         return 1
 
     print(render_memory_show(lookup))
@@ -1041,6 +1083,9 @@ async def _async_memory_forget(
 
 
 def _run_remote_memory_forget(args: argparse.Namespace) -> int:
+    if args.dry_run:
+        print("agent-memory-bridge: --dry-run is only supported with a local database", file=sys.stderr)
+        return 2
     if not args.yes:
         prompt = f"Forget remote memory {args.id} at {args.url}? [y/N]: "
         try:

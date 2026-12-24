@@ -84,7 +84,7 @@ Keep `CLAUDE.md` for how to build and test. Decisions are different, because the
 |---|---|---|
 | A decision changes | The old line stays until someone finds it and deletes it. | The new decision replaces the old one. The old one stays in the history and is no longer returned as current. |
 | Why it was decided | Rarely written down. | Every decision keeps your words, the reason and the source. |
-| Who reads it | Each tool reads its own file. | Claude Code, Cursor, Codex, Cline, VS Code and OpenCode read one local store. |
+| Who reads it | It depends on the tool. Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md`. | Claude Code, Cursor, Codex, Cline, VS Code and OpenCode read one local store. |
 | Pull requests | Nobody checks them against it. | The GitHub Action comments when a pull request breaks a decision, and quotes the reason. |
 
 AMB keeps decisions the way an [architecture decision record](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) does. To run AMB next to Mem0 or another memory layer, see [Use AMB next to Mem0](docs/WITH-OTHER-MEMORY.md).
@@ -185,7 +185,20 @@ In one session, say: *"Use pnpm, not npm, because lockfile drift broke CI. Remem
 
 Open a new session and ask the agent to add a dependency. It recalls the rule and uses pnpm. Later, change your mind: *"We're moving to bun. Revise the package manager decision."* A new session then gets only the bun rule.
 
-### 4. Bring in the rules that you already wrote
+### 4. See or undo what was saved
+
+Run these in the project folder:
+
+```bash
+uvx agent-memory-bridge memory list                   # what is saved for this project
+uvx agent-memory-bridge memory show <id>              # one record, with its reason
+uvx agent-memory-bridge memory forget <id> --dry-run  # what undoing it would change
+uvx agent-memory-bridge memory forget <id>            # undo it
+```
+
+There is no `memory store` command on purpose. A decision needs your words as its source, so your agent saves it when you say it. `uvx agent-memory-bridge first-run` shows where the store is and what a sample question gets back from it. It stores no memory.
+
+### 5. Bring in the rules that you already wrote
 
 From your project root, run `uvx agent-memory-bridge decisions import`. It lists the rules that it finds in `CLAUDE.md`, `AGENTS.md` and ADRs (`docs/adr` and `docs/decisions`), each with its file and line. Nothing is saved until you pick. `--only 1,3,5-7` saves those rules, and `--yes` saves all of them. A second run skips what is already saved.
 
@@ -219,13 +232,15 @@ Before you push, run `agent-memory-bridge decisions check --base origin/main` to
 
 `CLAUDE.md` is still the right place for how to build and test. AMB is for the decisions that change. The table summarizes each project's own docs as of December 2026. Sources and details are in the [comparison](docs/COMPARISON.md).
 
-| | `CLAUDE.md` and rules files | Claude Code auto memory | mem0 and OpenMemory | claude-mem | **AMB** |
-|---|---|---|---|---|---|
-| Who decides what is kept | You, by editing a file | Claude | An LLM extracts facts | Every session is captured | **You say it. The agent stores it and asks only on a conflict.** |
-| When a decision changes | You edit by hand. If two rules conflict, the agent may pick either. | Claude is asked to merge or drop stale notes | New facts are added and old ones stay | Not documented | **`revise` replaces it. The old rule is no longer recalled, and the history is kept.** |
-| Reason kept with the rule | If you write it | Sometimes | No | In summaries | **Always: claim, reason and source** |
-| Shared across Claude Code, Cursor and Codex | One file per tool | Claude Code only | Yes, over MCP | Claude Code first | **Yes, one local store over MCP** |
-| Where it lives | Your repository | `~/.claude` | Hosted, or self-hosted with Docker | Local SQLite | **Local SQLite, no account** |
+| | `CLAUDE.md` and rules files | Claude Code auto memory | mem0 and OpenMemory | claude-mem | Trail-Code | **AMB** |
+|---|---|---|---|---|---|---|
+| Who decides what is kept | You, by editing a file | Claude | An LLM extracts facts | Every session is captured | You ask, and the agent writes it up | **You say it. The agent stores it and asks only on a conflict.** |
+| When a decision changes | You edit by hand. If two rules conflict, the agent may pick either. | Claude is asked to merge or drop stale notes | New facts are added and old ones stay | Not documented | `--replaces` retires the old learning. Its file stays. | **`revise` replaces it. The old rule is no longer recalled, and the history is kept.** |
+| Reason kept with the rule | If you write it | Sometimes | No | In summaries | Yes: decided, ruled out, watch out | **Always: claim, reason and source** |
+| Shared across Claude Code, Cursor and Codex | Partly: Claude Code reads `AGENTS.md` only when there is no `CLAUDE.md` | Claude Code only | Yes, over MCP | Claude Code first | Yes, as files in the repository | **Yes, one local store over MCP** |
+| Where it lives | Your repository | `~/.claude` | Hosted, or self-hosted with Docker | Local SQLite | Files in your repository, shared through Git | **Local SQLite, no account** |
+
+Trail-Code is the closest to AMB, and it does more: it also maps your code. Choose it when your team wants learnings reviewed and shared as files in one repository. Choose AMB when you want one store for all your projects and tools, and an agent that saves a stated decision without being told to.
 
 AMB keeps only what you said and pitfalls that were reproduced, each with its source. The agent does not store its own guesses. Recall stays short, and nothing has to be cleaned up later.
 
