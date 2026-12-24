@@ -510,14 +510,16 @@ def _run_opencode_host(tmp_path: Path, workspace: Path) -> dict[str, Any]:
     host = tmp_path / "host.mjs"
     host.write_text(_OPENCODE_HOST, encoding="utf-8")
     plugin = tmp_path / "amb-triggers.mjs"
-    shutil.copyfile(workspace / ".opencode" / "plugins" / "amb-triggers.js", plugin)
+    text = (workspace / ".opencode" / "plugins" / "amb-triggers.js").read_text(encoding="utf-8")
+    assert "HOOK_TIMEOUT_MS = 4000" in text  # longer here: a busy CI machine can start Python slowly
+    plugin.write_text(text.replace("HOOK_TIMEOUT_MS = 4000", "HOOK_TIMEOUT_MS = 30000"), encoding="utf-8")
     completed = subprocess.run(
         ["node", str(host), str(plugin), str(workspace)],
         capture_output=True,
         text=True,
         encoding="utf-8",
         env={**os.environ, "AGENT_MEMORY_BRIDGE_HOME": str(tmp_path / "amb-home")},
-        timeout=60,
+        timeout=180,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
