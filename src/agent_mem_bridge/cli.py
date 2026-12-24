@@ -1796,6 +1796,9 @@ def _run_triggers(namespace: argparse.Namespace) -> int:
                 print(json.dumps(report, indent=2, sort_keys=True))
             else:
                 print(f"client={report['client']} ok={str(bool(report['ok'])).lower()}")
+                for check in report["checks"]:
+                    if not check["ok"]:
+                        print(f"failed={check['moment']} {check.get('error') or ''}".rstrip())
             return 0 if report["ok"] else 1
     except (OSError, ValueError) as exc:
         print(f"agent-memory-bridge: triggers failed: {exc}", file=sys.stderr)

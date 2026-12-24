@@ -8,6 +8,12 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
+## Unreleased
+
+- OpenCode reminders now reach the agent (#124). OpenCode sends a request for the session title before the agent's first request, and the title model took the session rules and the prompt notes. They now travel with the user's message, which only the agent's requests carry. The plugin was run in OpenCode 1.19.6 and 1.1.4 with a scripted model. Run `triggers install opencode` again to replace an installed plugin; `triggers test opencode` now reports one that is out of date.
+- In OpenCode, tools that throw (a missing file, a failed edit) count toward the two-failure reminder, denied tools do not, a folder outside Git uses its own namespace instead of `project:project-e3b0c442`, and a hook command that exits early no longer ends the session.
+- The OpenCode plugin starts the hook only for file writes, shell commands and AMB reads, so other tools run without that delay.
+
 ## v0.44.0 — Bundled Skills and One Default Namespace
 
 - The `amb` and `amb-connect` skills now live in this repository and ship with the Claude Code plugin. Other agents install them with `npx skills add zzhang82/Agent-Memory-Bridge --skill amb`. They replace the retired Agent-Memory-Skills repository, whose last version described 0.39 (#155).

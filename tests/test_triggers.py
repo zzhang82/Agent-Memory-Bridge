@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -408,12 +411,7 @@ def test_install_opencode_triggers_writes_plugin_and_agents_md_for_project_and_u
     proj_agents = workspace / "AGENTS.md"
     assert proj_plugin.is_file()
     assert proj_agents.is_file()
-    plugin_text = proj_plugin.read_text(encoding="utf-8")
-    assert "trigger-hook --client opencode" in plugin_text
-    assert '"chat.message"' in plugin_text
-    assert '"tool.execute.before"' in plugin_text
-    assert '"tool.execute.after"' in plugin_text
-    assert '"experimental.chat.system.transform"' in plugin_text
+    assert "trigger-hook --client opencode" in proj_plugin.read_text(encoding="utf-8")
     assert MANAGED_BLOCK_START in proj_agents.read_text(encoding="utf-8")
 
     user = install_client_triggers("open-code", scope="user", cwd=workspace, home=home)
@@ -430,8 +428,15 @@ def test_install_opencode_triggers_writes_plugin_and_agents_md_for_project_and_u
     assert installed["installed"] is True
     assert installed["ok"] is True
 
+    # The plugin is a copy, so upgrading AMB leaves the old one in place.
+    proj_plugin.write_text(proj_plugin.read_text(encoding="utf-8") + "// older\n", encoding="utf-8")
+    outdated = verify_client_triggers("opencode", bridge_home=tmp_path / "amb-home", cwd=workspace, home=home)
+    installed = next(item for item in outdated["checks"] if item["moment"] == "installed_command")
+    assert outdated["ok"] is False
+    assert "`triggers install opencode` again" in installed["error"]
 
-def test_opencode_lowercase_tools_and_filepath_trigger_first_write_and_subagent_handoff(tmp_path: Path) -> None:
+
+def test_opencode_lowercase_tools_and_filepath_trigger_first_write(tmp_path: Path) -> None:
     bridge_home = tmp_path / "amb-home"
     scratch_write = run_trigger_hook(
         "opencode",
@@ -457,17 +462,120 @@ def test_opencode_lowercase_tools_and_filepath_trigger_first_write_and_subagent_
     )
     assert "First file write this session" in real_write["hookSpecificOutput"]["additionalContext"]
 
-    subagent = run_trigger_hook(
-        "opencode",
-        {
-            "hook_event_name": "PreToolUse",
-            "session_id": "oc-1",
-            "tool_name": "task",
-            "tool_input": {"description": "research"},
-        },
-        bridge_home=bridge_home,
+
+# Calls the installed plugin the way OpenCode 1.x does: the same hooks, order and message shapes,
+# recorded from a live run. It prints the messages each request would send to the model.
+_OPENCODE_HOST = """
+import { pathToFileURL } from "node:url";
+const [pluginPath, directory] = process.argv.slice(2);
+const { default: plugin } = await import(pathToFileURL(pluginPath));
+const hooks = await plugin({ directory, worktree: "/" });
+const sessionID = "ses_1";
+const history = [];
+
+async function prompt(id, parts) {
+  const message = { id, role: "user", sessionID };
+  await hooks["chat.message"]({ sessionID }, { message, parts });
+  history.push({ info: message, parts });
+}
+async function tool(callID, name, args, { error, output, metadata } = {}) {
+  await hooks["tool.execute.before"]({ tool: name, sessionID, callID }, { args });
+  const result = { title: "", output: output || "", metadata: metadata || {} };
+  if (!error) await hooks["tool.execute.after"]({ tool: name, sessionID, callID, args }, result);
+  const state = error ? { status: "error", error } : { status: "completed", output: result.output };
+  const part = { id: `prt_${callID}`, sessionID, callID, type: "tool", tool: name, state };
+  history.push({ info: { id: `msg_${callID}`, role: "assistant", sessionID }, parts: [part] });
+}
+async function request() {
+  const messages = structuredClone(history);
+  await hooks["experimental.chat.messages.transform"]({}, { messages });
+  return messages.map((m) => m.parts.map((p) => p.text || p.state?.output || p.state?.error || ""));
+}
+
+const text = (value, extra) => ({ type: "text", text: value, ...extra });
+await prompt("msg_1", [text("From now on use pnpm."), text("why did it crash", { synthetic: true })]);
+const seen = { hooks: Object.keys(hooks), stored: structuredClone(history) };
+seen.prompt = await request();
+await tool("call_1", "edit", { filePath: "/workspace/app.py" }, { error: "File not found" });
+await tool("call_2", "bash", { command: "ls" }, { error: "The user rejected permission to use this specific tool call." });
+seen.oneFailure = await request();
+await tool("call_3", "bash", { command: "npm test" }, { output: "1 failed", metadata: { exit: 1 } });
+seen.twoFailures = await request();
+seen.again = await request();
+console.log(JSON.stringify(seen));
+"""
+
+
+def _run_opencode_host(tmp_path: Path, workspace: Path) -> dict[str, Any]:
+    host = tmp_path / "host.mjs"
+    host.write_text(_OPENCODE_HOST, encoding="utf-8")
+    plugin = tmp_path / "amb-triggers.mjs"
+    text = (workspace / ".opencode" / "plugins" / "amb-triggers.js").read_text(encoding="utf-8")
+    assert "HOOK_TIMEOUT_MS = 4000" in text  # longer here: a busy CI machine can start Python slowly
+    plugin.write_text(text.replace("HOOK_TIMEOUT_MS = 4000", "HOOK_TIMEOUT_MS = 30000"), encoding="utf-8")
+    completed = subprocess.run(
+        ["node", str(host), str(plugin), str(workspace)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env={**os.environ, "AGENT_MEMORY_BRIDGE_HOME": str(tmp_path / "amb-home")},
+        timeout=180,
+        check=False,
     )
-    assert "Before dispatching a subagent" in subagent["hookSpecificOutput"]["additionalContext"]
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to run the OpenCode plugin")
+def test_opencode_plugin_shows_each_note_to_the_agent_and_only_to_the_agent(tmp_path: Path) -> None:
+    workspace = tmp_path / "My Repo"
+    workspace.mkdir()
+    install_client_triggers("opencode", cwd=workspace, home=tmp_path / "home")
+
+    seen = _run_opencode_host(tmp_path, workspace)
+
+    # The title request shares the session and is sent first, so nothing may wait in the system prompt
+    # or in the stored message, where the title model would take it.
+    assert "experimental.chat.system.transform" not in seen["hooks"]
+    assert "[amb-trigger]" not in json.dumps(seen["stored"])
+
+    prompt_note = seen["prompt"][0][-1]
+    # Outside Git, OpenCode reports "/" as the worktree. The folder still names the project.
+    assert "Agent Memory Bridge is connected" in prompt_note
+    assert "`project:my-repo`" in prompt_note
+    assert "lasting project decision. If it does" in prompt_note
+    assert "history/bug/resume" not in prompt_note  # that text was a file OpenCode attached
+
+    _, edit, denied = seen["oneFailure"]
+    assert "First file write this session" in edit[0]
+    assert "Two failed tool attempts" not in json.dumps(seen["oneFailure"])
+    assert "[amb-trigger]" not in denied[0]
+
+    assert "Two failed tool attempts" in seen["twoFailures"][3][0]
+    assert seen["twoFailures"][0] == seen["prompt"][0]
+    assert seen["twoFailures"][1] == edit
+    assert seen["again"] == seen["twoFailures"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js to run the OpenCode plugin")
+def test_opencode_plugin_leaves_the_session_alone_when_the_hook_command_fails(tmp_path: Path) -> None:
+    workspace = tmp_path / "repo"
+    workspace.mkdir()
+    install_client_triggers("opencode", cwd=workspace, home=tmp_path / "home")
+    plugin = workspace / ".opencode" / "plugins" / "amb-triggers.js"
+    # Exits at once without reading stdin.
+    broken = json.dumps([sys.executable, "-c", "raise SystemExit(1)"])
+    text = re.sub(
+        r"(?m)^const AMB_TRIGGER_HOOK_ARGV = .*$",
+        lambda _: f"const AMB_TRIGGER_HOOK_ARGV = {broken};",
+        plugin.read_text(encoding="utf-8"),
+    )
+    plugin.write_text(text, encoding="utf-8")
+
+    seen = _run_opencode_host(tmp_path, workspace)
+
+    assert "[amb-trigger]" not in json.dumps(seen)
+    assert seen["again"][3] == ["1 failed"]
 
 
 @pytest.mark.parametrize(
