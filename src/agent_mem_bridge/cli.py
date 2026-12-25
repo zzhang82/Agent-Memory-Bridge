@@ -9,6 +9,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Sequence
 
+from .consolidate import add_consolidate_parser, run_consolidate
 from .cross_client_activation import build_activation_receipt_from_db, render_activation_receipt_markdown
 from .database_maintenance import (
     backup_database,
@@ -39,6 +40,7 @@ from .memory_cli import (
     run_memory_revise,
     run_memory_show,
 )
+from .memory_trail import run_memory_trail
 from .onboarding import render_report, render_verify_success_message, run_doctor, run_verify
 from .paths import (
     resolve_bridge_db_path,
@@ -66,6 +68,7 @@ from .run_consolidation import (
     stage_run_consolidation_report,
 )
 from .service_lock import ServiceFileLock, ServiceLockConflict
+from .state_io import open_database_read_only
 from .storage import MemoryStore
 from .task_brief import build_task_brief_report, render_task_brief_markdown
 
@@ -152,6 +155,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_wal_checkpoint(namespace)
     if namespace.command == "signal-cleanup":
         return _run_signal_cleanup(namespace)
+    if namespace.command == "consolidate":
+        return run_consolidate(namespace)
     if namespace.command == "consolidate-runs":
         return _run_consolidate_runs(namespace)
     if namespace.command == "memory":
@@ -187,6 +192,8 @@ def _run_memory(parser: argparse.ArgumentParser, namespace: argparse.Namespace) 
         return run_memory_forget(namespace)
     if command == "revise":
         return run_memory_revise(namespace)
+    if command == "trail":
+        return run_memory_trail(namespace)
     if command == "audit":
         return run_memory_audit(namespace)
     if command == "compile-index":
@@ -195,8 +202,8 @@ def _run_memory(parser: argparse.ArgumentParser, namespace: argparse.Namespace) 
         return run_log_audit(namespace)
 
     print(
-        "usage: agent-memory-bridge memory {list,show,forget,revise,audit,compile-index,audit-logs} ...\n\n"
-        "Inspect, forget, revise, audit, compile index views, or audit logs for review candidates.",
+        "usage: agent-memory-bridge memory {list,show,trail,forget,revise,audit,compile-index,audit-logs} ...\n\n"
+        "Inspect, trace, forget, revise, audit, compile index views, or audit logs for review candidates.",
         file=sys.stderr,
     )
     return 2
@@ -672,6 +679,8 @@ def _build_parser() -> argparse.ArgumentParser:
     cleanup_parser.add_argument("--apply", action="store_true", help="Delete matching Signals; default is dry-run.")
     cleanup_parser.add_argument("--json", action="store_true", help="Emit JSON instead of plain text.")
 
+    add_consolidate_parser(subparsers)
+
     run_consolidation_parser = subparsers.add_parser(
         "consolidate-runs",
         help="Scan completed tracked work runs (episodes) and propose review-inbox lesson candidates.",
@@ -783,6 +792,17 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Host-local bearer credential file for --url.",
     )
+
+    memory_trail_parser = memory_subparsers.add_parser(
+        "trail",
+        help="Show how a record got to what it says now, or every change in a project, oldest first.",
+    )
+    memory_trail_parser.add_argument("id", nargs="?", help="Memory ID. Leave out for the whole namespace.")
+    memory_trail_parser.add_argument(
+        "--namespace", help="Without an ID, the namespace to read (default: bound namespace, else project:<folder>)."
+    )
+    memory_trail_parser.add_argument("--limit", type=int, default=30, help="Without an ID, the latest changes to show.")
+    memory_trail_parser.add_argument("--json", action="store_true", help="Emit JSON instead of Markdown.")
 
     memory_forget_parser = memory_subparsers.add_parser(
         "forget",
@@ -1523,7 +1543,7 @@ def _run_consolidate_runs(namespace: argparse.Namespace) -> int:
         print("agent-memory-bridge: consolidate-runs requires --shadow", file=sys.stderr)
         return 2
     try:
-        connection = _open_existing_database_read_only(resolve_bridge_db_path())
+        connection = open_database_read_only(resolve_bridge_db_path())
         try:
             report = build_run_consolidation_report(
                 None,
@@ -1543,19 +1563,6 @@ def _run_consolidate_runs(namespace: argparse.Namespace) -> int:
     else:
         print(render_run_consolidation_markdown(report))
     return 0
-
-
-def _open_existing_database_read_only(db_path: Path) -> sqlite3.Connection:
-    if not db_path.is_file():
-        raise FileNotFoundError(f"run consolidation requires an existing database: {db_path}")
-    connection = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
-    try:
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA query_only=ON")
-    except BaseException:
-        connection.close()
-        raise
-    return connection
 
 
 def _print_maintenance_report(report: dict[str, object], *, as_json: bool) -> None:

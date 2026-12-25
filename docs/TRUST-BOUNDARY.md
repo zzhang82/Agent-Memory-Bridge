@@ -106,7 +106,8 @@ memory result. It is append-only, receipt-bound, and shadow-only.
 
 Feedback does not rewrite memories, rebuild indexes, promote or suppress
 records, change recall results, or train ranking behavior. Use it as audit and
-review evidence, not as an automatic policy or learning path.
+review evidence, not as an automatic policy or learning path. The trust score
+that `consolidate` and `memory trail` show counts it as one of its reasons.
 
 ## Run And Episode Evidence
 

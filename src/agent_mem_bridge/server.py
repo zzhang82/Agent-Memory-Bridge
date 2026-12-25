@@ -15,6 +15,7 @@ from mcp.types import Tool as MCPTool
 from pydantic import Field
 
 from .agent_guidance import server_instructions
+from .consolidate import start_nightly
 from .mcp_boundary import (
     MCP_CACHE_HINTS,
     SERVER_DESCRIPTION,
@@ -28,6 +29,7 @@ from .mcp_boundary import (
     with_context_source_client,
 )
 from .paths import (
+    resolve_bridge_db_path,
     resolve_default_client_session_id,
     resolve_default_client_transport,
     resolve_default_client_workspace,
@@ -1398,4 +1400,5 @@ mcp = create_mcp_server()
 
 
 def main() -> None:
+    start_nightly(resolve_bridge_db_path())
     mcp.run(transport="stdio")

@@ -80,13 +80,17 @@ Every current record gets 0 to 100, starting at 50. Each reason that moves the s
 | L2, embeddings | Clusters above a cosine threshold | With `--apply --layer 2`: archives a member only when its content words are the same, in the same order, as the kept record's |
 | L3, a model the user configures | Clusters that L2 found but could not settle | Off unless a command is configured, and only with `--apply --layer 3` |
 
-"Use pnpm, not npm" and "Use npm, not pnpm" have a cosine similarity of 1.0 under a bag-of-words embedding. "Timeout 30" and "timeout 60" are close under any embedding. So similarity finds candidates and never retires anything by itself. A cluster whose members differ in content words is listed as **may disagree**, for the agent, the user or L3 to settle.
+"Use pnpm, not npm" and "Use npm, not pnpm" have a cosine similarity of 1.0 when words are counted. "Timeout 30" and "timeout 60" are close under any embedding. So similarity finds candidates and never retires anything by itself. A cluster whose members differ in content words is listed as **may disagree**, for the agent, the user or L3 to settle.
 
-L3 may answer "same", "different" or "merge". It cannot merge or archive a decision, a constraint or a postmortem: those are the user's words (#137). A merged record is marked as written by a model.
+Without an embedding model, L2 compares the words of the two claims. The threshold of 0.5 is measured on the public decision benchmark: with the old and the new version of 24 decisions stored side by side, it finds 19 of the 24 pairs and no unrelated pair. With a semantic embedding model it reads the stored vectors, and the threshold is 0.85, which is not measured.
+
+A pair that is right as it is gets the tag `distinct_from:<id>` through `annotate`, and is not reported again.
+
+L3 may answer "same", "different" or "merge". It cannot merge, archive or silence a decision, a constraint, a postmortem, or anything the user stated (#137): on those its answer is shown as advice. A merged record is marked as written by a model.
 
 ### 6. Archive, never delete. Undo is one command.
 
-Archiving adds a revision link from the copy to the kept record, tagged with the run id. Recall, browse, list and the index already leave out records with such a link. `consolidate --undo <run-id>` removes that run's links. It skips a copy whose kept record was revised later, because bringing that copy back would bring back a stale rule.
+Archiving adds a revision link from the copy to the kept record, signed with the run id, and gives the kept record the copy's labels. A copy that another record points at by id stays where it is. Recall, browse, list and the index already leave out records with such a link. `consolidate --undo <run-id>` removes that run's links. It skips a copy whose kept record was revised later, because bringing that copy back would bring back a stale rule.
 
 Forgetting a record also forgets the copies that consolidation archived under it. A person who asks to forget a sentence means every copy.
 
@@ -108,9 +112,11 @@ The digest lists items past their date and items returned but not checked for tw
 
 `PM-001` and up, per namespace, and a number is never reused. `applies_to` uses the same path globs as decisions. When an agent is about to change a matching file, the reminder names the postmortem once per session. Recall lists linked postmortems next to a record. Import keeps the Markdown body as it was, and export writes it back.
 
-### 11. The night run lives in `service`.
+### 11. The night run needs no scheduler.
 
-`agent-memory-bridge service` already runs maintenance lanes. A new lane runs the report once a night and keeps it in the AMB home folder. Setting `nightly = "apply"` lets it archive L1 copies. People who do not run the service can call `consolidate` from cron. When something needs attention, the session-start reminder adds one line; when nothing does, it adds none.
+A server that is already up, over stdio or HTTP, checks once an hour whether today's report is due and writes it to `upkeep/` in the AMB home folder. A lock keeps two servers from doing it twice, and a night that the machine slept through runs at the next chance. `[upkeep] nightly` is `report` by default; `apply` also archives L1 copies, and `off` turns it off. `consolidate` can also run from cron.
+
+When two of the user's decisions still disagree, the session-start reminder adds one line. When nothing does, it adds none.
 
 ## What this does not do
 

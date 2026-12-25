@@ -88,6 +88,15 @@ state_path = "consolidation-state.json"
 scan_limit = 200
 allow_reflex_sources = false
 
+# Daily memory upkeep, run by the MCP server itself. See docs/MEMORY-UPKEEP.md.
+[upkeep]
+nightly = "report" # off, report, or apply (archive copies with the same text)
+hour = 3
+# Layer 3 only: a program that reads one JSON cluster on stdin and answers JSON.
+model_command = []
+model_timeout_seconds = 60
+model_env_allowlist = []
+
 # Optional classifier-assisted enrichment.
 [classifier]
 mode = "off"

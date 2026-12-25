@@ -77,6 +77,7 @@ The [run-consolidation reference](RUN-CONSOLIDATION.md) describes the current sh
 | How do startup and task-time assembly work behind the existing MCP surface? | [Context Assembly](CONTEXT-ASSEMBLY.md) |
 | What are the privacy, provenance, and non-goal boundaries? | [Trust Boundary](TRUST-BOUNDARY.md) |
 | How do runs, artifacts, receipts, outcomes, and current authority work? | [Closed-Loop Episode Authority](CLOSED-LOOP-EPISODE.md) |
+| How are copies, disagreements and trust handled? | [Memory Upkeep](MEMORY-UPKEEP.md) |
 | What does shadow-only consolidation mean? | [Run Consolidation](RUN-CONSOLIDATION.md) |
 | What is implemented in the checked-out source? | [Production Status](PRODUCTION-STATUS.md) |
 | What is planned rather than implemented? | [Roadmap](ROADMAP.md) |
