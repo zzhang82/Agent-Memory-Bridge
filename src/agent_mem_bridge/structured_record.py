@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 RELATION_FIELDS = ("supports", "contradicts", "supersedes", "depends_on")
@@ -78,6 +80,35 @@ def build_structured_content(fields: dict[str, str]) -> str:
             continue
         lines.append(f"{normalized_key}: {normalized_value}")
     return "\n".join(lines)
+
+
+_FIELD_LINE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}:(\s|$)")
+
+
+def split_header(content: str) -> tuple[list[str], str]:
+    """The leading ``field: value`` lines, and the text after them exactly as it was."""
+
+    lines = content.split("\n")
+    count = 0
+    while count < len(lines) and _FIELD_LINE_RE.match(lines[count]):
+        count += 1
+    return lines[:count], "\n".join(lines[count:])
+
+
+def set_header_fields(content: str, updates: Mapping[str, str | None]) -> str:
+    """Set or, with None, drop fields in the header. The body is not touched, even where it looks like a field."""
+
+    header, body = split_header(content)
+    pending = {name: _compact_value(value) if value else None for name, value in updates.items()}
+    lines: list[str] = []
+    for line in header:
+        name = normalize_field_name(line.partition(":")[0])
+        if name not in updates:
+            lines.append(line)
+        elif value := pending.pop(name, None):
+            lines.append(f"{name}: {value}")
+    lines.extend(f"{name}: {value}" for name, value in pending.items() if value)
+    return "\n".join([*lines, body] if body else lines)
 
 
 def normalize_field_name(value: str) -> str:

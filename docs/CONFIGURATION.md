@@ -462,8 +462,8 @@ model_timeout_seconds = 60
 model_env_allowlist = []
 ```
 
-- `nightly`: `report` writes a report and changes nothing. `apply` also archives copies with the same text.
-  `off` turns it off.
+- `nightly`: `report` writes a report and changes nothing. `apply` also archives copies with the same text,
+  and moves stale open items one escalation step. `off` turns it off.
 - `hour`: the local hour from which the report of the day may run.
 - `model_command`: the program that `consolidate --layer 3` asks. Empty means that layer 3 is unavailable.
 - `model_env_allowlist`: environment variables to pass to that program, such as the name of an API key variable.

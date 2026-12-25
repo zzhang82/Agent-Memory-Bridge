@@ -4,8 +4,11 @@ from pathlib import Path
 from typing import Any
 
 from .memory_cli import _SUPERSEDED_SQL, display_memory_label, resolve_default_namespace, truncate_on_word
+from .open_item_rules import RECORD_TYPE as OPEN_ITEM
+from .open_item_rules import state_of
 from .repository import MEMORY_ROW_SELECT, MemoryRow
 from .storage import MemoryStore
+from .structured_record import parse_structured_content
 
 INDEX_SCHEMA = "memory.compiled_index.v1"
 MIN_INDEX_LINES = 10
@@ -51,10 +54,15 @@ def compile_memory_index(
     decisions: list[MemoryRow] = []
     constraints: list[MemoryRow] = []
     gotchas: list[MemoryRow] = []
+    open_items: list[MemoryRow] = []
     others: list[MemoryRow] = []
 
     for mem in parsed:
         rt = (mem.record_type or "").lower().strip()
+        if rt == OPEN_ITEM:
+            if state_of(parse_structured_content(mem.content)) != "done":
+                open_items.append(mem)
+            continue
         tags = set(mem.tags)
         if rt == "decision" or "kind:decision" in tags:
             decisions.append(mem)
@@ -85,10 +93,11 @@ def compile_memory_index(
         ("## Decisions", decisions),
         ("## Constraints", constraints),
         ("## Gotchas & Guidelines", gotchas),
+        ("## Open Items", open_items),
         ("## General Records", others),
     ]
 
-    total_records = len(parsed)
+    total_records = sum(len(group) for _, group in sections)
     rendered_records = 0
 
     for title, group in sections:

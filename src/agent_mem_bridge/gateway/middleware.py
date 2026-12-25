@@ -17,6 +17,7 @@ from typing import Any
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from ..open_item_rules import RECORD_TYPE as OPEN_ITEM
 from ..record_projection import build_record_projection
 from .audit import AuditEmitter, AuditRecord, current_iso_timestamp, summarize_arguments, summarize_output
 from .auth import GatewayConfig, MultiTokenVerifier
@@ -466,8 +467,14 @@ class EnterpriseGatewayMiddleware:
                             # Annotate and revise follow the stored actor. An admin may change
                             # another principal's memory; any other role may change a memory
                             # only when its stored actor equals the caller's principal_id.
-                            # A missing or blank actor is not owned by the caller.
-                            if tool_name in ("annotate", "revise"):
+                            # A missing or blank actor is not owned by the caller. An open item is
+                            # the exception: its owner returns it and another principal closes it.
+                            # The store checks who may make which change, by the bound actor.
+                            open_item = tool_name == "revise" and resolve_record_type(self.db_path, str(record_id)) == (
+                                "found",
+                                OPEN_ITEM,
+                            )
+                            if tool_name in ("annotate", "revise") and not open_item:
                                 actor_status, stored_actor = resolve_memory_actor(self.db_path, str(record_id))
                                 if actor_status == "error":
                                     duration_ms = (time.perf_counter() - start_time) * 1000

@@ -42,6 +42,7 @@ from .memory_cli import (
 )
 from .memory_trail import run_memory_trail
 from .onboarding import render_report, render_verify_success_message, run_doctor, run_verify
+from .open_items import add_items_parser, run_items
 from .paths import (
     resolve_bridge_db_path,
     resolve_bridge_home,
@@ -157,6 +158,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_signal_cleanup(namespace)
     if namespace.command == "consolidate":
         return run_consolidate(namespace)
+    if namespace.command == "items":
+        return run_items(namespace)
     if namespace.command == "consolidate-runs":
         return _run_consolidate_runs(namespace)
     if namespace.command == "memory":
@@ -680,6 +683,7 @@ def _build_parser() -> argparse.ArgumentParser:
     cleanup_parser.add_argument("--json", action="store_true", help="Emit JSON instead of plain text.")
 
     add_consolidate_parser(subparsers)
+    add_items_parser(subparsers)
 
     run_consolidation_parser = subparsers.add_parser(
         "consolidate-runs",
@@ -797,7 +801,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "trail",
         help="Show how a record got to what it says now, or every change in a project, oldest first.",
     )
-    memory_trail_parser.add_argument("id", nargs="?", help="Memory ID. Leave out for the whole namespace.")
+    memory_trail_parser.add_argument(
+        "id", nargs="?", help="Memory ID, or a number such as OI-001. Leave out for the whole namespace."
+    )
     memory_trail_parser.add_argument(
         "--namespace", help="Without an ID, the namespace to read (default: bound namespace, else project:<folder>)."
     )

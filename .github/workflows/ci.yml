@@ -134,6 +134,9 @@ jobs:
           src/agent_mem_bridge/upkeep.py
           src/agent_mem_bridge/consolidate.py
           src/agent_mem_bridge/memory_trail.py
+          src/agent_mem_bridge/managed_records.py
+          src/agent_mem_bridge/open_item_rules.py
+          src/agent_mem_bridge/open_items.py
 
       - name: Core branch coverage
         run: >

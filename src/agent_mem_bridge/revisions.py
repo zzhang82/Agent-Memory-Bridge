@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .managed_records import managed_type, prepare_revision, refuse_replacing_managed
 from .provenance import PROVENANCE_FIELDS, normalize_provenance_mapping
 from .record_projection import sync_record_projection
 from .repository import (
@@ -171,9 +172,6 @@ def revise_entry(
     if not cleaned_content:
         raise ValueError("replacement_content must not be empty")
 
-    structured = parse_structured_content(cleaned_content)
-    if cleaned_id not in structured.values("supersedes"):
-        cleaned_content = f"{cleaned_content}\nsupersedes: {cleaned_id}"
     requested_provenance = normalize_provenance_mapping(provenance) or {}
     with store._connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -188,6 +186,24 @@ def revise_entry(
                 raise ValueError(
                     "learning candidates and reviews must use the governed review workflow before revision"
                 )
+            if record_type := managed_type(source.content):
+                cleaned_content = prepare_revision(
+                    conn,
+                    memory_id=cleaned_id,
+                    namespace=source.namespace,
+                    before=source.content,
+                    author=source.actor,
+                    content=cleaned_content,
+                    record_type=record_type,
+                    actor=actor,
+                )
+            else:
+                if record_type := managed_type(cleaned_content):
+                    raise ValueError(f"store a new record of type {record_type}; {cleaned_id} is not one")
+                replaced = parse_structured_content(cleaned_content).values("supersedes")
+                refuse_replacing_managed(conn, replaced)
+                if cleaned_id not in replaced:
+                    cleaned_content = f"{cleaned_content}\nsupersedes: {cleaned_id}"
 
             if tags is not None:
                 explicit_tags = normalize_tags(tags)

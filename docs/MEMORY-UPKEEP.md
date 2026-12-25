@@ -58,7 +58,7 @@ A decision, a constraint, a postmortem and anything the user stated is never cha
 
 ## Every day, without setting anything up
 
-A running AMB server writes the report once a day to `upkeep/` in the AMB home folder: `latest.json`, and one Markdown page a day for two weeks. Set `nightly = "apply"` in [`[upkeep]`](CONFIGURATION.md#upkeep) to archive copies with the same text as well, or `"off"` to stop it.
+A running AMB server writes the report once a day to `upkeep/` in the AMB home folder: `latest.json`, and one Markdown page a day for two weeks. Set `nightly = "apply"` in [`[upkeep]`](CONFIGURATION.md#upkeep) to archive copies with the same text and escalate stale [open items](OPEN-ITEMS.md) as well, or `"off"` to stop it.
 
 To run it from cron instead:
 

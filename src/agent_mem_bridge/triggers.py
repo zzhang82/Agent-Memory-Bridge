@@ -496,13 +496,16 @@ def _startup_rules_text(namespace: str) -> str:
 
 
 def _session_start_text(namespace: str, bridge_home: Path) -> str:
-    from .consolidate import startup_notice
+    from . import consolidate, open_items
 
+    db_path = resolve_bridge_db_path()
+    notices: list[str | None] = [_startup_rules_text(namespace)]
     try:
-        notice = startup_notice(namespace, bridge_home=bridge_home, db_path=resolve_bridge_db_path())
+        notices.append(consolidate.startup_notice(namespace, bridge_home=bridge_home, db_path=db_path))
+        notices.append(open_items.startup_notice(namespace, db_path=db_path))
     except (OSError, ValueError, sqlite3.Error):
-        notice = None
-    return "\n".join(text for text in (_startup_rules_text(namespace), notice) if text)
+        pass  # A reminder must never stop a session from starting.
+    return "\n".join(text for text in notices if text)
 
 
 def _intent_note(namespace: str) -> str:

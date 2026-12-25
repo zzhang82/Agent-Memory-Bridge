@@ -21,6 +21,7 @@ from agent_mem_bridge.gateway import (
     load_gateway_config,
 )
 from agent_mem_bridge.http_transport import build_http_app
+from agent_mem_bridge.open_items import list_items
 from agent_mem_bridge.storage import MemoryStore
 
 
@@ -2212,3 +2213,60 @@ def test_middleware_initialization_requires_db_path() -> None:
             audit_emitter=AuditEmitter(sink=lambda r: None),
             db_path=None,  # type: ignore[arg-type]
         )
+
+
+def test_an_open_item_is_returned_by_one_principal_and_closed_by_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = _isolated_store(tmp_path, monkeypatch)
+    names = ("lead", "worker", "outsider")
+    principals = [
+        {
+            "principal_id": f"agent:{name}",
+            "token": f"{name}-secret-token-12345678",
+            "role": "writer",
+            "allowed_namespaces": ["project:other" if name == "outsider" else "project:shop"],
+        }
+        for name in names
+    ]
+    app = build_http_app(
+        HttpTransportConfig(
+            allowed_hosts=("testserver",),
+            allowed_origins=("http://testserver",),
+            auth_mode="rbac",
+            gateway_config_json=json.dumps({"principals": principals}),
+        ),
+        store=store,
+    )
+
+    with TestClient(app) as client:
+        headers = {name: _initialize_session(client, f"{name}-secret-token-12345678") for name in names}
+
+        def current() -> str:
+            with sqlite3.connect(store.db_path) as conn:
+                return str(
+                    conn.execute(
+                        "SELECT id FROM memories WHERE id NOT IN (SELECT predecessor_id FROM memory_revisions)"
+                    ).fetchone()[0]
+                )
+
+        def revise(who: str, content: str, **more: Any) -> Any:
+            arguments = {"id": current(), "replacement_content": f"record_type: open-item\n{content}", **more}
+            return client.post("/mcp", json=_jsonrpc_call("revise", arguments), headers=headers[who])
+
+        item = {"namespace": "project:shop", "content": "record_type: open-item\nclaim: Fix it\nowner: agent:worker"}
+        client.post("/mcp", json=_jsonrpc_call("store", item), headers=headers["lead"])
+        assert revise("outsider", "state: blocked\nblocked_reason: x").status_code == 403
+        returned = revise("worker", "state: returned\nevidence: https://example.com/run/7")
+        assert returned.json()["result"]["isError"] is False, returned.text
+        # The gateway names the actor, so the worker cannot close it as someone else.
+        own = revise("worker", "state: done\ncheck: fine", actor="agent:lead")
+        assert own.json()["result"]["isError"] is True and "cannot close it" in own.text
+        annotated = client.post(
+            "/mcp", json=_jsonrpc_call("annotate", {"id": current(), "title": "Mine"}), headers=headers["lead"]
+        )
+        assert annotated.status_code == 403
+        assert revise("lead", "state: done\ncheck: fine").json()["result"]["isError"] is False
+    with store._connect() as conn:
+        (item_now,) = list_items(conn, "project:shop", done=True)
+    assert (item_now["state"], item_now["checked_by"]) == ("done", "agent:lead")

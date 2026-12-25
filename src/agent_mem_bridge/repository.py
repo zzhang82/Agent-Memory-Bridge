@@ -8,11 +8,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from .lineage import DEGRADING_LINEAGE_RELATIONS, LineageRelation
+from .managed_records import managed_type, prepare_new, refuse_replacing_managed
 from .namespaces import canonical_namespace
 from .record_projection import sync_record_projection
 from .relation_metadata import extract_relation_tags, parse_relation_metadata, resolve_validity_status
 from .schema import exact_content_hash as exact_content_hash_for_content
 from .signals import SignalSnapshot, effective_signal_status, resolve_signal_expiry
+from .structured_record import parse_structured_content
 
 HASHTAG_RE = re.compile(r"(?<!\w)#([A-Za-z][A-Za-z0-9_/-]*)")
 WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]")
@@ -276,14 +278,23 @@ def store_entry(
     if cleaned_kind != "signal" and (expires_at is not None or ttl_seconds is not None):
         raise ValueError("expires_at and ttl_seconds are only valid for kind='signal'")
 
-    payload_tags = merge_tags(tags, title=title, content=cleaned_content)
-    is_learning_candidate = int(bool(HIDDEN_REVIEW_LANE_TAGS.intersection(payload_tags)))
-    content_hash = content_hash_for_content(cleaned_content)
-    exact_hash = exact_content_hash_for_content(cleaned_content)
     resolved_expires_at = resolve_signal_expiry(expires_at=expires_at, ttl_seconds=ttl_seconds)
     signal_status = "pending" if cleaned_kind == "signal" else None
 
     with store._connect() as conn:
+        if cleaned_kind == "memory":
+            if record_type := managed_type(cleaned_content):
+                conn.execute("BEGIN IMMEDIATE")
+                cleaned_content = prepare_new(
+                    conn, namespace=cleaned_namespace, content=cleaned_content, record_type=record_type, actor=actor
+                )
+                tags = [*(tags or []), f"kind:{record_type}"]
+            elif targets := parse_structured_content(cleaned_content).values("supersedes"):
+                refuse_replacing_managed(conn, targets)
+        payload_tags = merge_tags(tags, title=title, content=cleaned_content)
+        is_learning_candidate = int(bool(HIDDEN_REVIEW_LANE_TAGS.intersection(payload_tags)))
+        content_hash = content_hash_for_content(cleaned_content)
+        exact_hash = exact_content_hash_for_content(cleaned_content)
         if cleaned_kind != "signal":
             existing = conn.execute(
                 f"""
