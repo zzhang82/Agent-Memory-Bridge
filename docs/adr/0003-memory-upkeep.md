@@ -1,0 +1,128 @@
+# ADR-0003: Memory upkeep: consolidate, score, close, look back
+
+Status: accepted for the work on #162, #163, #164 and #165.
+Date: 2026-12-25
+
+## Why
+
+AMB is meant to replace the memory that coding agents ship with. A store that only grows gets worse: copies pile up, expired rules stay in recall, two records disagree, and work that was handed out is never closed because closing it depended on someone remembering. Four issues describe parts of that one problem:
+
+- #162: a nightly consolidation in three layers.
+- #165: open items that surface when they go stale, and cannot be closed by their own author.
+- #164: which version of a skill each agent has, and which one it used.
+- #163: postmortems that are numbered, linked and shown before the files they are about change.
+
+Two needs join them: a **trust score with a funnel**, so that the store can say which records to rely on, and a **trail**, so that anyone can look back at how a record got to where it is.
+
+## The loop
+
+```mermaid
+flowchart LR
+    S[store / revise] --> F[Funnel<br/>current, unique, checked, trusted]
+    F --> R[Report]
+    R -->|opt-in| A[Archive copies<br/>supersede, never delete]
+    A --> T[Trail<br/>who, when, why]
+    A -.->|undo by run id| S
+    O[Open items] --> R
+    P[Postmortems] --> S
+    R -->|one line at session start| S
+```
+
+Consolidation is the center. It runs each night, reads the whole store, and writes a report. It changes records only when the owner turned that on.
+
+## Decisions
+
+### 1. Everything is an ordinary record. Schema stays v12.
+
+Open items, postmortems, skills and skill uses are `kind="memory"` records with a `record_type`, in the same `field: value` shape as decisions. A change of state is a `revise`, so the old state, the actor and the reason are kept by the revision link that already exists.
+
+An older AMB refuses to open a store with a newer schema. Several agents share one store and do not upgrade together, so a schema v13 would take memory away from every agent that is one version behind. Records need no migration: a 0.44.1 store opens as it is, and a 0.44.1 client can still read a store that holds the new records.
+
+The rules for these types run inside the store and revise transactions, not in the CLI. An agent that uses MCP gets the same numbering and the same refusals.
+
+### 2. No new MCP tools.
+
+The default surface stays at 13 tools (#139). Agents write the new types with `store` and `revise`, and find them with `recall` and `tags_any=["kind:postmortem"]`. The CLI adds commands for people and for scheduled jobs.
+
+### 3. Trust is a score with reasons, computed when it is read.
+
+Every current record gets 0 to 100, starting at 50. Each reason that moves the score is listed next to it, so the number can be argued with.
+
+| Reason | Points |
+|---|---|
+| The user said it, or a person reviewed it (`source: user-direction`, `confidence: validated` or `human-reviewed`) | +20 |
+| It has a reason, a cause or a fix | +5 |
+| It has evidence, or another record supports it | +5 |
+| Someone confirmed it against a commit | +10 |
+| Another session or client stored the same thing | +5 each, up to +15 |
+| Recall feedback says helpful | +5 each, up to +15 |
+| Written by an automatic process, or marked candidate, tentative or low | -15 |
+| Recall feedback says outdated or misleading | -20 each, up to -40 |
+| A file or record it depends on has changed | -25 |
+| A record it was built from was deleted | -15 |
+
+70 and above is **trusted**, 40 to 69 is **usable**, below 40 **needs a look**.
+
+- Age alone does not lower the score. An old decision is still the decision.
+- The weights are a judgment, not learned from data. They sit in one table in the code.
+- The score orders reports and picks which copy to keep. It does not change recall ranking and does not retire a record. The rule that feedback never changes recall on its own stays.
+- Actors and clients are what the caller said they are, as everywhere in AMB. Only the HTTP gateway checks them.
+
+### 4. The funnel shows what falls out, and why.
+
+`stored → current → unique → checked → trusted`. For each step the report gives the count, the records that fell out, and the reason: replaced, expired, same text as another, disagrees with another, needs a look.
+
+### 5. Similar is not the same.
+
+| Layer | Finds | May change the store |
+|---|---|---|
+| L1, no model | Same words, ignoring case, spacing, punctuation and bookkeeping fields; expired and replaced records; the same text from different clients or namespaces | With `--apply`: archives copies inside one namespace |
+| L2, embeddings | Clusters above a cosine threshold | With `--apply --layer 2`: archives a member only when its content words are the same, in the same order, as the kept record's |
+| L3, a model the user configures | Clusters that L2 found but could not settle | Off unless a command is configured, and only with `--apply --layer 3` |
+
+"Use pnpm, not npm" and "Use npm, not pnpm" have a cosine similarity of 1.0 under a bag-of-words embedding. "Timeout 30" and "timeout 60" are close under any embedding. So similarity finds candidates and never retires anything by itself. A cluster whose members differ in content words is listed as **may disagree**, for the agent, the user or L3 to settle.
+
+L3 may answer "same", "different" or "merge". It cannot merge or archive a decision, a constraint or a postmortem: those are the user's words (#137). A merged record is marked as written by a model.
+
+### 6. Archive, never delete. Undo is one command.
+
+Archiving adds a revision link from the copy to the kept record, tagged with the run id. Recall, browse, list and the index already leave out records with such a link. `consolidate --undo <run-id>` removes that run's links. It skips a copy whose kept record was revised later, because bringing that copy back would bring back a stale rule.
+
+Forgetting a record also forgets the copies that consolidation archived under it. A person who asks to forget a sentence means every copy.
+
+### 7. The trail reads what is already stored.
+
+`memory trail <id>` prints one record the way an ADR reads: the current text, its status and trust, then each version with its date, author and reason for the change, the copies that were folded in, the feedback, and the postmortems that link to it. Forgotten versions appear as forgotten, without their text. `memory trail` without an id prints the changes of the whole project in order.
+
+### 8. Open items: the author cannot close them.
+
+States: `open → returned → done`, or `blocked`. An item has an owner and an expected-by date; a missing date becomes seven days. Closing needs evidence, and a check by an actor who never owned the item and did not return it. A file given as evidence is stored with its SHA-256, and the check fails if the file has changed.
+
+The digest lists items past their date and items returned but not checked for two days. `digest --escalate` moves each of them one step a day at most: reminder, then the alternate owner, then "needs a person". Each step is a revision, so it is in the trail. Without `--escalate` nothing is written.
+
+### 9. Skills: AMB keeps the register, not the files.
+
+`skills register <folder>` records name, version, digest, scope and review date. `skills verify` compares the register with the skill folders of each client, and with any folder given as `name=path`, and writes nothing. An agent records a use with the version it used. `skills undo <name>` returns the register to the previous version; `verify` then names the agents that still have the withdrawn one. AMB does not copy skill files: installers do that, and AMB would become a second one.
+
+### 10. Postmortems: numbered, linked, and shown in time.
+
+`PM-001` and up, per namespace, and a number is never reused. `applies_to` uses the same path globs as decisions. When an agent is about to change a matching file, the reminder names the postmortem once per session. Recall lists linked postmortems next to a record. Import keeps the Markdown body as it was, and export writes it back.
+
+### 11. The night run lives in `service`.
+
+`agent-memory-bridge service` already runs maintenance lanes. A new lane runs the report once a night and keeps it in the AMB home folder. Setting `nightly = "apply"` lets it archive L1 copies. People who do not run the service can call `consolidate` from cron. When something needs attention, the session-start reminder adds one line; when nothing does, it adds none.
+
+## What this does not do
+
+- It does not rerank recall, rewrite a decision, or store what an agent guessed.
+- It does not verify who an actor is outside the gateway.
+- It does not read a remote store from the CLI. Run the upkeep commands on the machine that holds the store.
+
+## Order of work
+
+1. #162: funnel, trust, consolidation, undo and trail.
+2. #165: open items, on a small shared module for numbered records.
+3. #163: postmortems, on the same module.
+4. #164: the skill register.
+
+Each is one pull request, with a test for every acceptance point in its issue and an upgrade test on a store written by 0.44.1.
