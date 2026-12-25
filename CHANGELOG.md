@@ -8,6 +8,15 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
+## Unreleased
+
+- Adds `consolidate`: a report of copies, expired records, records that may disagree, and a trust score with its reasons for each record. `--apply` archives copies without deleting them, `--undo <run-id>` brings them back, and `--layer 3` asks a model you configure (#162).
+- Adds `memory trail`: how a record got to what it says now, or every change in a project (#162).
+- A running server writes the consolidation report once a day. Set `[upkeep] nightly` to `apply` or `off` to change that (#162).
+- **Changed:** when two current decisions disagree, the session-start reminder adds one line that names them (#162).
+
+See [Memory upkeep](docs/MEMORY-UPKEEP.md).
+
 ## v0.44.1 — First-Run Fixes and Worktrees
 
 - **Changed:** a Git worktree uses the namespace of its main checkout, so decisions saved in one are found in the other (#158).

@@ -20,6 +20,8 @@ ALLOWED_KINDS = {"memory", "signal"}
 LEARNING_CANDIDATE_TAG = "kind:learning-candidate"
 LEARNING_REVIEW_TAG = "kind:learning-review"
 HIDDEN_REVIEW_LANE_TAGS = {LEARNING_CANDIDATE_TAG, LEARNING_REVIEW_TAG}
+# How `consolidate` signs the revision link from an archived copy to the record it kept.
+ARCHIVE_REASON = "consolidate run="
 MEMORY_ROW_COLUMNS = (
     "id",
     "namespace",
@@ -653,8 +655,17 @@ def _indexed_derivation_closure(
                 JOIN memories m ON m.id = e.source_id
                 WHERE e.machine_owned = 1
                   AND e.target_id IN ({placeholders})
+                UNION
+                -- Archived copies say the same thing, so forgetting the kept record forgets them too.
+                -- A model wrote layer 3, so its sources stay.
+                SELECT r.predecessor_id, m.rowid
+                FROM memory_revisions r
+                JOIN memories m ON m.id = r.predecessor_id
+                WHERE r.reason LIKE '{ARCHIVE_REASON}%'
+                  AND r.reason NOT LIKE '% layer=3:%'
+                  AND r.successor_id IN ({placeholders})
                 """,
-                chunk,
+                [*chunk, *chunk],
             ).fetchall()
             for row in rows:
                 source_id = str(row["source_id"])

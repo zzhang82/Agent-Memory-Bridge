@@ -628,6 +628,36 @@ def resolve_consolidation_allow_reflex_sources() -> bool:
     )
 
 
+def resolve_upkeep_dir() -> Path:
+    return resolve_bridge_home() / "upkeep"
+
+
+def resolve_upkeep_nightly() -> str:
+    mode = _resolve_str("AGENT_MEMORY_BRIDGE_UPKEEP_NIGHTLY", ("upkeep", "nightly"), "report").lower()
+    if mode not in {"off", "report", "apply"}:
+        raise ValueError("[upkeep] nightly must be off, report or apply")
+    return mode
+
+
+def resolve_upkeep_hour() -> int:
+    hour = _resolve_int("AGENT_MEMORY_BRIDGE_UPKEEP_HOUR", ("upkeep", "hour"), 3)
+    if not 0 <= hour <= 23:
+        raise ValueError("[upkeep] hour must be between 0 and 23")
+    return hour
+
+
+def resolve_upkeep_model_command() -> str | tuple[str, ...]:
+    return _resolve_command("AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_COMMAND", ("upkeep", "model_command"))
+
+
+def resolve_upkeep_model_timeout_seconds() -> float:
+    return _resolve_float("AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_TIMEOUT_SECONDS", ("upkeep", "model_timeout_seconds"), 60.0)
+
+
+def resolve_upkeep_model_env_allowlist() -> tuple[str, ...]:
+    return _resolve_str_list("AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_ENV_ALLOWLIST", ("upkeep", "model_env_allowlist"))
+
+
 def resolve_governance_trigger_scan_limit() -> int:
     return _resolve_int(
         "AGENT_MEMORY_BRIDGE_GOVERNANCE_TRIGGER_SCAN_LIMIT",

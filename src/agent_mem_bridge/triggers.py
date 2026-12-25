@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shlex
+import sqlite3
 import subprocess
 import tempfile
 import tomllib
@@ -18,7 +19,7 @@ from .connectors import (
     bridge_launch_argv,
     normalize_connector_client,
 )
-from .paths import resolve_bridge_home, resolve_repository_snapshot_root
+from .paths import resolve_bridge_db_path, resolve_bridge_home, resolve_repository_snapshot_root
 from .project_resolution import default_project_namespace
 from .service_lock import ServiceFileLock, ServiceLockConflict
 
@@ -494,6 +495,16 @@ def _startup_rules_text(namespace: str) -> str:
     )
 
 
+def _session_start_text(namespace: str, bridge_home: Path) -> str:
+    from .consolidate import startup_notice
+
+    try:
+        notice = startup_notice(namespace, bridge_home=bridge_home, db_path=resolve_bridge_db_path())
+    except (OSError, ValueError, sqlite3.Error):
+        notice = None
+    return "\n".join(text for text in (_startup_rules_text(namespace), notice) if text)
+
+
 def _intent_note(namespace: str) -> str:
     return (
         f"[amb-trigger] This prompt has history/bug/resume intent. Run one targeted `recall` (limit<=5) "
@@ -617,7 +628,7 @@ def _handle_claude_or_codex(
     namespace: str,
 ) -> dict[str, Any]:
     if event == "SessionStart":
-        return _claude_context(event, _startup_rules_text(namespace))
+        return _claude_context(event, _session_start_text(namespace, bridge_home))
 
     if event == "UserPromptSubmit":
         prompt = str(payload.get("prompt") or "")
@@ -680,7 +691,7 @@ def _handle_cursor(
     namespace: str,
 ) -> dict[str, Any]:
     if event == "sessionStart":
-        return {"additional_context": _startup_rules_text(namespace)}
+        return {"additional_context": _session_start_text(namespace, bridge_home)}
 
     if event == "beforeSubmitPrompt":
         _update_session_state(bridge_home, "cursor", session_id, _mark_prompt(str(payload.get("prompt") or "")))
@@ -738,7 +749,7 @@ def _handle_vscode(
     namespace: str,
 ) -> dict[str, Any]:
     if event == "sessionStart":
-        return {"additionalContext": _startup_rules_text(namespace)}
+        return {"additionalContext": _session_start_text(namespace, bridge_home)}
 
     if event == "userPromptSubmitted":
         _update_session_state(bridge_home, "vscode", session_id, _mark_prompt(str(payload.get("prompt") or "")))

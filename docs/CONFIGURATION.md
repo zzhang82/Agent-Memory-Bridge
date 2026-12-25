@@ -449,6 +449,25 @@ this boundary. A reviewed reflex result must be copied or replaced through an
 explicit reviewed workflow before it can feed consolidation while this setting
 remains `false`.
 
+## `[upkeep]`
+
+Controls the daily memory report. See [Memory upkeep](MEMORY-UPKEEP.md).
+
+```toml
+[upkeep]
+nightly = "report"
+hour = 3
+model_command = []
+model_timeout_seconds = 60
+model_env_allowlist = []
+```
+
+- `nightly`: `report` writes a report and changes nothing. `apply` also archives copies with the same text.
+  `off` turns it off.
+- `hour`: the local hour from which the report of the day may run.
+- `model_command`: the program that `consolidate --layer 3` asks. Empty means that layer 3 is unavailable.
+- `model_env_allowlist`: environment variables to pass to that program, such as the name of an API key variable.
+
 ## `[profile]`
 
 Names used by the profile-level reflex and consolidation helpers: `namespace`
@@ -481,6 +500,11 @@ You can leave this section alone if you only want the basic bridge runtime.
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_ENABLED` | enable periodic embedding sidecar maintenance in `service` |
 | `AGENT_MEMORY_BRIDGE_REFLEX_ENABLED` | enable summary-to-learn/gotcha reflex promotion in `service`; default is false |
 | `AGENT_MEMORY_BRIDGE_CONSOLIDATION_ENABLED` | enable strong consolidation in `service`; default is false |
+| `AGENT_MEMORY_BRIDGE_UPKEEP_NIGHTLY` | daily upkeep report: `off`, `report` or `apply`; default is `report` |
+| `AGENT_MEMORY_BRIDGE_UPKEEP_HOUR` | local hour from which the daily report may run; default is 3 |
+| `AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_COMMAND` | program that `consolidate --layer 3` asks |
+| `AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_TIMEOUT_SECONDS` | seconds to wait for that program; default is 60 |
+| `AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_ENV_ALLOWLIST` | comma-separated variables to pass to that program |
 | `AGENT_MEMORY_BRIDGE_CONSOLIDATION_ALLOW_REFLEX_SOURCES` | allow automatic reflex learn/gotcha rows to feed stronger consolidation; default is false |
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_STATE_PATH` | local state file for sidecar scheduler timing |
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_INTERVAL_SECONDS` | minimum seconds between scheduled sidecar batches |

@@ -139,6 +139,8 @@ These are CLI commands, not MCP tools. Run them in the repository when the user 
 | `uvx agent-memory-bridge decisions import` | Turns rules from those files and ADRs into decisions. It previews first and saves only what the user picks. |
 | `uvx agent-memory-bridge decisions export` | Writes the current decisions to `.amb/decisions.md` to commit. |
 | `uvx agent-memory-bridge decisions check --base origin/main` | Reports changed files that a decision forbids or applies to. The GitHub Action runs the same check on pull requests. |
+| `uvx agent-memory-bridge consolidate` | Shows copies, records that may disagree, and how far each record can be trusted. It changes nothing unless the user adds `--apply`. |
+| `uvx agent-memory-bridge memory trail <id>` | Shows every version of a record, who changed it and why. |
 
 ## Redlines
 

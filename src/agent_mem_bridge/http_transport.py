@@ -19,6 +19,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .consolidate import start_nightly
 from .deployment_config import HttpTransportConfig, read_token_file
 from .mcp_boundary import package_version, tool_order, tool_schema_digest, tool_schema_sha256
 from .paths import resolve_bridge_db_path
@@ -205,6 +206,7 @@ def run_http_server(config: HttpTransportConfig) -> None:
         store_factory=lambda: MemoryStore.from_env(require_local_filesystem=True),
         readiness_db_path=resolve_bridge_db_path(),
     )
+    start_nightly(resolve_bridge_db_path())
     uvicorn.run(app, host=config.host, port=config.port, access_log=False)
 
 
