@@ -35,6 +35,7 @@ from .paths import (
 from .repository import ARCHIVE_REASON, MemoryRow, delete_entry_in_transaction
 from .revisions import RESERVED_POLICY_TAG_PREFIXES, annotate_entry
 from .service_lock import ServiceFileLock, ServiceLockConflict
+from .skills import DEFAULT_NAMESPACE, default_catalogs, render_verify, verify
 from .state_io import load_json_state, open_database_read_only, write_json_state_atomic
 from .storage import MemoryStore
 from .trust import origin
@@ -495,10 +496,13 @@ def run_nightly(db_path: Path, *, now: datetime | None = None) -> dict[str, Any]
             return None
         report = consolidate(db_path, namespace=None, apply=mode == "apply", now=now)
         report["open_items"] = digest(db_path, None, apply=mode == "apply", now=now)
+        report["skills"] = skills = _verify_skills(db_path)
         write_json_state_atomic(folder / LATEST_REPORT, report)
         page = folder / f"{today}.md"
-        items = render_digest(report["open_items"])
-        page.write_text(f"{render_markdown(report, limit=20)}\n\n## Open items\n\n{items}\n", encoding="utf-8")
+        text = f"{render_markdown(report, limit=20)}\n\n## Open items\n\n{render_digest(report['open_items'])}\n"
+        if skills["skills"]:
+            text += f"\n## Skills\n\n{render_verify(skills)}\n"
+        page.write_text(text, encoding="utf-8")
         ensure_private_file(page)
         oldest = (local.date() - timedelta(days=KEPT_REPORTS)).isoformat()
         for old in folder.glob("20??-??-??.md"):
@@ -506,6 +510,15 @@ def run_nightly(db_path: Path, *, now: datetime | None = None) -> dict[str, Any]
                 old.unlink(missing_ok=True)
         write_json_state_atomic(folder / "state.json", {"last_run": today})
     return report
+
+
+def _verify_skills(db_path: Path) -> dict[str, Any]:
+    # A server runs in the folder of one project, so the daily report covers the home folder and the configuration.
+    conn = open_database_read_only(db_path)
+    try:
+        return verify(conn, DEFAULT_NAMESPACE, default_catalogs(None))
+    finally:
+        conn.close()
 
 
 def start_nightly(db_path: Path) -> threading.Thread:

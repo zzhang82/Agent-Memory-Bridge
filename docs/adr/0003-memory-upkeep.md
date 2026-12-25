@@ -106,7 +106,7 @@ The digest lists items past their date and items returned but not checked for tw
 
 ### 9. Skills: AMB keeps the register, not the files.
 
-`skills register <folder>` records name, version, digest, scope and review date. `skills verify` compares the register with the skill folders of each client, and with any folder given as `name=path`, and writes nothing. An agent records a use with the version it used. `skills undo <name>` returns the register to the previous version; `verify` then names the agents that still have the withdrawn one. AMB does not copy skill files: installers do that, and AMB would become a second one.
+`skills register <folder>` records name, version, digest, scope and review date. `skills verify` compares the register with the skill folders of each client, and with any folder given as `name=path`, and writes nothing. A folder's content cannot change under the same version. An agent records a use with the version it used. `skills undo <name>` returns the register to the previous version; `verify` then names the agents that still have the withdrawn one. AMB does not copy skill files: installers do that, and AMB would become a second one.
 
 ### 10. Postmortems: numbered, linked, and shown in time.
 

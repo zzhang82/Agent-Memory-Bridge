@@ -1,6 +1,6 @@
 # Work Records
 
-Records that have a number and a state. AMB assigns the number, and refuses a change that breaks the rules below. Send only the fields that change in `revise`, always with `record_type` and `actor`.
+Records with rules of their own. AMB assigns the numbers, and refuses a change that breaks a rule. Send only the fields that change in `revise`, always with `record_type` and `actor`.
 
 ## Open items
 
@@ -44,3 +44,19 @@ store(
 - `applies_to` uses the same path globs as a decision. Before you change such a file, a reminder names the postmortem. Check your change against its cause.
 - `bad` and `good` hold the code before and after, or a link to the diff.
 - `recall` with `tags_any=["kind:postmortem"]` finds postmortems for a task. A recalled record that has postmortems lists them under `postmortems`.
+
+## Skill use
+
+When the project keeps a skill register, record a registered skill after you applied it:
+
+```text
+store(
+  namespace="project:demo-app",
+  kind="memory",
+  actor="bot-b",
+  content="record_type: skill-use\nskill: deploy\nversion: 1.1.0"
+)
+```
+
+- Write the version that you loaded, not the one that the register names.
+- Once a day for each skill is enough. AMB ignores a second one.

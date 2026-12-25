@@ -7,6 +7,7 @@ from typing import Any
 from .open_item_rules import RECORD_TYPE as OPEN_ITEM
 from .open_item_rules import state_of
 from .procedure_governance import INELIGIBLE_PROCEDURE_STATUSES, parse_procedure_artifact
+from .skill_use_rules import RECORD_TYPE as SKILL_USE
 from .structured_record import parse_structured_content
 
 _MAX_SQL_VARIABLES = 900
@@ -85,6 +86,7 @@ def filter_default_recall_candidates(
     connection: sqlite3.Connection | None = None,
     suppress_ineligible_procedures: bool = True,
     suppress_relation_targets: bool = False,
+    wants_skill_uses: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Remove known non-actionable records from ordinary recall candidates.
 
@@ -119,6 +121,7 @@ def filter_default_recall_candidates(
             if item_id in superseded_ids
             else relation_targets.get(item_id)
             or ("open_item_done" if is_closed_item(item) else None)
+            or ("skill_use" if item.get("record_type") == SKILL_USE and not wants_skill_uses else None)
             or (_procedure_suppression_reason(item) if suppress_ineligible_procedures else None)
         )
         if reason is not None:

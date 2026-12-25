@@ -658,6 +658,12 @@ def resolve_upkeep_model_env_allowlist() -> tuple[str, ...]:
     return _resolve_str_list("AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_ENV_ALLOWLIST", ("upkeep", "model_env_allowlist"))
 
 
+def resolve_skill_catalogs() -> tuple[str, ...]:
+    """Skill folders of other agents, each as ``name=path``."""
+
+    return _resolve_str_list("AGENT_MEMORY_BRIDGE_SKILL_CATALOGS", ("skills", "catalogs"))
+
+
 def resolve_governance_trigger_scan_limit() -> int:
     return _resolve_int(
         "AGENT_MEMORY_BRIDGE_GOVERNANCE_TRIGGER_SCAN_LIMIT",

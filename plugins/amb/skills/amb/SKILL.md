@@ -142,6 +142,7 @@ These are CLI commands, not MCP tools. Run them in the repository when the user 
 | `uvx agent-memory-bridge consolidate` | Shows copies, records that may disagree, and how far each record can be trusted. It changes nothing unless the user adds `--apply`. |
 | `uvx agent-memory-bridge items digest` | Lists open items that are late, or returned and not checked. |
 | `uvx agent-memory-bridge postmortem import <folder>` | Reads a folder of Markdown postmortems, so that they come back before the same files change. |
+| `uvx agent-memory-bridge skills verify` | Compares the skill folders on this machine with the skill register. |
 | `uvx agent-memory-bridge memory trail <id>` | Shows every version of a record, who changed it and why. |
 
 ## Redlines
@@ -158,7 +159,7 @@ These are CLI commands, not MCP tools. Run them in the repository when the user 
 - [tool_matrix.md](references/tool_matrix.md): every tool, its inputs and when to call it.
 - [everyday_workflows.md](references/everyday_workflows.md): starting a task, storing a decision or a gotcha, inspecting memory.
 - [record_templates.md](references/record_templates.md): decision, gotcha, constraint, procedure, domain note and handoff.
-- [work_records.md](references/work_records.md): open items, which someone else has to check before they close, and postmortems.
+- [work_records.md](references/work_records.md): open items, which someone else has to check before they close, postmortems, and which skill version you applied.
 - [revision_and_correction.md](references/revision_and_correction.md): `revise`, `annotate` and the narrow cases for `forget`.
 - [scope_and_namespaces.md](references/scope_and_namespaces.md): project, domain and global namespaces.
 - [advanced_modes.md](references/advanced_modes.md): tracked runs and coordination signals.

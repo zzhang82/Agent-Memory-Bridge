@@ -139,6 +139,9 @@ jobs:
           src/agent_mem_bridge/open_items.py
           src/agent_mem_bridge/postmortem_rules.py
           src/agent_mem_bridge/postmortems.py
+          src/agent_mem_bridge/skill_rules.py
+          src/agent_mem_bridge/skill_use_rules.py
+          src/agent_mem_bridge/skills.py
 
       - name: Core branch coverage
         run: >

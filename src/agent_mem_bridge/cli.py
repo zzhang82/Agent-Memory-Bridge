@@ -70,6 +70,7 @@ from .run_consolidation import (
     stage_run_consolidation_report,
 )
 from .service_lock import ServiceFileLock, ServiceLockConflict
+from .skills import add_skills_parser, run_skills
 from .state_io import open_database_read_only
 from .storage import MemoryStore
 from .task_brief import build_task_brief_report, render_task_brief_markdown
@@ -159,6 +160,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_signal_cleanup(namespace)
     if namespace.command == "consolidate":
         return run_consolidate(namespace)
+    if namespace.command == "skills":
+        return run_skills(namespace)
     if namespace.command == "postmortem":
         return run_postmortem(namespace)
     if namespace.command == "items":
@@ -688,6 +691,7 @@ def _build_parser() -> argparse.ArgumentParser:
     add_consolidate_parser(subparsers)
     add_items_parser(subparsers)
     add_postmortem_parser(subparsers)
+    add_skills_parser(subparsers)
 
     run_consolidation_parser = subparsers.add_parser(
         "consolidate-runs",
