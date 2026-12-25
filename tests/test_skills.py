@@ -71,9 +71,10 @@ def test_matching_catalogs_pass_and_seeded_drift_is_found(
         skill(good, name)
         skill(bad, name)
     assert run("register", source) == 0
-    (good / "deploy" / "SKILL.md").write_bytes(
-        (source / "deploy" / "SKILL.md").read_bytes().replace(b"\n", b"\r\n")  # Git on Windows does this.
-    )
+    # Git on Windows checks files out with CRLF, and elsewhere with LF.
+    text = (source / "deploy" / "SKILL.md").read_text(encoding="utf-8")
+    (source / "deploy" / "SKILL.md").write_text(text, encoding="utf-8", newline="\n")
+    (good / "deploy" / "SKILL.md").write_text(text, encoding="utf-8", newline="\r\n")
     assert checked(store, good=good)["ok"] is True
     assert run("verify", "--catalog", f"good={good}") == 0
 
