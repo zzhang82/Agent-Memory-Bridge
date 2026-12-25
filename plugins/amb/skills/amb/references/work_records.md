@@ -26,3 +26,21 @@ store(
 - Never close your own work, and never change `actor` to get past the check.
 - `recall` with `tags_any=["kind:open-item"]` lists unfinished items.
 - `uvx agent-memory-bridge items digest` lists the stale ones, on the machine that holds the store.
+
+## Postmortems
+
+Write one when something failed in a way that can happen again, and the cause is known. A gotcha is a tip for the next person. A postmortem also says what stops the failure.
+
+```text
+store(
+  namespace="project:demo-app",
+  kind="memory",
+  actor="bot-b",
+  content="record_type: postmortem\nclaim: Two writers lost an update\ncause: The read and the write were in two transactions\nprevention: test_two_writers\napplies_to: src/store/*.py\nevidence_refs: <id of the decision or gotcha it is about>"
+)
+```
+
+- `state` is `open`, `mitigated` or `closed`. `closed` needs a `cause` and a `prevention`: a test or a gate, not a promise to be careful.
+- `applies_to` uses the same path globs as a decision. Before you change such a file, a reminder names the postmortem. Check your change against its cause.
+- `bad` and `good` hold the code before and after, or a link to the diff.
+- `recall` with `tags_any=["kind:postmortem"]` finds postmortems for a task. A recalled record that has postmortems lists them under `postmortems`.

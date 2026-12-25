@@ -16,8 +16,11 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - **Changed:** when two current decisions disagree, the session-start reminder adds one line that names them (#162).
 - Adds open items: work with a number, an owner and a date, as `record_type: open-item` through `store` and `revise`, or with the new `items` command. Closing one needs evidence and a check by someone who never owned or returned it. `items digest` lists what went stale, and `--escalate` reminds, hands over, then asks for a person (#165).
 - **Changed:** when an open item in the project is stale, the session-start reminder adds one line (#165).
+- Adds postmortems: numbered records of what went wrong, as `record_type: postmortem` through `store` and `revise`, or with the new `postmortem` command. `recall` lists the postmortems that are linked to a record, and `import` and `export` read and write a folder of Markdown files (#163).
+- **Changed:** when an agent is about to change a file that a postmortem `applies_to`, the reminder names that postmortem once a session (#163).
+- **Changed:** a record with `record_type: postmortem` gets a number, needs a `claim`, and can be closed only with a `cause` and a `prevention` (#163).
 
-See [Memory upkeep](docs/MEMORY-UPKEEP.md) and [Open items](docs/OPEN-ITEMS.md).
+See [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md) and [Postmortems](docs/POSTMORTEMS.md).
 
 ## v0.44.1 — First-Run Fixes and Worktrees
 

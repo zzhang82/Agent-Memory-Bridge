@@ -110,7 +110,7 @@ The digest lists items past their date and items returned but not checked for tw
 
 ### 10. Postmortems: numbered, linked, and shown in time.
 
-`PM-001` and up, per namespace, and a number is never reused. `applies_to` uses the same path globs as decisions. When an agent is about to change a matching file, the reminder names the postmortem once per session. Recall lists linked postmortems next to a record. Import keeps the Markdown body as it was, and export writes it back.
+`PM-001` and up, per namespace, and a number is never reused. `applies_to` uses the same path globs as decisions. When an agent is about to change a matching file, the reminder names the postmortem once per session. Recall lists linked postmortems next to a record; the link is `evidence_refs`, and it follows the record to its later versions. Import keeps the Markdown body as it was, and export writes it back.
 
 ### 11. The night run needs no scheduler.
 

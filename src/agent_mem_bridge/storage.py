@@ -34,7 +34,7 @@ from .paths import (
 from .poll_cursor import encode_poll_cursor
 from .promotion import promote_entry
 from .provenance import normalize_provenance_mapping, normalize_provenance_value
-from .query import build_tag_filter, recall_candidates, recall_signal_poll_page
+from .query import build_tag_filter, linked_postmortems, recall_candidates, recall_signal_poll_page
 from .recall_eligibility import (
     DEFAULT_RECALL_ELIGIBILITY,
     HISTORICAL_RECALL_ELIGIBILITY,
@@ -151,6 +151,13 @@ def _collect_default_recall_items(
         diagnostics["suppressed_count"] = sum(suppression_reason_counts.values())
         diagnostics["suppression_reason_counts"] = dict(sorted(suppression_reason_counts.items()))
     return eligible[:limit]
+
+
+def _add_linked_postmortems(conn: sqlite3.Connection, items: list[dict[str, Any]]) -> None:
+    linked = linked_postmortems(conn, [str(item["id"]) for item in items if item.get("kind") == "memory"])
+    for item in items:
+        if item["id"] in linked:
+            item["postmortems"] = linked[item["id"]]
 
 
 class MemoryStore:
@@ -592,6 +599,7 @@ class MemoryStore:
                         since=cleaned_since,
                         evidence_context=evidence_context,
                     )
+                    _add_linked_postmortems(conn, items)
             else:
                 candidate_limit = _recall_candidate_limit(search_limit, eligibility=eligibility_mode)
                 items = _collect_default_recall_items(
@@ -617,6 +625,8 @@ class MemoryStore:
                     eligibility=eligibility_mode,
                     diagnostics=retrieval_diagnostics,
                 )
+                with self._connect() as conn:
+                    _add_linked_postmortems(conn, items)
             next_since = (
                 self._poll_cursor(
                     items,

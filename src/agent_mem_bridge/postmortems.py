@@ -1,0 +1,337 @@
+"""``agent-memory-bridge postmortem``: numbered failures that come back before the same files change."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any
+
+from .decision_check import path_matches
+from .managed_records import find_number
+from .memory_cli import resolve_default_namespace, truncate_on_word
+from .paths import resolve_bridge_db_path
+from .postmortem_rules import CARRIED, RECORD_TYPE, STATES
+from .state_io import open_database_read_only
+from .storage import MemoryStore
+from .structured_record import build_structured_content, parse_structured_content, split_header
+
+TAG = f"kind:{RECORD_TYPE}"
+SEARCH_LIMIT = 10
+SHOWN_BEFORE_EDIT = 2
+_MAX_FIELD_CHARS = 500
+
+# How folders of Markdown postmortems usually name things.
+_SECTIONS = {
+    "cause": re.compile(r"root cause|^causes?\b|^why (it|this) happened", re.IGNORECASE),
+    "prevention": re.compile(r"prevention|preventive|action items?|how we prevent", re.IGNORECASE),
+    "bad": re.compile(r"^bad\b", re.IGNORECASE),
+    "good": re.compile(r"^good\b", re.IGNORECASE),
+}
+_LABEL_RE = re.compile(r"^[\s>*+-]*\**(date|status|state|number|id|applies[ _]to)\**\s*:\**\s*(.+?)\s*$", re.IGNORECASE)
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+_NUMBER_RE = re.compile(r"\bPM[-_ ]?(\d+)\b[\s:.–—-]*", re.IGNORECASE)
+_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_STATES = {"mitigated": "mitigated", "closed": "closed", "resolved": "closed", "done": "closed", "fixed": "closed"}
+
+
+def list_postmortems(conn: sqlite3.Connection, namespace: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT id, title, content, actor, source_client, created_at FROM memories
+        WHERE id IN (SELECT memory_id FROM memory_metadata WHERE record_type = ?) AND namespace = ?
+          AND NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = memories.id)
+        """,
+        (RECORD_TYPE, namespace),
+    )
+    found = [_postmortem(row) for row in rows]
+    return sorted(found, key=lambda item: (len(item["number"]), item["number"]))
+
+
+def _postmortem(row: sqlite3.Row) -> dict[str, Any]:
+    header, body = split_header(str(row["content"]))
+    record = parse_structured_content("\n".join(header))
+    return {
+        "id": row["id"],
+        "number": record.first("number") or row["id"],
+        "state": record.first("state") or "open",
+        **{name: " | ".join(record.values(name)) or None for name in CARRIED},
+        "claim": record.first("claim") or row["title"] or "",
+        "actor": row["actor"],
+        "source_client": row["source_client"],
+        "created_at": row["created_at"],
+        "body": body.removeprefix("\n"),
+    }
+
+
+def matching(items: list[dict[str, Any]], path: str) -> list[dict[str, Any]]:
+    """Postmortems whose ``applies_to`` names the path. Nothing is guessed from the text."""
+
+    return [
+        item
+        for item in items
+        if any(path_matches(glob, path) for glob in (item["applies_to"] or "").split("|") if glob.strip())
+    ]
+
+
+def before_edit(db_path: Path, namespace: str, paths: list[str], already_shown: list[str]) -> str | None:
+    """What an agent should know before it changes these files. Each postmortem is shown once a session."""
+
+    if not paths or not db_path.is_file():
+        return None
+    conn = open_database_read_only(db_path)
+    try:
+        items = list_postmortems(conn, namespace)
+    finally:
+        conn.close()
+    found = {item["number"]: item for path in paths for item in matching(items, path)}
+    fresh = [item for number, item in found.items() if number not in already_shown]
+    if not fresh:
+        return None
+    shown = fresh[:SHOWN_BEFORE_EDIT]
+    already_shown.extend(item["number"] for item in shown)
+    lines = [f"[amb-postmortem] This file failed before. Check your change against it (`recall` on `{namespace}`):"]
+    for item in shown:
+        parts = [f"{item['number']} {truncate_on_word(item['claim'], 120)}"]
+        parts.extend(
+            f"{name.capitalize()}: {truncate_on_word(item[name], 160)}"
+            for name in ("cause", "prevention")
+            if item[name]
+        )
+        lines.append("- " + ". ".join(part.rstrip(".") for part in parts) + ".")
+    if len(fresh) > len(shown):
+        lines.append(f"- and {len(fresh) - len(shown)} more: `agent-memory-bridge postmortem list --path {paths[0]}`")
+    return "\n".join(lines)
+
+
+def read_markdown(text: str, name: str) -> dict[str, str]:
+    """The fields of a Markdown postmortem. What it does not say stays empty."""
+
+    fields = {"source_file": name}
+    title = ""
+    sections: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    in_code = False
+    for line in text.splitlines():
+        in_code ^= line.lstrip().startswith("```")
+        heading = None if in_code else _HEADING_RE.match(line)
+        if heading:
+            title = title or (heading[2] if len(heading[1]) == 1 else "")
+            field = next((field for field, wanted in _SECTIONS.items() if wanted.search(heading[2])), None)
+            current = sections.setdefault(field, []) if field and len(heading[1]) > 1 else None
+            continue
+        if current is not None:
+            current.append(line)
+        elif not in_code and (label := _LABEL_RE.match(line)):
+            key = label[1].lower().replace(" ", "_")
+            fields.setdefault({"status": "state", "id": "number"}.get(key, key), label[2])
+    if "applies_to" in fields:
+        fields["applies_to"] = re.sub(r"\s*,\s*", " | ", fields["applies_to"].replace("`", ""))
+    title = title or Path(name).stem.replace("-", " ").replace("_", " ")
+    number = _NUMBER_RE.search(fields.pop("number", "")) or _NUMBER_RE.match(title) or _NUMBER_RE.match(Path(name).stem)
+    if number:
+        fields["number"] = f"PM-{int(number[1]):03d}"
+    fields["claim"] = _NUMBER_RE.sub("", title, count=1).strip() if _NUMBER_RE.match(title) else title
+    for field, lines in sections.items():
+        if words := _first_paragraph(lines):
+            fields[field] = truncate_on_word(words, _MAX_FIELD_CHARS)
+    written = _DATE_RE.search(fields.pop("date", "")) or _DATE_RE.search(name)
+    if written:
+        fields["date"] = written[0]
+    said = re.findall(r"[a-z]+", fields.pop("state", "").lower())
+    fields["state"] = _STATES.get(said[0], "open") if said else "open"
+    if fields["state"] == "closed" and not (fields.get("cause") and fields.get("prevention")):
+        fields["state"] = "mitigated"
+    return fields
+
+
+def _first_paragraph(lines: list[str]) -> str:
+    text = "\n".join(lines).strip()
+    paragraph = re.split(r"\n\s*\n", text)[0] if text else ""
+    return " ".join(re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line).strip() for line in paragraph.splitlines())
+
+
+def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) -> dict[str, list[str]]:
+    """Store each file with its text as it is. A file that changed since the last import becomes a revision."""
+
+    if not folder.is_dir():
+        raise ValueError(f"not a folder: {folder}")
+    files = []
+    for path in sorted(folder.rglob("*.md")):
+        if path.name.lower() in {"readme.md", "index.md", "template.md"}:
+            continue
+        text = path.read_text(encoding="utf-8")
+        files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
+    # Files with a number go first, lowest first, so that each one can keep it.
+    files.sort(key=lambda file: (0, int(file[0]["number"][3:])) if "number" in file[0] else (1, 0))
+    with store._connect() as conn:
+        known = {item["source_file"]: item for item in list_postmortems(conn, namespace) if item["source_file"]}
+    report: dict[str, list[str]] = {"added": [], "changed": [], "unchanged": [], "renumbered": []}
+    for fields, text in files:
+        name = fields["source_file"]
+        wanted = fields.get("number")
+        before = known.get(name)
+        if before is not None and before["body"].strip() == text.strip():
+            report["unchanged"].append(name)
+            continue
+        content = f"{build_structured_content({'record_type': RECORD_TYPE, **fields})}\n\n{text}"
+        if before is not None:
+            store.revise(before["id"], replacement_content=content, actor=actor, reason=f"{name} changed")
+            report["changed"].append(name)
+            continue
+        result = store.store(namespace=namespace, content=content, actor=actor, tags=["imported"])
+        report["added" if result["stored"] else "unchanged"].append(name)
+        with store._connect() as conn:
+            if wanted and find_number(conn, wanted, namespace) != result["id"]:
+                report["renumbered"].append(name)
+    return report
+
+
+def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> list[Path]:
+    """Write one Markdown file per postmortem. An imported one gets its own text back."""
+
+    written = []
+    for item in list_postmortems(conn, namespace):
+        name = item["source_file"] or f"{item['number']}.md"
+        target = folder / name
+        if not target.resolve().is_relative_to(folder.resolve()):
+            raise ValueError(f"{item['number']} names a file outside the folder: {name}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(render_postmortem(item) + "\n", encoding="utf-8", newline="\n")
+        written.append(target)
+    return written
+
+
+def _text_is_behind(item: dict[str, Any]) -> bool:
+    return bool(item["body"].strip()) and read_markdown(item["body"], "")["state"] != item["state"]
+
+
+def render_postmortem(item: dict[str, Any]) -> str:
+    """The text as it was written, or the fields as Markdown that ``read_markdown`` reads back."""
+
+    if item["body"].strip():
+        return str(item["body"])
+    lines = [f"# {item['number']}: {item['claim']}", "", f"- Date: {item['date']}", f"- State: {item['state']}"]
+    if item["applies_to"]:
+        lines.append(f"- Applies to: {item['applies_to']}")
+    for title, name in (("Root cause", "cause"), ("Bad", "bad"), ("Good", "good"), ("Prevention", "prevention")):
+        if item[name]:
+            lines.extend(["", f"## {title}", "", str(item[name])])
+    return "\n".join(lines)
+
+
+def add_postmortem_parser(subparsers: Any) -> None:
+    parser = subparsers.add_parser(
+        "postmortem",
+        help="Keep numbered postmortems, and show them before the same files change.",
+        description="Run it on the machine that holds the store. Agents can use `store`, `revise` and `recall` instead.",
+    )
+    commands = parser.add_subparsers(dest="postmortem_command", required=True)
+    add = commands.add_parser("add", help="Write one.")
+    add.add_argument("claim", help="What went wrong.")
+    update = commands.add_parser("update", help="Add what was learned, or change the state.")
+    update.add_argument("number", help="Such as PM-001.")
+    for command in (add, update):
+        command.add_argument("--state", choices=STATES, help="closed needs a cause and a prevention.")
+        command.add_argument("--date", help="When it happened. Default: today.")
+        command.add_argument("--cause", help="The root cause.")
+        command.add_argument("--bad", help="What the code did, or a link to the diff.")
+        command.add_argument("--good", help="What it does now, or a link to the diff.")
+        command.add_argument("--prevention", help="The test or gate that stops it.")
+        command.add_argument("--applies-to", help="Path globs, separated by |. Shown before such a file changes.")
+        command.add_argument("--link", action="append", metavar="ID", help="A record this is about.")
+        command.add_argument("--by", default="operator", help="Who writes it.")
+    listing = commands.add_parser("list", help="List them.")
+    listing.add_argument("--path", help="Only those that apply to this file.")
+    listing.add_argument("--state", choices=STATES)
+    search = commands.add_parser("search", help="Find those that fit a task.")
+    search.add_argument("query")
+    show = commands.add_parser("show", help="Print one as Markdown.")
+    show.add_argument("number", help="Such as PM-001.")
+    reading = commands.add_parser("import", help="Read a folder of Markdown files. Run it again to pick up changes.")
+    reading.add_argument("folder", type=Path)
+    reading.add_argument("--by", default="operator", help="Who writes them.")
+    writing = commands.add_parser("export", help="Write a folder of Markdown files.")
+    writing.add_argument("folder", type=Path)
+    for command in (listing, search, show):
+        command.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format.")
+    for command in (add, update, listing, search, show, reading, writing):
+        command.add_argument("--namespace", help="Default: bound namespace, else project:<folder>.")
+
+
+def run_postmortem(args: argparse.Namespace) -> int:
+    namespace = resolve_default_namespace(args.namespace)
+    db_path = resolve_bridge_db_path()
+    try:
+        if args.postmortem_command in {"add", "update"}:
+            print(_write(MemoryStore(db_path), namespace, args))
+        elif args.postmortem_command == "import":
+            report = import_folder(MemoryStore(db_path), args.folder, namespace, args.by)
+            print(", ".join(f"{len(names)} {what}" for what, names in report.items() if names) or "No files found.")
+            if report["renumbered"]:
+                print("The number was taken, so these got a new one: " + ", ".join(report["renumbered"]))
+        else:
+            conn = open_database_read_only(db_path)
+            try:
+                if args.postmortem_command == "export":
+                    print(f"Wrote {len(export_folder(conn, args.folder, namespace))} files to {args.folder}")
+                items = list_postmortems(conn, namespace)
+            finally:
+                conn.close()
+            if args.postmortem_command != "export":
+                return _print(_select(items, db_path, namespace, args), args)
+            behind = [item["number"] for item in items if _text_is_behind(item)]
+            if behind:
+                print("The state changed after the text was written. Edit the file of: " + ", ".join(behind))
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        print(f"agent-memory-bridge postmortem: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def _write(store: MemoryStore, namespace: str, args: argparse.Namespace) -> str:
+    names = ("claim", "state", "date", "cause", "bad", "good", "prevention", "applies_to")
+    fields = {name: value for name in names if (value := getattr(args, name, None))}
+    if args.link:
+        fields["evidence_refs"] = " | ".join(args.link)
+    content = build_structured_content({"record_type": RECORD_TYPE, **fields})
+    if args.postmortem_command == "add":
+        memory_id = str(store.store(namespace=namespace, content=content, actor=args.by)["id"])
+    else:
+        with store._connect() as conn:
+            found = find_number(conn, args.number, namespace)
+        if found is None:
+            raise ValueError(f"no postmortem {args.number} in {namespace}")
+        memory_id = str(store.revise(found, replacement_content=content, actor=args.by)["successor_id"])
+    with store._connect() as conn:
+        return _line(next(item for item in list_postmortems(conn, namespace) if item["id"] == memory_id))
+
+
+def _select(
+    items: list[dict[str, Any]], db_path: Path, namespace: str, args: argparse.Namespace
+) -> list[dict[str, Any]]:
+    if args.postmortem_command == "show":
+        return [item for item in items if item["number"].casefold() == args.number.casefold()]
+    if args.postmortem_command == "search":
+        by_id = {item["id"]: item for item in items}
+        found = MemoryStore(db_path).recall(namespace, args.query, tags_any=[TAG], limit=SEARCH_LIMIT)["items"]
+        return [by_id[item["id"]] for item in found if item["id"] in by_id]
+    items = matching(items, args.path) if args.path else items
+    return [item for item in items if args.state in (None, item["state"])]
+
+
+def _print(items: list[dict[str, Any]], args: argparse.Namespace) -> int:
+    if args.format == "json":
+        print(json.dumps(items, indent=2, ensure_ascii=False))
+    elif args.postmortem_command == "show":
+        print("\n".join(render_postmortem(item) for item in items))
+    else:
+        print("\n".join(_line(item) for item in items) or "No postmortems found.")
+    return 0 if items or args.postmortem_command != "show" else 1
+
+
+def _line(item: dict[str, Any]) -> str:
+    return f"{item['number']} {item['date'] or ''} {item['state']:<9} {truncate_on_word(item['claim'], 100)}"

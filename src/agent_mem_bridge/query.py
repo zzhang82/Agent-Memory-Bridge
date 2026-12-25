@@ -21,9 +21,11 @@ from .embedding_index import (
 from .namespaces import canonical_namespace
 from .paths import resolve_hybrid_semantic_weight, resolve_retrieval_mode
 from .poll_cursor import decode_poll_cursor
+from .postmortem_rules import RECORD_TYPE as POSTMORTEM
 from .relation_metadata import resolve_validity_status
 from .repository import MEMORY_ROW_SELECT, MemoryRow, memory_row_select, normalize_tags
 from .schema import database_epoch as read_database_epoch
+from .structured_record import parse_structured_content
 
 LEXICAL_FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 # Function words that match almost every memory. Dropping them from the FTS
@@ -1266,3 +1268,35 @@ def _row_to_item(
     if include_rowid:
         item["_cursor_sequence"] = int(row["_insertion_sequence"])
     return item
+
+
+def linked_postmortems(conn: sqlite3.Connection, memory_ids: list[str]) -> dict[str, list[dict[str, str]]]:
+    """Current postmortems that name a record, or an earlier version of it, in ``evidence_refs``."""
+
+    if not memory_ids:
+        return {}
+    marks = ", ".join("(?)" for _ in memory_ids)
+    rows = conn.execute(
+        f"""
+        WITH RECURSIVE version(asked, id) AS (
+            SELECT column1, column1 FROM (VALUES {marks})
+            UNION
+            SELECT version.asked, r.predecessor_id FROM version JOIN memory_revisions r ON r.successor_id = version.id
+        )
+        SELECT DISTINCT version.asked, m.id, m.content, m.actor, m.source_client
+        FROM version
+        JOIN memory_edges e ON e.target_id = version.id AND e.relation = 'evidence_refs'
+        JOIN memory_metadata mm ON mm.memory_id = e.source_id AND mm.record_type = ?
+        JOIN memories m ON m.id = e.source_id
+        WHERE NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = e.source_id)
+        ORDER BY m.id
+        """,
+        (*memory_ids, POSTMORTEM),
+    ).fetchall()
+    linked: dict[str, list[dict[str, str]]] = {}
+    for row in rows:
+        record = parse_structured_content(str(row["content"]))
+        fields = {name: record.first(name) for name in ("number", "state", "date", "claim", "cause", "prevention")}
+        found = {"id": str(row["id"]), **fields, "actor": row["actor"], "source_client": row["source_client"]}
+        linked.setdefault(str(row["asked"]), []).append({name: str(value) for name, value in found.items() if value})
+    return linked

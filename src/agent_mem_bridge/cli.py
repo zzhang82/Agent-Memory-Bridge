@@ -49,6 +49,7 @@ from .paths import (
     resolve_bridge_log_dir,
     resolve_repository_snapshot_root,
 )
+from .postmortems import add_postmortem_parser, run_postmortem
 from .project_init import (
     apply_project_init,
     plan_project_init,
@@ -158,6 +159,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_signal_cleanup(namespace)
     if namespace.command == "consolidate":
         return run_consolidate(namespace)
+    if namespace.command == "postmortem":
+        return run_postmortem(namespace)
     if namespace.command == "items":
         return run_items(namespace)
     if namespace.command == "consolidate-runs":
@@ -684,6 +687,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     add_consolidate_parser(subparsers)
     add_items_parser(subparsers)
+    add_postmortem_parser(subparsers)
 
     run_consolidation_parser = subparsers.add_parser(
         "consolidate-runs",
