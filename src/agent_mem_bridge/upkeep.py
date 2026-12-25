@@ -24,6 +24,7 @@ from .embedding_index import (
 )
 from .memory_cli import _SUPERSEDED_SQL, display_memory_label
 from .open_item_rules import RECORD_TYPE as OPEN_ITEM
+from .postmortem_rules import RECORD_TYPE as POSTMORTEM
 from .query import LEXICAL_STOPWORDS, recall_candidates
 from .recall_eligibility import filter_default_recall_candidates
 from .relation_metadata import resolve_validity_status
@@ -163,8 +164,10 @@ def survey_store(
     survey.finished_signals = _finished_signals(conn, namespace)
 
     evidence = load_trust_evidence(conn, live)
-    groups = _groups((memory.namespace, text_key(memory.content) or memory.id) for memory in live)
-    same_text = [[live[index] for index in indexes] for indexes in groups if len(indexes) > 1]
+    # A postmortem has a number that other text refers to, so two alike postmortems both stay.
+    foldable = [memory for memory in live if memory.record_type != POSTMORTEM]
+    groups = _groups((memory.namespace, text_key(memory.content) or memory.id) for memory in foldable)
+    same_text = [[foldable[index] for index in indexes] for indexes in groups if len(indexes) > 1]
     for group in same_text:
         origins = {origin(asdict(memory)) for memory in group}
         for memory in group:
@@ -184,12 +187,12 @@ def survey_store(
     for group in same_text:
         fold(group, 1)
     survey.shared = [
-        [live[index] for index in indexes]
-        for indexes in _groups(text_key(memory.content) or memory.id for memory in live)
-        if len({live[index].namespace for index in indexes}) > 1
+        [foldable[index] for index in indexes]
+        for indexes in _groups(text_key(memory.content) or memory.id for memory in foldable)
+        if len({foldable[index].namespace for index in indexes}) > 1
     ]
 
-    unique = [memory for memory in live if memory.id not in folded]
+    unique = [memory for memory in foldable if memory.id not in folded]
     clusters = _similar_clusters(conn, unique, survey, evidence, threshold)
     for cluster in clusters:
         by_words = _groups(word_key(memory.content) for memory in cluster)

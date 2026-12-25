@@ -1,0 +1,268 @@
+"""Postmortems: numbered, linked, and shown before the same files change (#163)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from agent_mem_bridge.cli import main
+from agent_mem_bridge.consolidate import consolidate
+from agent_mem_bridge.database_maintenance import inspect_database
+from agent_mem_bridge.managed_records import find_number
+from agent_mem_bridge.postmortems import export_folder, import_folder, list_postmortems, matching
+from agent_mem_bridge.storage import MemoryStore
+from agent_mem_bridge.triggers import run_trigger_hook
+
+NS = "project:shop"
+TWO_WRITERS = """# PM-012: Two writers lost an update
+
+**Date:** 2026-03-04
+**Status:** Resolved
+Applies to: src/store/*.py | schema.sql
+
+## Root cause
+
+The read and the write were in
+two transactions.
+
+## Prevention
+
+- `test_two_writers` runs both at once.
+
+## Timeline
+
+Status: it broke twice
+confidence: 90%
+"""
+
+
+@pytest.fixture
+def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemoryStore:
+    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_DB_PATH", str(tmp_path / "home" / "bridge.db"))
+    return MemoryStore(tmp_path / "home" / "bridge.db")
+
+
+def lines(**fields: str) -> str:
+    return "\n".join(["record_type: postmortem", *(f"{name}: {value}" for name, value in fields.items())])
+
+
+def written(store: MemoryStore, claim: str, **fields: str) -> str:
+    return str(store.store(NS, lines(claim=claim, **fields), actor="lead", source_client="codex")["id"])
+
+
+def listed(store: MemoryStore) -> dict[str, dict[str, Any]]:
+    with store._connect() as conn:
+        return {item["number"]: item for item in list_postmortems(conn, NS)}
+
+
+def files(folder: Path) -> dict[str, str]:
+    return {path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8") for path in folder.rglob("*.md")}
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    pages = tmp_path / "postmortems"
+    (pages / "2026").mkdir(parents=True)
+    (pages / "PM-012-two-writers.md").write_text(TWO_WRITERS, encoding="utf-8")
+    (pages / "2026" / "2026-05-01-stale-cache.md").write_text(
+        "# Cache was stale\n\n- **Applies to:** `src/cache.py`, `*.lock`\n", encoding="utf-8"
+    )
+    (pages / "README.md").write_text("# How we write these\n", encoding="utf-8")
+    return pages
+
+
+def test_numbers_go_up_and_are_never_used_again(store: MemoryStore) -> None:
+    written(store, "First")
+    second = written(store, "Second")
+    store.forget(second)
+    written(store, "Third")
+    written(store, "Copied from an old one", number="PM-001")
+    assert list(listed(store)) == ["PM-001", "PM-003", "PM-004"]
+    assert written(store, "third") == listed(store)["PM-003"]["id"]  # Told twice on one day, written once.
+
+
+def test_closing_needs_a_cause_and_a_prevention(store: MemoryStore) -> None:
+    item = written(store, "Wrong port in production", cause="A typo")
+    with pytest.raises(ValueError, match="prevention"):
+        store.revise(item, replacement_content=lines(state="closed"))
+    with pytest.raises(ValueError, match="open, mitigated, closed"):
+        store.revise(item, replacement_content=lines(state="done"))
+    with pytest.raises(ValueError, match="2027-01-31"):
+        store.revise(item, replacement_content=lines(date="last week"))
+    store.revise(item, replacement_content=lines(state="closed", prevention="CI compares the ports"))
+    now = listed(store)["PM-001"]
+    assert (now["state"], now["cause"], now["prevention"]) == ("closed", "A typo", "CI compares the ports")
+
+
+def test_recall_brings_the_linked_postmortem_with_who_wrote_it(store: MemoryStore) -> None:
+    rule = str(store.store(NS, "record_type: decision\nclaim: Write through one connection.")["id"])
+    other = str(store.store(NS, "record_type: decision\nclaim: Use one connection pool.")["id"])
+    first = written(store, "Two writers lost an update", evidence_refs=rule, cause="Two transactions")
+    store.revise(first, replacement_content=lines(state="mitigated"))
+    # The link follows the decision to its next version.
+    newer = store.revise(rule, replacement_content="record_type: decision\nclaim: Write through one writer connection.")
+
+    found = {item["id"]: item for item in store.recall(NS, "connection", kind="memory")["items"]}
+    (linked,) = found[newer["successor_id"]]["postmortems"]
+    assert linked == {
+        "id": listed(store)["PM-001"]["id"],
+        "number": "PM-001",
+        "state": "mitigated",
+        "date": linked["date"],
+        "claim": "Two writers lost an update",
+        "cause": "Two transactions",
+        "actor": "lead",
+        "source_client": "codex",
+    }
+    assert "postmortems" not in found[other]
+
+
+def test_search_puts_the_postmortem_that_fits_first(
+    store: MemoryStore, folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import_folder(store, folder, NS, "lead")
+    written(store, "Wrong port in production", cause="A typo in the deploy file")
+    store.store(NS, "record_type: decision\nclaim: Deploy to production on Mondays.")
+    for query, number in (("deploy production port", "PM-014"), ("two transactions update", "PM-012")):
+        assert main(["postmortem", "search", query, "--namespace", NS]) == 0
+        output = capsys.readouterr().out
+        assert output.startswith(number) and "Mondays" not in output
+        found = store.recall(NS, query, tags_any=["kind:postmortem"])["items"]
+        assert f"number: {number}" in found[0]["content"]
+
+
+def test_a_markdown_folder_round_trips(store: MemoryStore, folder: Path, tmp_path: Path) -> None:
+    report = import_folder(store, folder, NS, "lead")
+    assert {what: len(names) for what, names in report.items() if names} == {"added": 2}
+    items = listed(store)
+    writers, cache = items["PM-012"], items["PM-013"]
+    assert (writers["state"], writers["date"]) == ("closed", "2026-03-04")
+    assert writers["cause"] == "The read and the write were in two transactions."
+    assert writers["prevention"] == "`test_two_writers` runs both at once."
+    assert (cache["claim"], cache["date"], cache["state"]) == ("Cache was stale", "2026-05-01", "open")
+    assert cache["applies_to"] == "src/cache.py | *.lock"
+
+    originals = {name: text for name, text in files(folder).items() if name != "README.md"}
+    with store._connect() as conn:
+        export_folder(conn, tmp_path / "out", NS)
+    assert files(tmp_path / "out") == originals
+    # Prose such as "Status: it broke twice" is not the state of the record, for this version or an older one.
+    assert inspect_database(store.db_path)["ok"] is True
+
+
+def test_importing_again_only_takes_what_changed(store: MemoryStore, folder: Path) -> None:
+    import_folder(store, folder, NS, "lead")
+    page = folder / "PM-012-two-writers.md"
+    page.write_text(TWO_WRITERS.replace("it broke twice", "it broke three times"), encoding="utf-8")
+    report = import_folder(store, folder, NS, "lead")
+    assert (report["changed"], len(report["unchanged"]), report["added"]) == ([page.name], 1, [])
+    assert "three times" in listed(store)["PM-012"]["body"]
+    assert len(listed(store)) == 2
+
+
+def test_an_import_says_when_a_number_was_taken(
+    store: MemoryStore, folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    written(store, "Already here", number="PM-030")
+    assert main(["postmortem", "import", str(folder), "--namespace", NS]) == 0
+    output = capsys.readouterr().out
+    assert "2 added" in output and "new one: PM-012-two-writers.md" in output
+    assert sorted(listed(store)) == ["PM-030", "PM-031", "PM-032"]
+
+
+def test_one_written_from_fields_can_be_exported_and_read_back(store: MemoryStore, tmp_path: Path) -> None:
+    fields = {"cause": "A typo", "bad": "port 80", "good": "port 8080", "prevention": "CI", "applies_to": "deploy/*"}
+    written(store, "Wrong port", state="closed", date="2026-02-03", **fields)
+    with store._connect() as conn:
+        export_folder(conn, tmp_path / "out", NS)
+    import_folder(store, tmp_path / "out", "project:copy", "lead")
+    with store._connect() as conn:
+        (copy,) = list_postmortems(conn, "project:copy")
+    wanted = {"number": "PM-001", "claim": "Wrong port", "state": "closed", "date": "2026-02-03", **fields}
+    assert {name: copy[name] for name in wanted} == wanted
+
+
+def test_an_export_cannot_leave_its_folder(store: MemoryStore, tmp_path: Path) -> None:
+    written(store, "Bad name", source_file="../outside.md")
+    with store._connect() as conn, pytest.raises(ValueError, match="outside the folder"):
+        export_folder(conn, tmp_path / "out", NS)
+    assert not (tmp_path / "outside.md").exists()
+
+
+@pytest.mark.parametrize(
+    ("client", "event", "key"),
+    [
+        ("claude-code", "PreToolUse", "tool_input"),
+        ("cursor", "postToolUse", "tool_input"),
+        ("vscode", "preToolUse", "toolArgs"),
+    ],
+)
+def test_the_agent_is_told_once_before_it_changes_such_a_file(
+    store: MemoryStore,
+    folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    client: str,
+    event: str,
+    key: str,
+) -> None:
+    monkeypatch.setattr("agent_mem_bridge.triggers.is_scratch_path", lambda path: False)
+    repo = tmp_path / "shop"
+    (repo / ".git").mkdir(parents=True)
+    import_folder(store, folder, NS, "lead")
+    home = store.db_path.parent
+
+    def edit(path: str, tool: str = "Edit", **more: str) -> str:
+        payload = {"hook_event_name": event, "session_id": "s", "cwd": str(repo), "tool_name": tool}
+        answer = run_trigger_hook(client, {**payload, key: {"file_path": path, **more}}, bridge_home=home)
+        return json.dumps(answer)
+
+    assert "amb-postmortem" not in edit(str(repo / "README.md"))
+    said = edit(str(repo / "src" / "store" / "write.py"))
+    assert "PM-012 Two writers lost an update" in said and "runs both at once" in said
+    assert "amb-postmortem" not in edit(str(repo / "schema.sql"))
+    assert "amb-postmortem" not in edit(str(tmp_path / "elsewhere" / "schema.sql"))
+
+
+def test_a_patch_names_its_files(store: MemoryStore, folder: Path, tmp_path: Path) -> None:
+    from agent_mem_bridge.triggers import _changed_paths
+
+    patch = "*** Begin Patch\n*** Update File: src/a.py\n*** Add File: b.sql\n*** End Patch"
+    assert _changed_paths("apply_patch", {"input": patch}, str(tmp_path)) == ["src/a.py", "b.sql"]
+    assert _changed_paths("Bash", {"command": "rm schema.sql"}, str(tmp_path)) == []
+    import_folder(store, folder, NS, "lead")
+    assert [item["number"] for item in matching(list(listed(store).values()), "schema.sql")] == ["PM-012"]
+
+
+def test_consolidation_keeps_two_alike_postmortems(store: MemoryStore) -> None:
+    written(store, "The deploy failed", date="2026-01-01")
+    written(store, "The deploy failed", date="2026-02-01")
+    report = consolidate(store.db_path, namespace=NS, layer=2, apply=True)
+    assert (report["archived"], report["may_disagree"]) == ([], [])
+
+
+def test_the_command_line(store: MemoryStore, capsys: pytest.CaptureFixture[str]) -> None:
+    def postmortem(*args: str) -> int:
+        return main(["postmortem", *args, "--namespace", NS])
+
+    rule = str(store.store(NS, "Write through one connection.")["id"])
+    assert postmortem("add", "Two writers", "--cause", "Race", "--applies-to", "src/*", "--link", rule) == 0
+    assert postmortem("update", "pm-1", "--state", "closed", "--prevention", "A test") == 0
+    assert postmortem("update", "PM-009", "--state", "closed") == 2
+    capsys.readouterr()
+    assert postmortem("list", "--path", "src/a.py", "--state", "closed", "--format", "json") == 0
+    (item,) = json.loads(capsys.readouterr().out)
+    assert (item["number"], item["evidence_refs"]) == ("PM-001", rule)
+    assert postmortem("list", "--path", "docs/a.md") == 0
+    assert "No postmortems" in capsys.readouterr().out
+    assert postmortem("show", "PM-001") == 0
+    assert "## Prevention\n\nA test" in capsys.readouterr().out
+    assert postmortem("show", "PM-002") == 1
+    with store._connect() as conn:
+        assert find_number(conn, "PM-1", NS) == item["id"]
+    assert main(["memory", "trail", rule]) == 0
+    assert "PM-001" in capsys.readouterr().out

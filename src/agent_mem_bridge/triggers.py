@@ -295,6 +295,7 @@ _WRITE_TOOLS = frozenset(
     }
 )
 _SHELL_TOOLS = frozenset({"Bash", "Shell", "Terminal", "runInTerminal", "bash"})
+_PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$", re.MULTILINE)
 _SUBAGENT_TOOLS = frozenset({"Task", "Agent", "runSubagent"})
 _AMB_READ_OPS = ("recall", "browse", "stats")
 
@@ -462,17 +463,44 @@ def _classify_amb_tool(tool_name: str, server_name: str = "", is_mcp_event: bool
     return None
 
 
+def _target_path(tool_input: Mapping[str, Any]) -> str:
+    names = ("file_path", "filePath", "path", "target_file", "notebook_path")
+    return str(next((tool_input[name] for name in names if tool_input.get(name)), ""))
+
+
+def _changed_paths(tool_name: str, tool_input: Mapping[str, Any], cwd: str) -> list[str]:
+    """The files a write tool is about to change, as the repository names them. A shell command names none."""
+
+    if tool_name not in _WRITE_TOOLS:
+        return []
+    patch = "\n".join(value for value in tool_input.values() if isinstance(value, str))
+    targets = [_target_path(tool_input), *_PATCH_FILE_RE.findall(patch)]
+    folder = Path(cwd).resolve()
+    root = next((parent for parent in (folder, *folder.parents) if (parent / ".git").exists()), folder)
+    paths = [(folder / target).resolve() for target in targets if target]
+    return [path.relative_to(root).as_posix() for path in paths if path.is_relative_to(root)]
+
+
+def _write_notes(st: dict[str, Any], namespace: str, paths: list[str], first_write: str) -> list[str]:
+    """What to say about a file change: the first one without a recall, and a file that failed before."""
+
+    from .postmortems import before_edit
+
+    notes = []
+    if not st.get("write_reminded"):
+        st["write_reminded"] = True
+        if int(st.get("amb_reads", 0)) == 0:
+            notes.append(first_write)
+    try:
+        warning = before_edit(resolve_bridge_db_path(), namespace, paths, st.setdefault("postmortems_shown", []))
+    except (OSError, ValueError, sqlite3.Error):
+        warning = None  # A reminder must never stop an edit.
+    return [*notes, warning] if warning else notes
+
+
 def _is_real_file_write(tool_name: str, tool_input: Mapping[str, Any]) -> bool:
     if tool_name in _WRITE_TOOLS:
-        target = (
-            tool_input.get("file_path")
-            or tool_input.get("filePath")
-            or tool_input.get("path")
-            or tool_input.get("target_file")
-            or tool_input.get("notebook_path")
-            or ""
-        )
-        return not is_scratch_path(str(target))
+        return not is_scratch_path(_target_path(tool_input))
     if tool_name in _SHELL_TOOLS:
         return is_shell_write(str(tool_input.get("command") or ""))
     return False
@@ -645,6 +673,7 @@ def _handle_claude_or_codex(
         tool_name = str(payload.get("tool_name") or "")
         tool_input = _parse_tool_input(payload.get("tool_input"))
         amb_kind = _classify_amb_tool(tool_name)
+        paths = _changed_paths(tool_name, tool_input, str(payload.get("cwd") or os.getcwd()))
 
         def _on_pre_tool(st: dict[str, Any]) -> str | None:
             if amb_kind == "read":
@@ -657,13 +686,11 @@ def _handle_claude_or_codex(
                     "and any recalled AMB record IDs in the handoff prompt."
                 )
             if _is_real_file_write(tool_name, tool_input):
-                if not st.get("write_reminded"):
-                    st["write_reminded"] = True
-                    if int(st.get("amb_reads", 0)) == 0:
-                        return (
-                            f"[amb-trigger] First file write this session and no AMB recall yet. "
-                            f"Run one targeted `recall` on `{namespace}` for decisions or gotchas about the files you are changing."
-                        )
+                first_write = (
+                    f"[amb-trigger] First file write this session and no AMB recall yet. "
+                    f"Run one targeted `recall` on `{namespace}` for decisions or gotchas about the files you are changing."
+                )
+                return "\n".join(_write_notes(st, namespace, paths, first_write))
             return None
 
         _, message = _update_session_state(bridge_home, client, session_id, _on_pre_tool)
@@ -705,6 +732,7 @@ def _handle_cursor(
         tool_input = _parse_tool_input(payload.get("tool_input"))
         server = str(payload.get("server_name") or payload.get("server") or payload.get("url") or "")
         amb_kind = _classify_amb_tool(tool_name, server, is_mcp_event=(event == "afterMCPExecution"))
+        paths = _changed_paths(tool_name, tool_input, str(payload.get("cwd") or os.getcwd()))
 
         def _on_post_tool(st: dict[str, Any]) -> list[str]:
             notes: list[str] = []
@@ -713,13 +741,11 @@ def _handle_cursor(
                 st["tool_failures"] = 0
                 st["intent_pending"] = False
             elif event == "postToolUse" and _is_real_file_write(tool_name, tool_input):
-                if not st.get("write_reminded"):
-                    st["write_reminded"] = True
-                    if int(st.get("amb_reads", 0)) == 0:
-                        notes.append(
-                            f"[amb-trigger] First file change this session and no AMB recall yet. "
-                            f"Before further edits, run one targeted `recall` on `{namespace}` for decisions or gotchas."
-                        )
+                first_write = (
+                    f"[amb-trigger] First file change this session and no AMB recall yet. "
+                    f"Before further edits, run one targeted `recall` on `{namespace}` for decisions or gotchas."
+                )
+                notes.extend(_write_notes(st, namespace, paths, first_write))
             if event == "postToolUse" and amb_kind != "read":
                 notes.extend(_prompt_notes(st, namespace))
             return notes
@@ -770,6 +796,7 @@ def _handle_vscode(
         tool_name = str(payload.get("toolName") or payload.get("tool_name") or "")
         tool_input = _parse_tool_input(payload.get("toolArgs") or payload.get("tool_input"))
         amb_kind = _classify_amb_tool(tool_name)
+        paths = _changed_paths(tool_name, tool_input, str(payload.get("cwd") or os.getcwd()))
         is_failure = bool(payload.get("isError") or payload.get("error")) and not _is_non_actionable_failure(payload)
 
         def _on_vs_tool(st: dict[str, Any]) -> list[str]:
@@ -779,13 +806,11 @@ def _handle_vscode(
                 st["tool_failures"] = 0
                 st["intent_pending"] = False
             elif _is_real_file_write(tool_name, tool_input):
-                if not st.get("write_reminded"):
-                    st["write_reminded"] = True
-                    if int(st.get("amb_reads", 0)) == 0:
-                        notes.append(
-                            f"[amb-trigger] First file write this session and no AMB recall yet. "
-                            f"Run one targeted `recall` on `{namespace}` for decisions or gotchas."
-                        )
+                first_write = (
+                    f"[amb-trigger] First file write this session and no AMB recall yet. "
+                    f"Run one targeted `recall` on `{namespace}` for decisions or gotchas."
+                )
+                notes.extend(_write_notes(st, namespace, paths, first_write))
             if amb_kind != "read":
                 notes.extend(_prompt_notes(st, namespace))
             if event == "postToolUse" and is_failure:

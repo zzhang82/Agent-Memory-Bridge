@@ -111,6 +111,10 @@ def set_header_fields(content: str, updates: Mapping[str, str | None]) -> str:
     return "\n".join([*lines, body] if body else lines)
 
 
+def same_text(one: str | None, other: str | None) -> bool:
+    return " ".join((one or "").casefold().split()) == " ".join((other or "").casefold().split())
+
+
 def normalize_field_name(value: str) -> str:
     return value.strip().lower().replace("-", "_")
 

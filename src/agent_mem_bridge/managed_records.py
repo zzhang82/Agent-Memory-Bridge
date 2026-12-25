@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-from . import open_item_rules
+from . import open_item_rules, postmortem_rules
 from .structured_record import (
     StructuredRecord,
     normalize_field_name,
@@ -23,7 +23,7 @@ from .structured_record import (
 )
 
 # One entry per type. A type gives its number prefix, its fields and what a new and a revised record become.
-_RULES = {open_item_rules.RECORD_TYPE: open_item_rules}
+_RULES: dict[str, Any] = {rules.RECORD_TYPE: rules for rules in (open_item_rules, postmortem_rules)}
 MANAGED_TYPES = tuple(_RULES)
 
 _NUMBER_RE = re.compile(r"([A-Z]{2})-(\d+)")
@@ -40,15 +40,13 @@ def prepare_new(conn: sqlite3.Connection, *, namespace: str, content: str, recor
     rules = _RULES[record_type]
     refuse_replacing_managed(conn, parse_structured_content(content).values("supersedes"))
     asked = _fields(content)
-    fields = rules.new_item(asked, actor=actor, now=datetime.now(UTC))
+    fields = rules.new_record(asked, actor=actor, now=datetime.now(UTC))
     for row in _current_rows(conn, record_type, namespace):
-        known = parse_structured_content(str(row["content"]))
-        if rules.state_of(known) != "done" and all(
-            _plain(known.first(name)) == _plain(fields[name]) for name in ("claim", "brief")
-        ):
+        if rules.is_same(_fields(str(row["content"])), fields):
             return str(row["content"])
-    fields["number"] = _next_number(conn, record_type, namespace)
-    return set_header_fields(content, fields)
+    wanted = _count(asked.first("number")) if rules.KEEPS_NUMBER else 0
+    fields["number"] = _next_number(conn, record_type, namespace, wanted)
+    return _shield(set_header_fields(content, fields))
 
 
 def prepare_revision(
@@ -76,7 +74,7 @@ def prepare_revision(
     refuse_replacing_managed(
         conn, [one for one in parse_structured_content(content).values("supersedes") if one != memory_id]
     )
-    fields = rules.revised_item(old, asked, author=author, actor=actor, now=datetime.now(UTC))
+    fields = rules.revised_record(old, asked, author=author, actor=actor, now=datetime.now(UTC))
     fields["supersedes"] = memory_id
     if not fields["number"]:  # Written by something that did not know these rules.
         fields["number"] = _next_number(conn, record_type, namespace)
@@ -85,14 +83,29 @@ def prepare_revision(
         content = before
         for name in dict.fromkeys(normalize_field_name(line.partition(":")[0]) for line in header):
             fields.setdefault(name, " | ".join(asked.values(name)))
-    return set_header_fields(content, fields)
+    return _shield(set_header_fields(content, fields))
+
+
+def _shield(content: str) -> str:
+    """Give the header its own value where the text below has a line such as ``Status: resolved``.
+
+    The first value of a field counts, so prose cannot become the metadata of the record.
+    """
+
+    header, body = split_header(content)
+    prose = parse_structured_content(body)
+    own = parse_structured_content("\n".join(header))
+    neutral = {"status": "active", "confidence": "observed"}
+    return set_header_fields(
+        content, {name: value for name, value in neutral.items() if prose.first(name) and not own.first(name)}
+    )
 
 
 def summarize(content: str) -> str | None:
     """The state of a numbered record in a few words, or None for any other record."""
 
     record_type = managed_type(content)
-    return _RULES[record_type].summary(parse_structured_content(content)) if record_type else None
+    return _RULES[record_type].summary(_fields(content)) if record_type else None
 
 
 def refuse_replacing_managed(conn: sqlite3.Connection, targets: Iterable[str]) -> None:
@@ -141,25 +154,30 @@ def _current_rows(conn: sqlite3.Connection, record_type: str, namespace: str) ->
 
 
 def _count_of(row: Any) -> int:
-    match = _NUMBER_RE.fullmatch(parse_structured_content(str(row["content"])).first("number") or "")
+    return _count(_fields(str(row["content"])).first("number"))
+
+
+def _count(number: str | None) -> int:
+    match = _NUMBER_RE.fullmatch((number or "").upper())
     return int(match[2]) if match else 0
 
 
-def _next_number(conn: sqlite3.Connection, record_type: str, namespace: str) -> str:
-    """Count up in ``bridge_metadata``, so that the number of a forgotten record is not used again."""
+def _next_number(conn: sqlite3.Connection, record_type: str, namespace: str, wanted: int = 0) -> str:
+    """Count up in ``bridge_metadata``, so that the number of a forgotten record is not used again.
+
+    A wanted number is taken when it was never used. Otherwise the record gets the next one.
+    """
 
     prefix = _RULES[record_type].PREFIX
     key = f"sequence:{record_type}:{namespace}"
     row = conn.execute("SELECT value FROM bridge_metadata WHERE key = ?", (key,)).fetchone()
-    # The counter is missing when records came in by another way than `store`.
-    taken = [_count_of(record) for record in _current_rows(conn, record_type, namespace)]
-    number = max([int(row["value"]) if row is not None else 0, *taken]) + 1
+    if row is not None:
+        last = int(row["value"])
+    else:  # The first number, or records that came in by another way than `store`.
+        last = max([_count_of(record) for record in _current_rows(conn, record_type, namespace)], default=0)
+    number = max(last + 1, wanted)
     conn.execute(
         "INSERT INTO bridge_metadata (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         (key, str(number)),
     )
     return f"{prefix}-{number:03d}"
-
-
-def _plain(value: str | None) -> str:
-    return " ".join((value or "").casefold().split())

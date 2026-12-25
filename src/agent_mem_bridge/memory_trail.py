@@ -83,7 +83,7 @@ def build_trail(conn: sqlite3.Connection, memory_id: str, *, repository_root: Pa
         "trust": trust,
         "steps": steps,
         "feedback": _feedback(conn, current),
-        "linked": _linked(conn, current),
+        "linked": _linked(conn, sorted(ids)),
     }
 
 
@@ -175,22 +175,25 @@ def _feedback(conn: sqlite3.Connection, memory_id: str) -> dict[str, int]:
     }
 
 
-def _linked(conn: sqlite3.Connection, memory_id: str) -> list[dict[str, str]]:
+def _linked(conn: sqlite3.Connection, versions: list[str]) -> list[dict[str, str]]:
+    """Current records that point at any version of this one."""
+
+    marks = ", ".join("?" for _ in versions)
     rows = conn.execute(
-        """
-        SELECT e.source_id, e.relation FROM memory_edges e
-        WHERE e.target_id = ? AND e.relation != 'supersedes' AND e.source_id != e.target_id
+        f"""
+        SELECT DISTINCT e.source_id, e.relation FROM memory_edges e
+        WHERE e.target_id IN ({marks}) AND e.source_id NOT IN ({marks}) AND e.relation != 'supersedes' AND e.source_id != e.target_id
           AND NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = e.source_id)
         ORDER BY e.source_id
         """,
-        (memory_id,),
+        (*versions, *versions),
     ).fetchall()
     linked = []
     for row in rows:
         source = fetch_row_by_id(conn, str(row["source_id"]))
         if source is not None:
             memory = MemoryRow.from_sqlite(source)
-            linked.append({"id": memory.id, "relation": str(row["relation"]), "says": label(memory)})
+            linked.append({"id": memory.id, "relation": str(row["relation"]), "says": _step(memory)["says"]})
     return linked
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime, time, timedelta
 
-from .structured_record import StructuredRecord
+from .structured_record import StructuredRecord, same_text
 
 RECORD_TYPE = "open-item"
 PREFIX = "OI"
@@ -30,6 +30,8 @@ DERIVED = (
 )
 FIELDS = ("record_type", "state", "escalation", *CARRIED, *DERIVED)
 
+KEEPS_NUMBER = False
+
 _EVIDENCE_RE = re.compile(r"https?://\S+|\S.*@sha256:[0-9a-f]{64}|commit:[0-9a-f]{7,64}|record:[0-9A-Za-z]{20,40}")
 
 
@@ -46,11 +48,11 @@ def state_of(item: StructuredRecord) -> str:
 
 
 def _refuse_status(asked: StructuredRecord) -> None:
-    if asked.first("status"):
+    if asked.first("status") not in (None, "active"):
         raise ValueError(f"an open item has a `state:` line, not `status:`: {', '.join(STATES)}")
 
 
-def new_item(asked: StructuredRecord, *, actor: str | None, now: datetime) -> dict[str, str | None]:
+def new_record(asked: StructuredRecord, *, actor: str | None, now: datetime) -> dict[str, str | None]:
     _refuse_status(asked)
     if not asked.first("claim"):
         raise ValueError("an open item needs a `claim:` line that says what has to be done")
@@ -74,7 +76,7 @@ def new_item(asked: StructuredRecord, *, actor: str | None, now: datetime) -> di
     }
 
 
-def revised_item(
+def revised_record(
     before: StructuredRecord, asked: StructuredRecord, *, author: str | None, actor: str | None, now: datetime
 ) -> dict[str, str | None]:
     _refuse_status(asked)
@@ -121,6 +123,12 @@ def revised_item(
     if not item["escalation"]:
         item["escalated_at"] = None
     return item
+
+
+def is_same(known: StructuredRecord, fields: dict[str, str | None]) -> bool:
+    """The same work, unless it was finished: then it is new work."""
+
+    return state_of(known) != "done" and all(same_text(known.first(name), fields[name]) for name in ("claim", "brief"))
 
 
 def summary(item: StructuredRecord) -> str:
