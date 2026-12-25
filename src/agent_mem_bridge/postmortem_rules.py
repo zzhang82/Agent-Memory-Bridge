@@ -11,7 +11,6 @@ PREFIX = "PM"
 STATES = ("open", "mitigated", "closed")
 
 CARRIED = ("claim", "date", "cause", "bad", "good", "prevention", "applies_to", "evidence_refs", "source_file")
-FIELDS = ("record_type", "state", "number", *CARRIED)
 # An imported folder keeps the numbers that code and docs already refer to.
 KEEPS_NUMBER = True
 

@@ -468,6 +468,16 @@ model_env_allowlist = []
 - `model_command`: the program that `consolidate --layer 3` asks. Empty means that layer 3 is unavailable.
 - `model_env_allowlist`: environment variables to pass to that program, such as the name of an API key variable.
 
+## `[skills]`
+
+```toml
+[skills]
+catalogs = ["bot-a=/srv/bot-a/skills"]
+```
+
+- `catalogs`: skill folders of other agents, each as `name=path`. `skills verify` and the daily report compare them
+  with the [skill register](SKILL-REGISTER.md).
+
 ## `[profile]`
 
 Names used by the profile-level reflex and consolidation helpers: `namespace`
@@ -500,6 +510,7 @@ You can leave this section alone if you only want the basic bridge runtime.
 | `AGENT_MEMORY_BRIDGE_EMBEDDING_SCHEDULER_ENABLED` | enable periodic embedding sidecar maintenance in `service` |
 | `AGENT_MEMORY_BRIDGE_REFLEX_ENABLED` | enable summary-to-learn/gotcha reflex promotion in `service`; default is false |
 | `AGENT_MEMORY_BRIDGE_CONSOLIDATION_ENABLED` | enable strong consolidation in `service`; default is false |
+| `AGENT_MEMORY_BRIDGE_SKILL_CATALOGS` | skill folders to verify, as `name=path`, separated by commas |
 | `AGENT_MEMORY_BRIDGE_UPKEEP_NIGHTLY` | daily upkeep report: `off`, `report` or `apply`; default is `report` |
 | `AGENT_MEMORY_BRIDGE_UPKEEP_HOUR` | local hour from which the daily report may run; default is 3 |
 | `AGENT_MEMORY_BRIDGE_UPKEEP_MODEL_COMMAND` | program that `consolidate --layer 3` asks |

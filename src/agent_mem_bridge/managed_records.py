@@ -1,4 +1,4 @@
-"""Records with a number and a state. Their rules run inside the store and revise transactions.
+"""Records with a state, most of them with a number. Their rules run inside the store and revise transactions.
 
 An agent that writes over MCP gets the same numbers and the same refusals as the CLI. The records are
 ordinary memories, so an older AMB can read and check them. Their state is in ``state:``, because an
@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
-from . import open_item_rules, postmortem_rules
+from . import open_item_rules, postmortem_rules, skill_rules, skill_use_rules
 from .structured_record import (
     StructuredRecord,
     normalize_field_name,
@@ -22,9 +22,12 @@ from .structured_record import (
     split_header,
 )
 
-# One entry per type. A type gives its number prefix, its fields and what a new and a revised record become.
-_RULES: dict[str, Any] = {rules.RECORD_TYPE: rules for rules in (open_item_rules, postmortem_rules)}
-MANAGED_TYPES = tuple(_RULES)
+# One entry per type. A type gives its number prefix and says what a new and a revised record become.
+_RULES: dict[str, Any] = {
+    rules.RECORD_TYPE: rules for rules in (open_item_rules, postmortem_rules, skill_rules, skill_use_rules)
+}
+# Work and bookkeeping, not knowledge: consolidation does not compare or score these.
+NOT_KNOWLEDGE = (open_item_rules.RECORD_TYPE, skill_rules.RECORD_TYPE, skill_use_rules.RECORD_TYPE)
 
 _NUMBER_RE = re.compile(r"([A-Z]{2})-(\d+)")
 
@@ -44,8 +47,9 @@ def prepare_new(conn: sqlite3.Connection, *, namespace: str, content: str, recor
     for row in _current_rows(conn, record_type, namespace):
         if rules.is_same(_fields(str(row["content"])), fields):
             return str(row["content"])
-    wanted = _count(asked.first("number")) if rules.KEEPS_NUMBER else 0
-    fields["number"] = _next_number(conn, record_type, namespace, wanted)
+    if rules.PREFIX:
+        wanted = _count(asked.first("number")) if rules.KEEPS_NUMBER else 0
+        fields["number"] = _next_number(conn, record_type, namespace, wanted)
     return _shield(set_header_fields(content, fields))
 
 
@@ -76,7 +80,7 @@ def prepare_revision(
     )
     fields = rules.revised_record(old, asked, author=author, actor=actor, now=datetime.now(UTC))
     fields["supersedes"] = memory_id
-    if not fields["number"]:  # Written by something that did not know these rules.
+    if rules.PREFIX and not fields["number"]:  # Written by something that did not know these rules.
         fields["number"] = _next_number(conn, record_type, namespace)
     header, body = split_header(content.strip())
     if not body.strip():

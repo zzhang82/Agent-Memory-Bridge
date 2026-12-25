@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .managed_records import NOT_KNOWLEDGE
 from .memory_cli import _SUPERSEDED_SQL, display_memory_label, resolve_default_namespace, truncate_on_word
 from .open_item_rules import RECORD_TYPE as OPEN_ITEM
 from .open_item_rules import state_of
@@ -59,8 +60,8 @@ def compile_memory_index(
 
     for mem in parsed:
         rt = (mem.record_type or "").lower().strip()
-        if rt == OPEN_ITEM:
-            if state_of(parse_structured_content(mem.content)) != "done":
+        if rt in NOT_KNOWLEDGE:
+            if rt == OPEN_ITEM and state_of(parse_structured_content(mem.content)) != "done":
                 open_items.append(mem)
             continue
         tags = set(mem.tags)

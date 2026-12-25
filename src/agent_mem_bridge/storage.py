@@ -71,6 +71,7 @@ from .signals import (
     normalize_signal_status_filter,
     repair_signal_entry,
 )
+from .skill_use_rules import RECORD_TYPE as SKILL_USE
 from .telemetry import Telemetry, hash_label
 
 
@@ -115,6 +116,7 @@ def _collect_default_recall_items(
     eligibility: str,
     diagnostics: dict[str, Any],
     connection: sqlite3.Connection | None = None,
+    wants_skill_uses: bool = False,
 ) -> list[dict[str, Any]]:
     if eligibility == HISTORICAL_RECALL_ELIGIBILITY:
         return fetch_candidates(set())[:limit]
@@ -135,6 +137,7 @@ def _collect_default_recall_items(
             connection=connection,
             suppress_ineligible_procedures=suppress_ineligible_procedures,
             suppress_relation_targets=suppress_relation_targets,
+            wants_skill_uses=wants_skill_uses,
         )
         for reason, count in batch_reason_counts.items():
             suppression_reason_counts[reason] = suppression_reason_counts.get(reason, 0) + count
@@ -536,6 +539,7 @@ class MemoryStore:
         ) as span:
             retrieval_diagnostics: dict[str, Any] = {}
             is_polling_recall = not query_text and kind == "signal"
+            wants_skill_uses = f"kind:{SKILL_USE}" in (tags_any or [])
             is_receipt_recall = should_issue_recall_receipt(query=query_text, kind=kind)
             poll_snapshot_epoch: str | None = None
             recall_receipt: dict[str, Any] | None = None
@@ -581,6 +585,7 @@ class MemoryStore:
                         eligibility=eligibility_mode,
                         diagnostics=retrieval_diagnostics,
                         connection=conn,
+                        wants_skill_uses=wants_skill_uses,
                     )
                     recall_receipt = issue_recall_receipt(
                         secret=self.recall_receipt_secret,
@@ -624,6 +629,7 @@ class MemoryStore:
                     limit=search_limit,
                     eligibility=eligibility_mode,
                     diagnostics=retrieval_diagnostics,
+                    wants_skill_uses=wants_skill_uses,
                 )
                 with self._connect() as conn:
                     _add_linked_postmortems(conn, items)

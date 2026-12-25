@@ -25,7 +25,7 @@ DEFAULT_NAMESPACE_RULE = (
 )
 
 # Where skill installers put a skill, relative to a project or the home folder.
-_SKILL_DIRS = (".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills")
+SKILL_DIRS = (".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills")
 _VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 _SKILL_VERSION = re.compile(r"^\s*amb-version:\s*(\S+)", re.MULTILINE)
 
@@ -67,7 +67,7 @@ def skill_hint(*, cwd: Path | None = None, home: Path | None = None) -> str | No
     installed = [
         (flag, path)
         for root, flag in roots.items()
-        for folder in _SKILL_DIRS
+        for folder in SKILL_DIRS
         for name in _SKILL_NAMES
         if (path := root / folder / name / "SKILL.md").is_file()
     ]

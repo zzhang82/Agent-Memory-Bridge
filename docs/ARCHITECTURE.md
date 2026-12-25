@@ -80,6 +80,7 @@ The [run-consolidation reference](RUN-CONSOLIDATION.md) describes the current sh
 | How are copies, disagreements and trust handled? | [Memory Upkeep](MEMORY-UPKEEP.md) |
 | How is handed-out work closed? | [Open Items](OPEN-ITEMS.md) |
 | How does a past failure come back in time? | [Postmortems](POSTMORTEMS.md) |
+| Which version of a skill does each agent have? | [Skill Register](SKILL-REGISTER.md) |
 | What does shadow-only consolidation mean? | [Run Consolidation](RUN-CONSOLIDATION.md) |
 | What is implemented in the checked-out source? | [Production Status](PRODUCTION-STATUS.md) |
 | What is planned rather than implemented? | [Roadmap](ROADMAP.md) |

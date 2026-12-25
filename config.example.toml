@@ -97,6 +97,10 @@ model_command = []
 model_timeout_seconds = 60
 model_env_allowlist = []
 
+# Skill folders of other agents for `skills verify`, each as "name=path". See docs/SKILL-REGISTER.md.
+[skills]
+catalogs = []
+
 # Optional classifier-assisted enrichment.
 [classifier]
 mode = "off"

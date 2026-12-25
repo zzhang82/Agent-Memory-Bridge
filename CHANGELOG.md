@@ -19,8 +19,10 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - Adds postmortems: numbered records of what went wrong, as `record_type: postmortem` through `store` and `revise`, or with the new `postmortem` command. `recall` lists the postmortems that are linked to a record, and `import` and `export` read and write a folder of Markdown files (#163).
 - **Changed:** when an agent is about to change a file that a postmortem `applies_to`, the reminder names that postmortem once a session (#163).
 - **Changed:** a record with `record_type: postmortem` gets a number, needs a `claim`, and can be closed only with a `cause` and a `prevention` (#163).
+- Adds a skill register with the new `skills` command: `register` keeps the current version and digest of a skill, `verify` finds skill folders with another one and changes nothing, `undo` goes back a version, and agents record which version they applied (#164).
+- The new records are ordinary memories. The schema stays v12 and the default tools stay 13, so clients that are still on 0.44.1 can use the same store.
 
-See [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md) and [Postmortems](docs/POSTMORTEMS.md).
+See [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md), [Postmortems](docs/POSTMORTEMS.md) and [Skill register](docs/SKILL-REGISTER.md).
 
 ## v0.44.1 — First-Run Fixes and Worktrees
 
