@@ -67,3 +67,9 @@ ignore_missing_imports = true
 no_implicit_optional = true
 warn_redundant_casts = true
 warn_unused_ignores = true
+
+# rpds ships stubs in Python 3.12 syntax, which mypy rejects when it checks for 3.11. AMB does not import it.
+[[tool.mypy.overrides]]
+module = ["rpds.*"]
+follow_imports = "skip"
+follow_imports_for_stubs = true
