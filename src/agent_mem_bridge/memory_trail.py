@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .consolidate import UNDO_SOURCE_APP
+from .managed_records import find_number, summarize
 from .memory_cli import _SUPERSEDED_SQL, resolve_default_namespace
 from .paths import resolve_bridge_db_path
 from .repository import ARCHIVE_REASON, MemoryRow, fetch_row_by_id, fetch_tombstone_metadata
@@ -77,7 +78,7 @@ def build_trail(conn: sqlite3.Connection, memory_id: str, *, repository_root: Pa
         "id": memory_id,
         "current_id": current,
         "current": _step(holder) if holder is not None else None,
-        "status": "forgotten" if holder is None else holder.status or "current",
+        "status": "forgotten" if holder is None else summarize(holder.content) or holder.status or "current",
         "namespace": next((memory.namespace for memory in rows.values()), None),
         "trust": trust,
         "steps": steps,
@@ -133,7 +134,8 @@ def _step(memory: MemoryRow) -> dict[str, Any]:
         "by": memory.actor,
         "client": memory.source_client,
         "record_type": memory.record_type,
-        "says": record.first("claim") or label(memory),
+        "says": " ".join(part for part in (record.first("number"), record.first("claim") or label(memory)) if part),
+        "state": summarize(memory.content),
         "reason": next((value for name in _REASON_FIELDS if (value := record.first(name))), None),
     }
     undone = [
@@ -219,7 +221,7 @@ def _step_line(step: dict[str, Any]) -> str:
     if step.get("forgotten"):
         return f"{day}: a version that was forgotten (`{step['id']}`)"
     who = " via ".join(part for part in (step.get("by"), step.get("client")) if part)
-    text = f"{day}{f', {who}' if who else ''}: {step['says']}"
+    text = f"{day}{f', {who}' if who else ''}: {step.get('state') or step['says']}"
     if step.get("reason"):
         text += f" Why: {step['reason']}"
     if step.get("changed_because"):
@@ -265,7 +267,8 @@ def build_changes(conn: sqlite3.Connection, namespace: str, *, limit: int) -> di
         for key, name in (("id", "says"), ("other", "other_says")):
             source = fetch_row_by_id(conn, str(change[key])) if key in change else None
             if source is not None:
-                change[name] = _step(MemoryRow.from_sqlite(source))["says"]
+                step = _step(MemoryRow.from_sqlite(source))
+                change[name] = step["says"] if "state" not in step else f"{step['says']} ({step['state']})"
         changes.append(change)
     current = conn.execute(
         f"SELECT COUNT(*) FROM memories WHERE namespace = ? AND kind = 'memory'"
@@ -302,7 +305,9 @@ def run_memory_trail(args: argparse.Namespace) -> int:
             if args.id is None:
                 report = build_changes(conn, resolve_default_namespace(args.namespace), limit=args.limit)
             else:
-                report = build_trail(conn, args.id.strip(), repository_root=Path.cwd())
+                asked = args.id.strip()
+                memory_id = find_number(conn, asked, resolve_default_namespace(args.namespace)) or asked
+                report = build_trail(conn, memory_id, repository_root=Path.cwd())
         finally:
             conn.close()
     except (OSError, ValueError, sqlite3.Error) as exc:

@@ -4,7 +4,10 @@ import sqlite3
 from collections import Counter
 from typing import Any
 
+from .open_item_rules import RECORD_TYPE as OPEN_ITEM
+from .open_item_rules import state_of
 from .procedure_governance import INELIGIBLE_PROCEDURE_STATUSES, parse_procedure_artifact
+from .structured_record import parse_structured_content
 
 _MAX_SQL_VARIABLES = 900
 _PROCEDURE_TAG = "kind:procedure"
@@ -115,6 +118,7 @@ def filter_default_recall_candidates(
             "superseded_revision"
             if item_id in superseded_ids
             else relation_targets.get(item_id)
+            or ("open_item_done" if is_closed_item(item) else None)
             or (_procedure_suppression_reason(item) if suppress_ineligible_procedures else None)
         )
         if reason is not None:
@@ -123,6 +127,13 @@ def filter_default_recall_candidates(
         eligible.append(item)
 
     return eligible, dict(sorted(suppression_reason_counts.items()))
+
+
+def is_closed_item(item: dict[str, Any]) -> bool:
+    """Finished work is history. It stays readable by id, in ``memory trail`` and with historical eligibility."""
+    if item.get("record_type") != OPEN_ITEM:
+        return False
+    return state_of(parse_structured_content(str(item.get("content") or ""))) == "done"
 
 
 def _superseded_ids(

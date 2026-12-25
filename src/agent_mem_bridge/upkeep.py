@@ -23,6 +23,7 @@ from .embedding_index import (
     load_vector,
 )
 from .memory_cli import _SUPERSEDED_SQL, display_memory_label
+from .open_item_rules import RECORD_TYPE as OPEN_ITEM
 from .query import LEXICAL_STOPWORDS, recall_candidates
 from .recall_eligibility import filter_default_recall_candidates
 from .relation_metadata import resolve_validity_status
@@ -137,7 +138,11 @@ def survey_store(
     """Read every durable record in ``namespace`` (all namespaces when None)."""
 
     survey = Survey()
-    where = "kind = 'memory' AND COALESCE(is_learning_candidate, 0) = 0"
+    # An open item is work, not knowledge: it has its own digest, and two alike items are two pieces of work.
+    where = (
+        "kind = 'memory' AND COALESCE(is_learning_candidate, 0) = 0"
+        f" AND id NOT IN (SELECT memory_id FROM memory_metadata WHERE record_type = '{OPEN_ITEM}')"
+    )
     params: tuple[str, ...] = ()
     if namespace is not None:
         where += " AND namespace = ?"

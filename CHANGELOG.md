@@ -14,8 +14,10 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - Adds `memory trail`: how a record got to what it says now, or every change in a project (#162).
 - A running server writes the consolidation report once a day. Set `[upkeep] nightly` to `apply` or `off` to change that (#162).
 - **Changed:** when two current decisions disagree, the session-start reminder adds one line that names them (#162).
+- Adds open items: work with a number, an owner and a date, as `record_type: open-item` through `store` and `revise`, or with the new `items` command. Closing one needs evidence and a check by someone who never owned or returned it. `items digest` lists what went stale, and `--escalate` reminds, hands over, then asks for a person (#165).
+- **Changed:** when an open item in the project is stale, the session-start reminder adds one line (#165).
 
-See [Memory upkeep](docs/MEMORY-UPKEEP.md).
+See [Memory upkeep](docs/MEMORY-UPKEEP.md) and [Open items](docs/OPEN-ITEMS.md).
 
 ## v0.44.1 — First-Run Fixes and Worktrees
 

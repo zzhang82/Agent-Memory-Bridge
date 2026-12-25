@@ -36,7 +36,7 @@ Consolidation is the center. It runs each night, reads the whole store, and writ
 
 Open items, postmortems, skills and skill uses are `kind="memory"` records with a `record_type`, in the same `field: value` shape as decisions. A change of state is a `revise`, so the old state, the actor and the reason are kept by the revision link that already exists.
 
-An older AMB refuses to open a store with a newer schema. Several agents share one store and do not upgrade together, so a schema v13 would take memory away from every agent that is one version behind. Records need no migration: a 0.44.1 store opens as it is, and a 0.44.1 client can still read a store that holds the new records.
+An older AMB refuses to open a store with a newer schema. Several agents share one store and do not upgrade together, so a schema v13 would take memory away from every agent that is one version behind. Records need no migration: a 0.44.1 store opens as it is, and a 0.44.1 client can still read a store that holds the new records. The state of a record is in `state:`, because 0.44.1 calls a store unhealthy, and refuses to back it up, when a `status:` has a value it does not know.
 
 The rules for these types run inside the store and revise transactions, not in the CLI. An agent that uses MCP gets the same numbering and the same refusals.
 
@@ -100,7 +100,7 @@ Forgetting a record also forgets the copies that consolidation archived under it
 
 ### 8. Open items: the author cannot close them.
 
-States: `open → returned → done`, or `blocked`. An item has an owner and an expected-by date; a missing date becomes seven days. Closing needs evidence, and a check by an actor who never owned the item and did not return it. A file given as evidence is stored with its SHA-256, and the check fails if the file has changed.
+States: `open → returned → done`, or `blocked`. An item has an owner and an expected-by date; a missing date becomes seven days. Closing needs evidence, and a check by an actor who never owned the item and did not return it. A file given as evidence is stored with its SHA-256. The CLI reads the file again when the item is closed and refuses if it changed. The server does not: over HTTP, a hash of any path would tell a remote caller what is on the machine.
 
 The digest lists items past their date and items returned but not checked for two days. `digest --escalate` moves each of them one step a day at most: reminder, then the alternate owner, then "needs a person". Each step is a revision, so it is in the trail. Without `--escalate` nothing is written.
 

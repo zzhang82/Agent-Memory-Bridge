@@ -22,6 +22,7 @@ from typing import Any
 from .command_provider import CommandProviderError, run_json_command
 from .filesystem_safety import ensure_private_file
 from .memory_cli import resolve_default_namespace, truncate_on_word
+from .open_items import digest, render_digest
 from .paths import (
     resolve_bridge_db_path,
     resolve_upkeep_dir,
@@ -475,7 +476,7 @@ def _more(items: list[Any], limit: int) -> list[str]:
 
 
 def run_nightly(db_path: Path, *, now: datetime | None = None) -> dict[str, Any] | None:
-    """Once a day: write the report, and archive layer 1 copies if that is turned on. None when not due."""
+    """Once a day: write the report. In apply mode, also archive layer 1 copies and escalate stale items. None when not due."""
 
     mode = resolve_upkeep_nightly()
     local = (now or datetime.now(UTC)).astimezone()
@@ -493,9 +494,11 @@ def run_nightly(db_path: Path, *, now: datetime | None = None) -> dict[str, Any]
         if not due():
             return None
         report = consolidate(db_path, namespace=None, apply=mode == "apply", now=now)
+        report["open_items"] = digest(db_path, None, apply=mode == "apply", now=now)
         write_json_state_atomic(folder / LATEST_REPORT, report)
         page = folder / f"{today}.md"
-        page.write_text(render_markdown(report, limit=20) + "\n", encoding="utf-8")
+        items = render_digest(report["open_items"])
+        page.write_text(f"{render_markdown(report, limit=20)}\n\n## Open items\n\n{items}\n", encoding="utf-8")
         ensure_private_file(page)
         oldest = (local.date() - timedelta(days=KEPT_REPORTS)).isoformat()
         for old in folder.glob("20??-??-??.md"):
