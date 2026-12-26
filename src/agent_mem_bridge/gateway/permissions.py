@@ -8,6 +8,10 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from ..managed_records import refuse_principal
+from ..open_item_rules import RECORD_TYPE as OPEN_ITEM
+from ..repository import MemoryRow, fetch_row_by_id
+
 # The four standardized enterprise roles
 ADMIN = "admin"
 WRITER = "writer"
@@ -369,6 +373,34 @@ def memory_actor_owned_by(actor: str | None, principal_id: str, role: str) -> bo
     if role == ADMIN:
         return True
     return bool(actor) and actor == principal_id
+
+
+def revision_denial(
+    db_path: Path, record_id: str, tool_name: str, arguments: dict[str, Any], principal_id: str, role: str
+) -> str | None:
+    """Why this caller, who is not an admin, may not ``annotate`` or ``revise`` this memory, or None.
+
+    A memory follows its stored actor. Several principals work on an open item, so there each one may change
+    what its part in the item allows.
+    """
+
+    failed = f"Authorization verification failed: authority database error for record '{record_id}'"
+    denied = f"Access denied: Memory '{record_id}' is not owned by principal '{principal_id}'"
+    if tool_name == "revise" and resolve_record_type(db_path, record_id) == ("found", OPEN_ITEM):
+        try:
+            with sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0) as conn:
+                conn.row_factory = sqlite3.Row
+                row = fetch_row_by_id(conn, record_id)
+        except (sqlite3.Error, OSError):
+            return failed
+        if row is None:
+            return denied
+        refusal = refuse_principal(MemoryRow.from_sqlite(row), arguments, principal_id)
+        return f"Access denied: {refusal}" if refusal else None
+    status, actor = resolve_memory_actor(db_path, record_id)
+    if status == "error":
+        return failed
+    return None if status == "found" and memory_actor_owned_by(actor, principal_id, role) else denied
 
 
 def resolve_record_namespace(db_path: Path | None, record_id: str) -> tuple[str, str | None]:

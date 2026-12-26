@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import open_item_rules, postmortem_rules, skill_rules, skill_use_rules
 from .structured_record import (
@@ -21,6 +21,9 @@ from .structured_record import (
     set_header_fields,
     split_header,
 )
+
+if TYPE_CHECKING:
+    from .repository import MemoryRow
 
 # One entry per type. A type gives its number prefix and says what a new and a revised record become.
 _RULES: dict[str, Any] = {
@@ -42,10 +45,10 @@ def prepare_new(conn: sqlite3.Connection, *, namespace: str, content: str, recor
 
     rules = _RULES[record_type]
     refuse_replacing_managed(conn, parse_structured_content(content).values("supersedes"))
-    asked = _fields(content)
+    asked = read_fields(content)
     fields = rules.new_record(asked, actor=actor, now=datetime.now(UTC))
     for row in _current_rows(conn, record_type, namespace):
-        if rules.is_same(_fields(str(row["content"])), fields):
+        if rules.is_same(read_fields(str(row["content"])), fields):
             return str(row["content"])
     if rules.PREFIX:
         wanted = _count(asked.first("number")) if rules.KEEPS_NUMBER else 0
@@ -67,7 +70,7 @@ def prepare_revision(
     """The content of the next version. A replacement that has only fields keeps the text below them."""
 
     rules = _RULES[record_type]
-    old, asked = _fields(before), _fields(content)
+    old, asked = read_fields(before), read_fields(content)
     if (asked.first("record_type") or record_type).lower() != record_type:
         raise ValueError(f"{old.first('number') or memory_id} stays a record of type {record_type}")
     newer = conn.execute(
@@ -105,11 +108,34 @@ def _shield(content: str) -> str:
     )
 
 
+def refuse_principal(before: MemoryRow, arguments: Mapping[str, Any], principal: str) -> str | None:
+    """Why a principal who is not an admin may not revise this open item, or None.
+
+    The caller may check this before the transaction: the content of a stored version does not change, and a
+    version that was replaced in between cannot be revised.
+    """
+
+    content = str(arguments.get("replacement_content") or "").strip()
+    text, title, tags = split_header(content)[1].strip(), arguments.get("title"), arguments.get("tags")
+    more = [
+        name
+        for name, changed in (
+            ("text", text and text != split_header(before.content)[1].strip()),
+            ("title", title and str(title).strip() != (before.title or "")),
+            ("tags", tags and not set(tags) <= set(before.tags)),
+        )
+        if changed
+    ]
+    return open_item_rules.refuse_principal(
+        read_fields(before.content), read_fields(content), author=before.actor, principal=principal, more=more
+    )
+
+
 def summarize(content: str) -> str | None:
     """The state of a numbered record in a few words, or None for any other record."""
 
     record_type = managed_type(content)
-    return _RULES[record_type].summary(_fields(content)) if record_type else None
+    return _RULES[record_type].summary(read_fields(content)) if record_type else None
 
 
 def refuse_replacing_managed(conn: sqlite3.Connection, targets: Iterable[str]) -> None:
@@ -138,7 +164,7 @@ def find_number(conn: sqlite3.Connection, number: str, namespace: str) -> str | 
     return None
 
 
-def _fields(content: str) -> StructuredRecord:
+def read_fields(content: str) -> StructuredRecord:
     """The fields above the text. In a record that starts with text, the fields wherever they are."""
 
     header = parse_structured_content("\n".join(split_header(content)[0]))
@@ -158,7 +184,7 @@ def _current_rows(conn: sqlite3.Connection, record_type: str, namespace: str) ->
 
 
 def _count_of(row: Any) -> int:
-    return _count(_fields(str(row["content"])).first("number"))
+    return _count(read_fields(str(row["content"])).first("number"))
 
 
 def _count(number: str | None) -> int:
