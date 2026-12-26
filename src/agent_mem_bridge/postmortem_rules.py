@@ -23,6 +23,8 @@ CARRIED = (
     "source_folder",
     "source_repository",
 )
+# A revision with such a field and no value, as in ``cause:``, empties it. Without the field, the old value stays.
+CAN_BE_EMPTY = ("cause", "bad", "good", "prevention", "applies_to")
 # An imported folder keeps the numbers that code and docs already refer to.
 KEEPS_NUMBER = True
 

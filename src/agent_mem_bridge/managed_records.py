@@ -81,11 +81,16 @@ def prepare_revision(
     refuse_replacing_managed(
         conn, [one for one in parse_structured_content(content).values("supersedes") if one != memory_id]
     )
+    header, body = split_header(content.strip())
+    emptied = {
+        normalize_field_name(name) for name, _, value in (line.partition(":") for line in header) if not value.strip()
+    }
+    emptied &= set(getattr(rules, "CAN_BE_EMPTY", ()))
+    old = StructuredRecord({name: values for name, values in old.fields.items() if name not in emptied})
     fields = rules.revised_record(old, asked, author=author, actor=actor, now=datetime.now(UTC))
     fields["supersedes"] = memory_id
     if rules.PREFIX and not fields["number"]:  # Written by something that did not know these rules.
         fields["number"] = _next_number(conn, record_type, namespace)
-    header, body = split_header(content.strip())
     if not body.strip():
         content = before
         for name in dict.fromkeys(normalize_field_name(line.partition(":")[0]) for line in header):

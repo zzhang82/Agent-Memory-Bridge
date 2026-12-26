@@ -11,6 +11,8 @@ import re
 import sqlite3
 import sys
 import unicodedata
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +20,7 @@ from .decision_check import path_matches
 from .managed_records import find_number
 from .memory_cli import resolve_default_namespace, truncate_on_word
 from .paths import resolve_bridge_db_path
-from .postmortem_rules import CARRIED, RECORD_TYPE, STATES
+from .postmortem_rules import CAN_BE_EMPTY, CARRIED, RECORD_TYPE, STATES
 from .project_resolution import main_checkout
 from .repository_snapshot_store import _git, repository_identity
 from .state_io import open_database_read_only
@@ -28,9 +30,11 @@ from .structured_record import build_structured_content, parse_structured_conten
 TAG = f"kind:{RECORD_TYPE}"
 SEARCH_LIMIT = 10
 SHOWN_BEFORE_EDIT = 2
-# Next to the exported files: which of them AMB wrote for a postmortem that did not come from this folder.
-EXPORTED = ".amb-postmortems.json"
-EXPORTED_SCHEMA = "amb.postmortem_export.v1"
+# Next to the files: the version of each postmortem that its file last had the text of.
+SYNCED = ".amb-postmortems.json"
+SYNCED_SCHEMA = "amb.postmortem_folder.v1"
+# What ``read_markdown`` finds in a text.
+_FROM_TEXT = ("claim", "date", "state", *CAN_BE_EMPTY)
 _MAX_FIELD_CHARS = 500
 _COLUMNS = "id, title, content, actor, source_client, created_at"
 
@@ -46,6 +50,13 @@ _HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _NUMBER_RE = re.compile(r"\bPM[-_ ]?(\d+)\b[\s:.–—-]*", re.IGNORECASE)
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _STATES = {"mitigated": "mitigated", "closed": "closed", "resolved": "closed", "done": "closed", "fixed": "closed"}
+
+_IMPORT_NOTES = {
+    "older": "AMB has a newer text of these, so they were left alone. Export the folder to update them",
+    "renumbered": "The number was taken, so these got a new one",
+    "went_back": "These went back to an earlier text. AMB keeps the one in between as an older version",
+    "unsaved": "The next import cannot tell an edit from an old copy, because this could not be written",
+}
 
 
 def list_postmortems(conn: sqlite3.Connection, namespace: str) -> list[dict[str, Any]]:
@@ -205,105 +216,196 @@ def same_source(one: dict[str, Any], other: dict[str, Any]) -> bool:
     return name is not None and left[name].casefold() == right[name].casefold()
 
 
-def _versions(conn: sqlite3.Connection, memory_id: str) -> list[dict[str, Any]]:
-    """A postmortem and what it was before."""
+def _versions(conn: sqlite3.Connection, memory_id: str) -> dict[str, dict[str, Any] | None]:
+    """A postmortem and what it was before, oldest first. A version that was forgotten has only its id left."""
 
     rows = conn.execute(
         f"""
-        WITH RECURSIVE version(id) AS (
-            SELECT ? UNION SELECT r.predecessor_id FROM memory_revisions r JOIN version ON r.successor_id = version.id
+        WITH RECURSIVE version(version_id) AS (
+            SELECT ? UNION
+            SELECT r.predecessor_id FROM memory_revisions r JOIN version ON r.successor_id = version_id
         )
-        SELECT {_COLUMNS} FROM memories WHERE id IN (SELECT id FROM version)
+        SELECT version_id, {_COLUMNS} FROM version LEFT JOIN memories ON id = version_id ORDER BY created_at, memories.rowid
         """,
         (memory_id,),
     )
-    return [_postmortem(row) for row in rows]
+    return {row["version_id"]: _postmortem(row) if row["id"] else None for row in rows}
 
 
-def _read_exported(folder: Path) -> dict[str, str]:
-    """The files that an export wrote for postmortems from elsewhere, with the record of each."""
+@dataclass(frozen=True, slots=True)
+class _Known:
+    """A file, the postmortem it is, and the version it last had the text of. ``None``: AMB does not know."""
 
-    path = folder / EXPORTED
-    if not path.is_file():
-        return {}
-    try:
-        files = json.loads(path.read_text(encoding="utf-8"))["files"]
-        return {str(name): str(memory_id) for name, memory_id in files.items()}
-    except (ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise ValueError(f"{path} is not readable. Delete it to treat its files as new incidents") from exc
+    item: dict[str, Any]
+    versions: list[dict[str, Any]]
+    base: dict[str, Any] | None
 
 
-def _exported_here(
-    conn: sqlite3.Connection, folder: Path, items: list[dict[str, Any]]
-) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
-    """What an earlier export wrote: files with their postmortem now, and files that this store does not know."""
+class _Synced:
+    """``.amb-postmortems.json``: per file, a version id for each store and namespace that uses the folder."""
 
-    entries = _read_exported(folder)
-    now = {version["id"]: item for item in items for version in _versions(conn, item["id"])} if entries else {}
-    ours = {name: now[memory_id] for name, memory_id in entries.items() if memory_id in now}
-    return ours, {name: memory_id for name, memory_id in entries.items() if memory_id not in now}
+    def __init__(self, conn: sqlite3.Connection, folder: Path, namespace: str) -> None:
+        self.path = folder / SYNCED
+        self.ids = self._read()
+        self.files: dict[str, _Known] = {}
+        items = list_postmortems(conn, namespace)
+        versions = {item["id"]: _versions(conn, item["id"]) for item in items}
+        now = {version_id: item for item in items for version_id in versions[item["id"]]}
+        self._ours = set(now)
+        named = set()
+        for name, ids in self.ids.items():
+            for version_id in ids:
+                if version_id in now and now[version_id]["id"] not in named:
+                    item = now[version_id]
+                    self.files[name] = self._known(item, versions[item["id"]], version_id)
+                    named.add(item["id"])
+        here = source_of(folder)
+        for item in items:
+            if item["id"] not in named and item["source_file"] not in self.files and same_source(item, here):
+                self.files[item["source_file"]] = self._known(item, versions[item["id"]], None)
+
+    def _known(self, item: dict[str, Any], versions: dict[str, Any], base: str | None) -> _Known:
+        there = [version for version in versions.values() if version]
+        # With one text there is only one that the file can come from.
+        only = item if len(there) == len(versions) and len({_text(one) for one in there}) == 1 else None
+        return _Known(item, there, (versions[base] if base else None) or only)
+
+    def _read(self) -> dict[str, list[str]]:
+        if not self.path.is_file():
+            return {}
+        try:
+            files = json.loads(self.path.read_text(encoding="utf-8"))["files"]
+            if all(isinstance(ids, list) for ids in files.values()):
+                return {str(name): [str(one) for one in ids] for name, ids in files.items()}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass
+        raise ValueError(
+            f"{self.path} is not readable. Restore it, or delete it: then AMB does not know which files it exported"
+        )
+
+    def save(self, now: dict[str, str]) -> None:
+        """Note the version that each of these files has the text of. What other stores noted stays."""
+
+        ids = dict(self.ids)
+        for name, version_id in now.items():
+            ids[name] = [*(one for one in ids.get(name, []) if one not in self._ours), version_id]
+        if ids != self.ids:
+            text = json.dumps({"schema": SYNCED_SCHEMA, "files": dict(sorted(ids.items()))}, indent=2)
+            self.path.write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
-def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) -> dict[str, list[str]]:
-    """Store each file with its text as it is. A file that changed since the last import becomes a revision.
+def _text(item: dict[str, Any]) -> str:
+    return render_postmortem(item).strip()
 
-    A file is known by its repository, its folder and its name. The same name somewhere else is another incident,
-    also with the same text, unless an export wrote the file.
+
+def import_folder(
+    store: MemoryStore, folder: Path, namespace: str, actor: str, take: Sequence[str] = ()
+) -> dict[str, list[str]]:
+    """Store each file with its text as it is. A file that was edited since the last time becomes a revision.
+
+    A file is compared with the version it last had the text of. When only AMB has something newer, the file is left
+    alone. When both changed, nothing is imported, unless ``take`` names the file.
     """
 
     if not folder.is_dir():
         raise ValueError(f"not a folder: {folder}")
+    take = [Path(name).as_posix() for name in take]
     source = source_of(folder)
     files = []
     for path in sorted(folder.rglob("*.md")):
         if not path.is_file() or path.name.lower() in {"readme.md", "index.md", "template.md"}:
             continue
         text = path.read_text(encoding="utf-8")
-        files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
+        if text.strip():
+            files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
     # Files with a number go first, lowest first, so that each one can keep it.
     files.sort(key=lambda file: (0, int(file[0]["number"][3:])) if "number" in file[0] else (1, 0))
+    if missing := set(take) - {fields["source_file"] for fields, _ in files}:
+        raise ValueError(f"no such file in {folder}: {', '.join(sorted(missing))}")
     with store._connect() as conn:
-        items = list_postmortems(conn, namespace)
-        exported, _ = _exported_here(conn, folder, items)
-    from_here = {item["source_file"]: item for item in items if same_source(item, source)}
-    known = {**exported, **from_here}
-    for fields, _text in files:
-        before = known.get(fields["source_file"])
-        if before is None or "number" not in fields:
+        synced = _Synced(conn, folder, namespace)
+    known = synced.files
+    for fields, _ in files:
+        if (one := known.get(fields["source_file"])) is None or "number" not in fields:
             continue
-        was = read_markdown(before["body"], fields["source_file"]).get("number")
-        if fields["number"] not in (was, before["number"]):
+        was = read_markdown(one.item["body"], fields["source_file"]).get("number")
+        if fields["number"] not in (was, one.item["number"]):
             raise ValueError(
-                f"{fields['source_file']} was imported as {before['number']} and now says {fields['number']}, "
+                f"{fields['source_file']} was imported as {one.item['number']} and now says {fields['number']}, "
                 "so it may be another incident. Nothing was imported. Give a new incident its own file"
             )
-    report: dict[str, list[str]] = {"added": [], "changed": [], "unchanged": [], "renumbered": []}
+    changes = {
+        name: _change(known[name], fields, text.strip(), name in take)
+        for fields, text in files
+        if (name := fields["source_file"]) in known
+    }
+    if both := [f"{name} ({known[name].item['number']})" for name, change in changes.items() if change is None]:
+        raise ValueError(
+            f"changed here and in AMB, or edited from a text that AMB cannot tell: {', '.join(both)}. Nothing was "
+            "imported. `postmortem show` prints AMB's text. To keep the file, import with `--take FILE`. "
+            "To keep AMB's text, delete the file and export"
+        )
+    report: dict[str, list[str]] = {
+        name: [] for name in ("added", "changed", "unchanged", "older", "renumbered", "went_back", "unsaved")
+    }
+    now = {}
     for fields, text in files:
         name = fields["source_file"]
-        wanted = fields.get("number")
-        before = known.get(name)
-        if before is not None and render_postmortem(before).strip() == text.strip():
-            report["unchanged"].append(name)
+        if name not in known:
+            content = f"{build_structured_content({'record_type': RECORD_TYPE, **fields, **source})}\n\n{text}"
+            result = store.store(namespace=namespace, content=content, actor=actor, tags=["imported"])
+            now[name] = str(result["id"])
+            report["added" if result["stored"] else "unchanged"].append(name)
+            with store._connect() as conn:
+                if fields.get("number") and find_number(conn, fields["number"], namespace) != result["id"]:
+                    report["renumbered"].append(name)
             continue
-        if before is None:
-            fields.update(source)
-        elif name in from_here:
+        item, change = known[name].item, changes[name]
+        if isinstance(change, str):
+            now[name] = change
+            report["unchanged" if change == item["id"] else "older"].append(name)
+            continue
+        assert change is not None
+        if item["source_file"] == name and same_source(item, source):
             # A clone may know less about its repository than the one that was imported first.
-            both = {**_known_by(before), **_known_by(source)}
-            fields.update(source, source_repository=" ".join(f"{key}={value}" for key, value in both.items()))
-        else:
-            del fields["source_file"]  # It keeps the name and the place that it first came from.
-        content = f"{build_structured_content({'record_type': RECORD_TYPE, **fields})}\n\n{text}"
-        if before is not None:
-            store.revise(before["id"], replacement_content=content, actor=actor, reason=f"{name} changed")
-            report["changed"].append(name)
-            continue
-        result = store.store(namespace=namespace, content=content, actor=actor, tags=["imported"])
-        report["added" if result["stored"] else "unchanged"].append(name)
-        with store._connect() as conn:
-            if wanted and find_number(conn, wanted, namespace) != result["id"]:
-                report["renumbered"].append(name)
+            both_know = {**_known_by(item), **_known_by(source)}
+            change["source_repository"] = " ".join(f"{key}={value}" for key, value in both_know.items())
+        header = "\n".join(f"{key}: {value or ''}".rstrip() for key, value in change.items())
+        content = f"record_type: {RECORD_TYPE}\n{header}\n\n{text}"
+        result = store.revise(item["id"], replacement_content=content, actor=actor, reason=f"{name} changed")
+        now[name] = str(result["successor_id"])
+        report["changed"].append(name)
+        if text.strip() in {_text(version) for version in known[name].versions}:
+            report["went_back"].append(name)
+    try:
+        synced.save(now)
+    except OSError:
+        report["unsaved"].append(SYNCED)
     return report
+
+
+def _change(known: _Known, fields: dict[str, str], text: str, take: bool) -> dict[str, str | None] | str | None:
+    """The fields of the next version. Or the id of the version that the file has, or None when both sides changed."""
+
+    item = known.item
+    if text == _text(item):
+        return str(item["id"])
+    base = item if take else known.base
+    if base is None:
+        # An edit back to an older text and an old copy look the same. AMB keeps what it has, and says so.
+        return next((str(one["id"]) for one in reversed(known.versions) if text == _text(one)), None)
+    if text == _text(base):
+        return str(base["id"])
+    was = read_markdown(_text(base), fields["source_file"])
+    edited = [name for name in _FROM_TEXT if fields.get(name) != was.get(name)]
+    if _text(base) != _text(item) or any(base[name] != item[name] for name in edited):
+        return None
+    # What the edit did not touch stays as it is in AMB, such as a state that was changed there.
+    now = {name: fields.get(name) if name in edited else item[name] for name in _FROM_TEXT}
+    now["date"] = now["date"] or item["date"]
+    if now["state"] == "closed" and not (now["cause"] and now["prevention"]):
+        now["state"] = "mitigated"
+    return now
 
 
 def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> list[Path]:
@@ -312,37 +414,28 @@ def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> lis
     Every name is chosen, and checked against what is on disk, before the first file is written.
     """
 
-    here = source_of(folder)
-    items = list_postmortems(conn, namespace)
-    exported, others = _exported_here(conn, folder, items)
-    names = {item["id"]: name for name, item in exported.items()}
-    names.update({item["id"]: item["source_file"] for item in items if same_source(item, here)})
+    synced = _Synced(conn, folder, namespace)
+    names = {known.item["id"]: name for name, known in synced.files.items()}
     plan = _Plan(folder)
     # A file that is there and was not edited since keeps its name. What comes from elsewhere takes a free one.
     waiting = []
-    for item in items:
-        written = {render_postmortem(version).strip() for version in _versions(conn, item["id"])}
-        if item["id"] not in names or not plan.keep(Path(names[item["id"]]), item, written):
+    for item in list_postmortems(conn, namespace):
+        name = names.get(item["id"])
+        written = {_text(one) for one in (item, synced.files[name].base) if one} if name else set()
+        if not name or not plan.keep(Path(name), item, written):
             waiting.append(item)
     for item in sorted(waiting, key=lambda item: item["id"] not in names):
         if item["id"] in names and plan.is_other_file(Path(names[item["id"]])):
             raise ValueError(
                 f"{folder / names[item['id']]} has changes that AMB does not have. "
-                "Nothing was written. Import the folder first"
+                "Nothing was written. Import the folder first, or delete the file to get AMB's text"
             )
         plan.take_free(Path(names.get(item["id"]) or item["source_file"] or f"{item['number']}.md"), item)
-    kept = {}
     for name, item in plan.files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(render_postmortem(item) + "\n", encoding="utf-8", newline="\n")
-        if names.get(item["id"]) != name or not same_source(item, here):
-            kept[name] = item["id"]
-    kept.update({name: memory_id for name, memory_id in others.items() if name not in plan.files})
-    if kept:
-        text = json.dumps({"schema": EXPORTED_SCHEMA, "files": dict(sorted(kept.items()))}, indent=2)
-        (folder / EXPORTED).write_text(text + "\n", encoding="utf-8", newline="\n")
-    else:
-        (folder / EXPORTED).unlink(missing_ok=True)
+    if plan.files:
+        synced.save({name: item["id"] for name, item in plan.files.items()})
     return [folder / name for name in plan.files]
 
 
@@ -468,6 +561,9 @@ def add_postmortem_parser(subparsers: Any) -> None:
     reading = commands.add_parser("import", help="Read a folder of Markdown files. Run it again to pick up changes.")
     reading.add_argument("folder", type=Path)
     reading.add_argument("--by", default="operator", help="Who writes them.")
+    reading.add_argument(
+        "--take", action="append", default=[], metavar="FILE", help="Take this file also where AMB has something newer."
+    )
     writing = commands.add_parser("export", help="Write a folder of Markdown files.")
     writing.add_argument("folder", type=Path)
     for command in (listing, search, show):
@@ -483,10 +579,12 @@ def run_postmortem(args: argparse.Namespace) -> int:
         if args.postmortem_command in {"add", "update"}:
             print(_write(MemoryStore(db_path), namespace, args))
         elif args.postmortem_command == "import":
-            report = import_folder(MemoryStore(db_path), args.folder, namespace, args.by)
-            print(", ".join(f"{len(names)} {what}" for what, names in report.items() if names) or "No files found.")
-            if report["renumbered"]:
-                print("The number was taken, so these got a new one: " + ", ".join(report["renumbered"]))
+            report = import_folder(MemoryStore(db_path), args.folder, namespace, args.by, args.take)
+            counts = [f"{len(names)} {what}" for what, names in list(report.items())[:4] if names]
+            print(", ".join(counts) or "No files found.")
+            for what, said in _IMPORT_NOTES.items():
+                if report[what]:
+                    print(f"{said}: {', '.join(report[what])}")
         else:
             conn = open_database_read_only(db_path)
             try:
