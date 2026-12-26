@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import re
 import sqlite3
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from .memory_cli import resolve_default_namespace, truncate_on_word
 from .paths import resolve_bridge_db_path
 from .postmortem_rules import CARRIED, RECORD_TYPE, STATES
 from .project_resolution import main_checkout
+from .repository_snapshot_store import _git, repository_identity
 from .state_io import open_database_read_only
 from .storage import MemoryStore
 from .structured_record import build_structured_content, parse_structured_content, split_header
@@ -156,23 +159,51 @@ def _first_paragraph(lines: list[str]) -> str:
     return " ".join(re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line).strip() for line in paragraph.splitlines())
 
 
-def source_of(folder: Path) -> str:
-    """A name for the folder that another folder does not have, and that is the same in every clone.
+def source_of(folder: Path) -> dict[str, str]:
+    """Where a file came from: the folder, and what tells its repository from another with the same folder.
 
-    In a repository: ``<repository>:<path>``. Elsewhere: the folder name with a hash of where it is.
+    ``source_folder`` is the path in the repository, or the folder name outside one. ``source_repository`` has what
+    is known of ``origin`` (the remote), ``root`` (the first commit) and ``place`` (a hash of where it is).
     """
 
     folder = folder.resolve()
     root = next((one for one in (folder, *folder.parents) if (one / ".git").exists()), None)
     if root is None:
-        return f"{folder.name}@{hashlib.sha256(folder.as_posix().encode()).hexdigest()[:8]}"
-    return f"{(main_checkout(root) or root).name}:{folder.relative_to(root).as_posix()}"
+        return {"source_folder": folder.name, "source_repository": f"place={_short_hash(folder)}"}
+    known = {"origin": repository_identity(root)["remote_origin"]}
+    if known["origin"].startswith("file/"):
+        known["origin"] = ""  # A clone of a folder. The first commit says of which repository.
+    if _git(root, "rev-parse", "--is-shallow-repository") == "false":
+        known["root"] = (_git(root, "rev-list", "--max-parents=0", "HEAD") or "").split("\n")[-1][:12]
+    known["place"] = _short_hash(main_checkout(root) or root)
+    return {
+        "source_folder": folder.relative_to(root).as_posix(),
+        "source_repository": " ".join(f"{name}={value.replace(' ', '%20')}" for name, value in known.items() if value),
+    }
+
+
+def _short_hash(folder: Path) -> str:
+    return hashlib.sha256(folder.as_posix().encode()).hexdigest()[:12]
+
+
+def _known_by(source: dict[str, Any]) -> dict[str, str]:
+    return dict(part.split("=", 1) for part in (source["source_repository"] or "").split() if "=" in part)
+
+
+def same_source(one: dict[str, Any], other: dict[str, Any]) -> bool:
+    """The best thing that both sides know decides: the remote, else the first commit, else the place."""
+
+    if one["source_folder"] != other["source_folder"]:
+        return False
+    left, right = _known_by(one), _known_by(other)
+    name = next((name for name in ("origin", "root", "place") if name in left and name in right), None)
+    return name is not None and left[name].casefold() == right[name].casefold()
 
 
 def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) -> dict[str, list[str]]:
     """Store each file with its text as it is. A file that changed since the last import becomes a revision.
 
-    A file is known by its folder and its name. The same name in two folders is two incidents.
+    A file is known by its repository, its folder and its name. The same name somewhere else is another incident.
     """
 
     if not folder.is_dir():
@@ -184,13 +215,13 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
             continue
         text = path.read_text(encoding="utf-8")
         fields = read_markdown(text, path.relative_to(folder).as_posix())
-        files.append(({**fields, "source_folder": source}, text))
+        files.append(({**fields, **source}, text))
     # Files with a number go first, lowest first, so that each one can keep it.
     files.sort(key=lambda file: (0, int(file[0]["number"][3:])) if "number" in file[0] else (1, 0))
     with store._connect() as conn:
-        known = {
-            item["source_file"]: item for item in list_postmortems(conn, namespace) if item["source_folder"] == source
-        }
+        items = list_postmortems(conn, namespace)
+    known = {item["source_file"]: item for item in items if same_source(item, source)}
+    by_number = {item["number"]: item for item in items}
     for fields, _ in files:
         before = known.get(fields["source_file"])
         if before is None or "number" not in fields:
@@ -206,9 +237,15 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
         name = fields["source_file"]
         wanted = fields.get("number")
         before = known.get(name)
-        if before is not None and before["body"].strip() == text.strip():
+        # A folder that AMB exported to also has files that came from elsewhere.
+        there = before or by_number.get(wanted or "")
+        if there is not None and render_postmortem(there).strip() == text.strip():
             report["unchanged"].append(name)
             continue
+        if before is not None:
+            # A clone may know less about its repository than the one that was imported first.
+            both = {**_known_by(before), **_known_by(fields)}
+            fields["source_repository"] = " ".join(f"{name}={value}" for name, value in both.items())
         content = f"{build_structured_content({'record_type': RECORD_TYPE, **fields})}\n\n{text}"
         if before is not None:
             store.revise(before["id"], replacement_content=content, actor=actor, reason=f"{name} changed")
@@ -225,22 +262,37 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
 def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> list[Path]:
     """Write one Markdown file per postmortem. An imported one gets its own text back.
 
-    When two folders had a file of the same name, the one that came from here keeps it.
+    When two came from files of the same name, the one that came from here keeps it, and the other gets its number.
     """
 
-    written: list[Path] = []
     here = source_of(folder)
-    items = sorted(list_postmortems(conn, namespace), key=lambda item: item["source_folder"] != here)
+    items = sorted(list_postmortems(conn, namespace), key=lambda item: not same_source(item, here))
+    names: dict[str, Path] = {}  # By the name as macOS and Windows see it.
+    renamed = []
     for item in items:
-        target = folder / (item["source_file"] or f"{item['number']}.md")
-        if target in written:
-            target = target.with_name(f"{item['number']}-{target.name}")
-        if not target.resolve().is_relative_to(folder.resolve()):
+        name = Path(item["source_file"] or f"{item['number']}.md")
+        if not (folder / name).resolve().is_relative_to(folder.resolve()):
             raise ValueError(f"{item['number']} names a file outside the folder: {item['source_file']}")
+        if names.setdefault(_file_key(name), name) is not name:
+            renamed.append((item, name))
+        else:
+            item["target"] = name
+    for item, name in renamed:
+        new = name.with_name(f"{item['number']}-{name.name}")
+        for count in itertools.count(2):
+            if _file_key(new) not in names:
+                break
+            new = name.with_name(f"{item['number']}-{count}-{name.name}")
+        names[_file_key(new)] = item["target"] = new
+    for item in items:
+        target = folder / item["target"]
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(render_postmortem(item) + "\n", encoding="utf-8", newline="\n")
-        written.append(target)
-    return written
+    return [folder / item["target"] for item in items]
+
+
+def _file_key(name: Path) -> str:
+    return unicodedata.normalize("NFC", name.as_posix()).casefold()
 
 
 def _text_is_behind(item: dict[str, Any]) -> bool:

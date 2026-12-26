@@ -21,6 +21,7 @@ CARRIED = (
     "evidence_refs",
     "source_file",
     "source_folder",
+    "source_repository",
 )
 # An imported folder keeps the numbers that code and docs already refer to.
 KEEPS_NUMBER = True
@@ -41,7 +42,9 @@ def revised_record(
 
 
 def is_same(known: StructuredRecord, fields: dict[str, str | None]) -> bool:
-    return all(same_text(known.first(name), fields[name]) for name in ("claim", "date", "source_file", "source_folder"))
+    return all(same_text(known.first(name), fields[name]) for name in ("claim", "date")) and all(
+        known.first(name) == fields[name] for name in ("source_file", "source_folder", "source_repository")
+    )
 
 
 def summary(record: StructuredRecord) -> str:

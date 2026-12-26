@@ -141,7 +141,7 @@ def _step(memory: MemoryRow) -> dict[str, Any]:
     undone = [
         str(note["created_at"])
         for note in memory.annotations
-        if (note.get("provenance") or {}).get("source_app") == UNDO_SOURCE_APP
+        if (said := note.get("provenance") or {}).get("source_app") == UNDO_SOURCE_APP and said.get("restored")
     ]
     if undone:
         step["archive_undone_at"] = undone[-1]

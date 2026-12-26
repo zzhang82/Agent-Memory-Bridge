@@ -305,20 +305,102 @@ def test_a_file_that_became_another_incident_is_refused(
     assert listed(store) == before
 
 
-def test_a_folder_has_the_same_name_in_every_checkout(tmp_path: Path) -> None:
-    def git(*args: str) -> None:
-        user = ("-c", "user.name=a", "-c", "user.email=a@example.com")
-        subprocess.run(["git", *user, *args], check=True, capture_output=True)
+def git(*args: object) -> None:
+    user = ("-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false")
+    subprocess.run(["git", *user, *map(str, args)], check=True, capture_output=True)
 
-    shop = tmp_path / "shop"
-    (shop / "docs" / "postmortems").mkdir(parents=True)
-    (shop / "docs" / "postmortems" / "a.md").write_text("# A\n", encoding="utf-8")
-    git("init", str(shop))
-    git("-C", str(shop), "add", "-A")
-    git("-C", str(shop), "commit", "-m", "a")
-    git("-C", str(shop), "worktree", "add", str(tmp_path / "throwaway"))
-    for checkout in (shop, tmp_path / "throwaway"):
-        assert source_of(checkout / "docs" / "postmortems") == "shop:docs/postmortems"
+
+def repository(root: Path, text: str, *, origin: str | None = None, commit: bool = True) -> Path:
+    pages = root / "docs" / "postmortems"
+    pages.mkdir(parents=True)
+    (pages / "incident.md").write_text(text, encoding="utf-8")
+    git("init", root)
+    if origin:
+        git("-C", root, "remote", "add", "origin", origin)
+    if commit:
+        git("-C", root, "add", "-A")
+        git("-C", root, "commit", "-m", text)
+    return pages
+
+
+@pytest.mark.parametrize("commit", [False, True])
+@pytest.mark.parametrize("origins", [(None, None), ("https://example.invalid/{}/shop.git",) * 2])
+def test_two_repositories_with_the_same_folder_name_are_two_sources(
+    store: MemoryStore, tmp_path: Path, commit: bool, origins: tuple[str | None, str | None]
+) -> None:
+    """#173: both were called shop:docs/postmortems, so the second import replaced the incident of the first."""
+    teams = {}
+    for team, origin in zip(("east", "west"), origins, strict=True):
+        origin = origin.format(team) if origin else None
+        teams[team] = repository(tmp_path / team / "shop", f"# Incident from {team}\n", origin=origin, commit=commit)
+    for pages in teams.values():
+        assert import_folder(store, pages, NS, "lead")["added"] == ["incident.md"]
+    assert {item["claim"] for item in listed(store).values()} == {"Incident from east", "Incident from west"}
+    for team, pages in teams.items():
+        assert import_folder(store, pages, NS, "lead")["unchanged"] == ["incident.md"]
+        (pages / "incident.md").write_text(f"# Incident from {team}, again\n", encoding="utf-8")
+        assert import_folder(store, pages, NS, "lead")["changed"] == ["incident.md"]
+    assert {item["claim"] for item in listed(store).values()} == {
+        "Incident from east, again",
+        "Incident from west, again",
+    }
+
+
+@pytest.mark.parametrize("origin", [None, "https://example.invalid/team/shop.git"])
+def test_every_checkout_of_a_repository_is_one_source(store: MemoryStore, tmp_path: Path, origin: str | None) -> None:
+    """A clone or a worktree with another folder name imports the same incidents, also in turns."""
+    shop = repository(tmp_path / "shop", "# Incident\n", origin=origin)
+    git("clone", tmp_path / "shop", tmp_path / "local-clone")
+    git("-C", tmp_path / "shop", "worktree", "add", tmp_path / "worktree")
+    checkouts = [tmp_path / "local-clone" / "docs" / "postmortems", tmp_path / "worktree" / "docs" / "postmortems"]
+    if origin:
+        # A shallow clone does not have the first commit, and ssh names the same remote.
+        git("clone", "--depth", "1", (tmp_path / "shop").as_uri(), tmp_path / "shallow")
+        git("-C", tmp_path / "shallow", "remote", "set-url", "origin", "git@example.invalid:Team/shop.git")
+        checkouts.append(tmp_path / "shallow" / "docs" / "postmortems")
+    import_folder(store, shop, NS, "lead")
+    for number, pages in enumerate([*checkouts, shop, *checkouts]):
+        assert import_folder(store, pages, NS, "lead")["added"] == []
+        (pages / "incident.md").write_text(f"# Incident, version {number}\n", encoding="utf-8")
+        assert import_folder(store, pages, NS, "lead")["changed"] == ["incident.md"]
+    assert len(listed(store)) == 1
+
+
+def test_the_source_does_not_hold_the_login_of_a_remote(tmp_path: Path) -> None:
+    pages = repository(tmp_path / "shop", "# A\n", origin="https://me:secret@example.invalid/team/shop.git")
+    said = source_of(pages)
+    assert said["source_folder"] == "docs/postmortems"
+    assert "origin=example.invalid/team/shop " in said["source_repository"]
+    assert "secret" not in str(said) and tmp_path.name not in str(said)
+
+
+def test_an_export_gives_every_incident_its_own_file(store: MemoryStore, tmp_path: Path) -> None:
+    """#180: a name with the number in front could be the name of another file."""
+    pages = {
+        "one": ("PM-003-incident.md", "# PM-001 First incident\n"),
+        "two": ("incident.md", "# PM-002 Second incident\n"),
+        "three": ("incident.md", "# PM-003 Third incident\n"),
+        "four": ("Incident.md", "# PM-004 A file that is the same one on macOS and Windows\n"),
+    }
+    for folder, (name, text) in pages.items():
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / name).write_text(text, encoding="utf-8")
+        import_folder(store, tmp_path / folder, NS, "lead")
+    out = tmp_path / "out"
+    with store._connect() as conn:
+        written_paths = export_folder(conn, out, NS)
+    exported = files(out)
+    assert sorted(exported.values()) == sorted(text for _, text in pages.values())
+    assert sorted(path.relative_to(out).as_posix() for path in written_paths) == sorted(exported)
+    assert len({name.casefold() for name in exported}) == 4
+    assert exported["PM-003-incident.md"].startswith("# PM-001") and exported["incident.md"].startswith("# PM-002")
+
+    # The folder can be written and read again without a second copy of anything.
+    with store._connect() as conn:
+        export_folder(conn, out, NS)
+    assert files(out) == exported
+    again = import_folder(store, out, NS, "lead")
+    assert len(again["unchanged"]) == 4 and again["added"] == []
 
 
 def test_a_client_of_a_remote_store_is_not_told_about_the_local_one(

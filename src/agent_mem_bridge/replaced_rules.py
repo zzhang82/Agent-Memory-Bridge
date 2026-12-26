@@ -19,7 +19,7 @@ from .project_resolution import default_project_namespace
 from .repository import ARCHIVE_REASON
 from .state_io import open_database_read_only
 from .structured_record import parse_structured_content
-from .upkeep import caseless, text_key
+from .upkeep import loose_text_key
 
 NEGATION_RE = re.compile(r"\b(not|never|don't|do not|avoid|instead of|no longer|deprecated|forbidden)\b", re.IGNORECASE)
 _BLOCK_START_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
@@ -73,10 +73,10 @@ def replaced_decisions(conn: sqlite3.Connection, namespace: str) -> dict[tuple[s
             latest, changed = step[0], changed or step[1]
             seen.add(latest)
         if changed and latest in claims:
-            found[caseless(text_key(claim))] = Replaced(claim, claims[latest], latest)
+            found[loose_text_key(claim)] = Replaced(claim, claims[latest], latest)
     for memory_id, claim in claims.items():
         if memory_id not in onward:
-            found.pop(caseless(text_key(claim)), None)
+            found.pop(loose_text_key(claim), None)
     return found
 
 
@@ -98,7 +98,7 @@ def lookup(text: str, replaced: Mapping[tuple[str, ...], Replaced]) -> Replaced 
     """The replaced decision that ``text``, or one sentence in it, states."""
 
     for part in (text, *_SENTENCE_END_RE.split(text)):
-        if (key := caseless(text_key(part))) and key in replaced:
+        if (key := loose_text_key(part)) and key in replaced:
             return replaced[key]
     return None
 
