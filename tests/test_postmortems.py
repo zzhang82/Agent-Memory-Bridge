@@ -403,6 +403,96 @@ def test_an_export_gives_every_incident_its_own_file(store: MemoryStore, tmp_pat
     assert len(again["unchanged"]) == 4 and again["added"] == []
 
 
+def exported(store: MemoryStore, folder: Path) -> dict[str, str]:
+    with store._connect() as conn:
+        export_folder(conn, folder, NS)
+    return files(folder)
+
+
+def brought_in(store: MemoryStore, folder: Path, pages: dict[str, str]) -> None:
+    for name, text in pages.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+    assert import_folder(store, folder, NS, "lead")["added"] == sorted(pages)
+
+
+@pytest.mark.parametrize("order", [("one", "two"), ("two", "one")])
+def test_an_export_does_not_need_a_file_and_a_folder_of_one_name(
+    store: MemoryStore, tmp_path: Path, order: tuple[str, str]
+) -> None:
+    """#180: macOS and Windows cannot hold incident.md next to a folder INCIDENT.MD."""
+    pages = {"one": {"incident.md": "# First\n"}, "two": {"INCIDENT.MD/details.md": "# Second\n"}}
+    for folder in order:
+        brought_in(store, tmp_path / folder, pages[folder])
+    out = exported(store, tmp_path / "out")
+    assert sorted(out.values()) == ["# First\n", "# Second\n"]
+    taken = {name.casefold() for name in out}
+    assert not taken & {parent.as_posix().casefold() for name in out for parent in Path(name).parents}
+    assert exported(store, tmp_path / "out") == out
+    assert import_folder(store, tmp_path / "out", NS, "lead")["added"] == []
+
+
+def test_an_export_can_be_imported_again_without_numbers(store: MemoryStore, tmp_path: Path) -> None:
+    """#183: only the text and the name were left, and those do not say that it is the same incident."""
+    source, out = tmp_path / "source", tmp_path / "out"
+    brought_in(store, source, {"incident.md": "# Incident without a number\n"})
+    assert exported(store, out) == {"incident.md": "# Incident without a number\n"}
+    assert import_folder(store, out, NS, "lead")["unchanged"] == ["incident.md"]
+
+    # An edit in the exported folder changes that incident, which still belongs to the first folder.
+    (out / "incident.md").write_text("# Incident with a cause\n", encoding="utf-8")
+    assert import_folder(store, out, NS, "lead")["changed"] == ["incident.md"]
+    (source / "incident.md").write_text("# Incident with a cause\n", encoding="utf-8")
+    assert import_folder(store, source, NS, "lead")["unchanged"] == ["incident.md"]
+    assert exported(store, out) == {"incident.md": "# Incident with a cause\n"}
+    assert [item["number"] for item in listed(store).values()] == ["PM-001"]
+
+    # The folder can move, and what is not from this store is new there.
+    out.rename(tmp_path / "moved")
+    assert import_folder(store, tmp_path / "moved", NS, "lead")["unchanged"] == ["incident.md"]
+    assert import_folder(store, tmp_path / "moved", "project:other", "lead")["added"] == ["incident.md"]
+
+
+@pytest.mark.parametrize("text", ["# Outage\n\nDate: 2026-03-04\n", "# PM-001 Outage\n\nDate: 2026-03-04\n"])
+def test_the_same_text_from_two_places_is_two_incidents(store: MemoryStore, tmp_path: Path, text: str) -> None:
+    brought_in(store, tmp_path / "one", {"incident.md": text})
+    brought_in(store, tmp_path / "two", {"incident.md": text})
+    assert list(listed(store)) == ["PM-001", "PM-002"]
+
+
+def test_one_written_in_amb_can_be_edited_in_the_exported_file(store: MemoryStore, tmp_path: Path) -> None:
+    written(store, "Wrong port")
+    page = tmp_path / "PM-001.md"
+    exported(store, tmp_path)
+    page.write_text(page.read_text(encoding="utf-8").replace("Wrong port", "Wrong port in CI"), encoding="utf-8")
+    assert import_folder(store, tmp_path, NS, "lead")["changed"] == ["PM-001.md"]
+    assert {number: item["claim"] for number, item in listed(store).items()} == {"PM-001": "Wrong port in CI"}
+
+
+def test_an_export_does_not_write_over_a_text_that_amb_never_had(store: MemoryStore, tmp_path: Path) -> None:
+    here, other = tmp_path / "here", tmp_path / "other"
+    brought_in(store, here, {"a.md": "# A\n"})
+    brought_in(store, other, {"b.md": "# B\n"})
+    (here / "b.md").write_text("# Mine, not imported\n", encoding="utf-8")
+    assert exported(store, here) == {"a.md": "# A\n", "b.md": "# Mine, not imported\n", "PM-002-b.md": "# B\n"}
+    assert exported(store, here)["PM-002-b.md"] == "# B\n"
+
+    (here / "a.md").write_text("# A, edited\n", encoding="utf-8")
+    before = files(here)
+    with pytest.raises(ValueError, match="a.md has changes that AMB does not have"):
+        exported(store, here)
+    assert files(here) == before
+
+
+def test_two_files_that_differ_in_case_stay_two_files(store: MemoryStore, tmp_path: Path) -> None:
+    (tmp_path / "a.md").write_text("# Lower\n", encoding="utf-8")
+    if (tmp_path / "A.md").exists():
+        pytest.skip("this file system ignores case")
+    brought_in(store, tmp_path, {"A.md": "# Upper\n", "a.md": "# Lower\n"})
+    assert exported(store, tmp_path) == {"A.md": "# Upper\n", "a.md": "# Lower\n"}
+    assert not (tmp_path / ".amb-postmortems.json").exists()
+
+
 def test_a_client_of_a_remote_store_is_not_told_about_the_local_one(
     store: MemoryStore, folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

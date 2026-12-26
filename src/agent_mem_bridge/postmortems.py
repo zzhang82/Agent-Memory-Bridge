@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import itertools
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -27,7 +28,11 @@ from .structured_record import build_structured_content, parse_structured_conten
 TAG = f"kind:{RECORD_TYPE}"
 SEARCH_LIMIT = 10
 SHOWN_BEFORE_EDIT = 2
+# Next to the exported files: which of them AMB wrote for a postmortem that did not come from this folder.
+EXPORTED = ".amb-postmortems.json"
+EXPORTED_SCHEMA = "amb.postmortem_export.v1"
 _MAX_FIELD_CHARS = 500
+_COLUMNS = "id, title, content, actor, source_client, created_at"
 
 # How folders of Markdown postmortems usually name things.
 _SECTIONS = {
@@ -45,8 +50,8 @@ _STATES = {"mitigated": "mitigated", "closed": "closed", "resolved": "closed", "
 
 def list_postmortems(conn: sqlite3.Connection, namespace: str) -> list[dict[str, Any]]:
     rows = conn.execute(
-        """
-        SELECT id, title, content, actor, source_client, created_at FROM memories
+        f"""
+        SELECT {_COLUMNS} FROM memories
         WHERE id IN (SELECT memory_id FROM memory_metadata WHERE record_type = ?) AND namespace = ?
           AND NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = memories.id)
         """,
@@ -200,10 +205,50 @@ def same_source(one: dict[str, Any], other: dict[str, Any]) -> bool:
     return name is not None and left[name].casefold() == right[name].casefold()
 
 
+def _versions(conn: sqlite3.Connection, memory_id: str) -> list[dict[str, Any]]:
+    """A postmortem and what it was before."""
+
+    rows = conn.execute(
+        f"""
+        WITH RECURSIVE version(id) AS (
+            SELECT ? UNION SELECT r.predecessor_id FROM memory_revisions r JOIN version ON r.successor_id = version.id
+        )
+        SELECT {_COLUMNS} FROM memories WHERE id IN (SELECT id FROM version)
+        """,
+        (memory_id,),
+    )
+    return [_postmortem(row) for row in rows]
+
+
+def _read_exported(folder: Path) -> dict[str, str]:
+    """The files that an export wrote for postmortems from elsewhere, with the record of each."""
+
+    path = folder / EXPORTED
+    if not path.is_file():
+        return {}
+    try:
+        files = json.loads(path.read_text(encoding="utf-8"))["files"]
+        return {str(name): str(memory_id) for name, memory_id in files.items()}
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"{path} is not readable. Delete it to treat its files as new incidents") from exc
+
+
+def _exported_here(
+    conn: sqlite3.Connection, folder: Path, items: list[dict[str, Any]]
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """What an earlier export wrote: files with their postmortem now, and files that this store does not know."""
+
+    entries = _read_exported(folder)
+    now = {version["id"]: item for item in items for version in _versions(conn, item["id"])} if entries else {}
+    ours = {name: now[memory_id] for name, memory_id in entries.items() if memory_id in now}
+    return ours, {name: memory_id for name, memory_id in entries.items() if memory_id not in now}
+
+
 def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) -> dict[str, list[str]]:
     """Store each file with its text as it is. A file that changed since the last import becomes a revision.
 
-    A file is known by its repository, its folder and its name. The same name somewhere else is another incident.
+    A file is known by its repository, its folder and its name. The same name somewhere else is another incident,
+    also with the same text, unless an export wrote the file.
     """
 
     if not folder.is_dir():
@@ -211,18 +256,18 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
     source = source_of(folder)
     files = []
     for path in sorted(folder.rglob("*.md")):
-        if path.name.lower() in {"readme.md", "index.md", "template.md"}:
+        if not path.is_file() or path.name.lower() in {"readme.md", "index.md", "template.md"}:
             continue
         text = path.read_text(encoding="utf-8")
-        fields = read_markdown(text, path.relative_to(folder).as_posix())
-        files.append(({**fields, **source}, text))
+        files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
     # Files with a number go first, lowest first, so that each one can keep it.
     files.sort(key=lambda file: (0, int(file[0]["number"][3:])) if "number" in file[0] else (1, 0))
     with store._connect() as conn:
         items = list_postmortems(conn, namespace)
-    known = {item["source_file"]: item for item in items if same_source(item, source)}
-    by_number = {item["number"]: item for item in items}
-    for fields, _ in files:
+        exported, _ = _exported_here(conn, folder, items)
+    from_here = {item["source_file"]: item for item in items if same_source(item, source)}
+    known = {**exported, **from_here}
+    for fields, _text in files:
         before = known.get(fields["source_file"])
         if before is None or "number" not in fields:
             continue
@@ -237,15 +282,17 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
         name = fields["source_file"]
         wanted = fields.get("number")
         before = known.get(name)
-        # A folder that AMB exported to also has files that came from elsewhere.
-        there = before or by_number.get(wanted or "")
-        if there is not None and render_postmortem(there).strip() == text.strip():
+        if before is not None and render_postmortem(before).strip() == text.strip():
             report["unchanged"].append(name)
             continue
-        if before is not None:
+        if before is None:
+            fields.update(source)
+        elif name in from_here:
             # A clone may know less about its repository than the one that was imported first.
-            both = {**_known_by(before), **_known_by(fields)}
-            fields["source_repository"] = " ".join(f"{name}={value}" for name, value in both.items())
+            both = {**_known_by(before), **_known_by(source)}
+            fields.update(source, source_repository=" ".join(f"{key}={value}" for key, value in both.items()))
+        else:
+            del fields["source_file"]  # It keeps the name and the place that it first came from.
         content = f"{build_structured_content({'record_type': RECORD_TYPE, **fields})}\n\n{text}"
         if before is not None:
             store.revise(before["id"], replacement_content=content, actor=actor, reason=f"{name} changed")
@@ -262,37 +309,114 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
 def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> list[Path]:
     """Write one Markdown file per postmortem. An imported one gets its own text back.
 
-    When two came from files of the same name, the one that came from here keeps it, and the other gets its number.
+    Every name is chosen, and checked against what is on disk, before the first file is written.
     """
 
     here = source_of(folder)
-    items = sorted(list_postmortems(conn, namespace), key=lambda item: not same_source(item, here))
-    names: dict[str, Path] = {}  # By the name as macOS and Windows see it.
-    renamed = []
+    items = list_postmortems(conn, namespace)
+    exported, others = _exported_here(conn, folder, items)
+    names = {item["id"]: name for name, item in exported.items()}
+    names.update({item["id"]: item["source_file"] for item in items if same_source(item, here)})
+    plan = _Plan(folder)
+    # A file that is there and was not edited since keeps its name. What comes from elsewhere takes a free one.
+    waiting = []
     for item in items:
-        name = Path(item["source_file"] or f"{item['number']}.md")
-        if not (folder / name).resolve().is_relative_to(folder.resolve()):
-            raise ValueError(f"{item['number']} names a file outside the folder: {item['source_file']}")
-        if names.setdefault(_file_key(name), name) is not name:
-            renamed.append((item, name))
-        else:
-            item["target"] = name
-    for item, name in renamed:
-        new = name.with_name(f"{item['number']}-{name.name}")
-        for count in itertools.count(2):
-            if _file_key(new) not in names:
-                break
-            new = name.with_name(f"{item['number']}-{count}-{name.name}")
-        names[_file_key(new)] = item["target"] = new
-    for item in items:
-        target = folder / item["target"]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render_postmortem(item) + "\n", encoding="utf-8", newline="\n")
-    return [folder / item["target"] for item in items]
+        written = {render_postmortem(version).strip() for version in _versions(conn, item["id"])}
+        if item["id"] not in names or not plan.keep(Path(names[item["id"]]), item, written):
+            waiting.append(item)
+    for item in sorted(waiting, key=lambda item: item["id"] not in names):
+        if item["id"] in names and plan.is_other_file(Path(names[item["id"]])):
+            raise ValueError(
+                f"{folder / names[item['id']]} has changes that AMB does not have. "
+                "Nothing was written. Import the folder first"
+            )
+        plan.take_free(Path(names.get(item["id"]) or item["source_file"] or f"{item['number']}.md"), item)
+    kept = {}
+    for name, item in plan.files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(render_postmortem(item) + "\n", encoding="utf-8", newline="\n")
+        if names.get(item["id"]) != name or not same_source(item, here):
+            kept[name] = item["id"]
+    kept.update({name: memory_id for name, memory_id in others.items() if name not in plan.files})
+    if kept:
+        text = json.dumps({"schema": EXPORTED_SCHEMA, "files": dict(sorted(kept.items()))}, indent=2)
+        (folder / EXPORTED).write_text(text + "\n", encoding="utf-8", newline="\n")
+    else:
+        (folder / EXPORTED).unlink(missing_ok=True)
+    return [folder / name for name in plan.files]
+
+
+class _Plan:
+    """The files of an export. macOS and Windows treat some names as one, so each name also takes those."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.files: dict[str, dict[str, Any]] = {}
+        self._file_keys: set[str] = set()
+        self._folder_keys: set[str] = set()
+        self._on_disk: set[tuple[int, int]] = set()
+
+    def keep(self, name: Path, item: dict[str, Any], written: set[str]) -> bool:
+        """Write over a file that holds a text AMB had for this postmortem."""
+
+        path = self._inside(name, item)
+        if not self.is_other_file(name):
+            return False
+        try:
+            if path.read_text(encoding="utf-8").strip() not in written:
+                return False
+        except UnicodeDecodeError:
+            return False
+        self._on_disk.add(_file_id(path))
+        self._add(name, item)
+        return True
+
+    def is_other_file(self, name: Path) -> bool:
+        path = self.folder / name
+        return path.is_file() and _file_id(path) not in self._on_disk
+
+    def take_free(self, name: Path, item: dict[str, Any]) -> None:
+        """This name, or the first free one with the number in front. A file in place of its folder moves it up."""
+
+        self._inside(name, item)
+        tries = itertools.chain(
+            [""], (f"{item['number']}-{f'{count}-' if count > 1 else ''}" for count in itertools.count(1))
+        )
+        for prefix in tries:
+            for new in (name.with_name(prefix + name.name), Path(prefix + name.name)):
+                if self._is_free(new):
+                    self._add(new, item)
+                    return
+
+    def _inside(self, name: Path, item: dict[str, Any]) -> Path:
+        path = self.folder / name
+        if not path.resolve().is_relative_to(self.folder.resolve()):
+            raise ValueError(f"{item['number']} names a file outside the folder: {name}")
+        return path
+
+    def _is_free(self, name: Path) -> bool:
+        folders = {_file_key(one) for one in name.parents[:-1]}
+        return not (
+            _file_key(name) in self._file_keys | self._folder_keys
+            or folders & self._file_keys
+            or os.path.lexists(self.folder / name)
+            or any((self.folder / one).is_file() for one in name.parents[:-1])
+        )
+
+    def _add(self, name: Path, item: dict[str, Any]) -> None:
+        self._file_keys.add(_file_key(name))
+        self._folder_keys.update(_file_key(one) for one in name.parents[:-1])
+        self.files[name.as_posix()] = item
+
+
+def _file_id(path: Path) -> tuple[int, int]:
+    found = path.stat()
+    return found.st_dev, found.st_ino
 
 
 def _file_key(name: Path) -> str:
-    return unicodedata.normalize("NFC", name.as_posix()).casefold()
+    parts = (part.rstrip(". ") or part for part in name.parts)
+    return unicodedata.normalize("NFC", "/".join(parts)).casefold()
 
 
 def _text_is_behind(item: dict[str, Any]) -> bool:
