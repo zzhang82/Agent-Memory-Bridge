@@ -475,6 +475,8 @@ def test_the_same_text_from_two_places_is_two_incidents(store: MemoryStore, tmp_
 
 
 def test_one_written_in_amb_can_be_edited_in_the_exported_file(store: MemoryStore, tmp_path: Path) -> None:
+    assert not any(import_folder(store, tmp_path, NS, "lead").values())
+    assert not (tmp_path / ".amb-postmortems.json").exists()
     written(store, "Wrong port")
     page = tmp_path / "PM-001.md"
     exported(store, tmp_path)
@@ -615,6 +617,43 @@ def test_an_edit_keeps_what_was_changed_in_amb(store: MemoryStore, folder: Path)
     page.write_text("# The cache was stale\n\nStatus: mitigated\n", encoding="utf-8")
     with pytest.raises(ValueError, match="PM-013"):
         import_folder(store, folder, NS, "lead")
+
+
+def test_a_file_closes_with_the_cause_that_amb_has(
+    store: MemoryStore, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#188: the text alone has no cause, so closing it in the file only made it mitigated."""
+    page = tmp_path / "source" / "incident.md"
+
+    def edit(text: str) -> str:
+        page.write_text(f"# A failed build\n\n{text}\n", encoding="utf-8")
+        assert import_folder(store, page.parent, NS, "lead")["changed"] == ["incident.md"]
+        return str(listed(store)["PM-001"]["state"])
+
+    brought_in(store, page.parent, {"incident.md": "# A failed build\n\nStatus: open\n"})
+    assert edit("Status: closed") == "mitigated"
+    assert edit("Status: closed\n\n## Cause\n\nWrong port\n\n## Prevention\n\nA smoke check") == "closed"
+    assert edit("Status: closed\n\n## Cause\n\nWrong port") == "mitigated"
+    assert edit("Status: open") == "open"
+    more = ["--cause", "Wrong port", "--prevention", "A smoke check"]
+    assert main(["postmortem", "update", "PM-001", "--namespace", NS, *more]) == 0
+    assert edit("Status: closed") == "closed"
+    assert listed(store)["PM-001"]["prevention"] == "A smoke check"
+    capsys.readouterr()
+    assert main(["postmortem", "export", str(page.parent), "--namespace", NS]) == 0
+    assert "The state changed" not in capsys.readouterr().out
+
+
+def test_an_export_from_before_the_release_is_still_known(store: MemoryStore, tmp_path: Path) -> None:
+    """#187: main wrote one id for each file before it wrote a list."""
+    brought_in(store, tmp_path / "source", {"incident.md": ONE})
+    out, notes = tmp_path / "out", tmp_path / "out" / ".amb-postmortems.json"
+    exported(store, out)
+    now = notes.read_text(encoding="utf-8")
+    files_then = {name: ids[0] for name, ids in json.loads(now)["files"].items()}
+    notes.write_text(json.dumps({"schema": "amb.postmortem_export.v1", "files": files_then}), encoding="utf-8")
+    assert import_folder(store, out, NS, "lead")["unchanged"] == ["incident.md"]
+    assert notes.read_text(encoding="utf-8") == now
 
 
 def test_two_projects_can_share_an_exported_folder(store: MemoryStore, tmp_path: Path) -> None:
