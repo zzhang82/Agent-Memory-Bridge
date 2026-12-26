@@ -40,6 +40,7 @@ SEMANTIC_SIMILARITY = 0.85
 
 SAME_TEXT = "same text as another record"
 SAME_WORDS = "same words in the same order as another record"
+SAME_BUT_CASE = "same as another record except for upper and lower case"
 DISAGREES = "may disagree with another record"
 NEEDS_LOOK = "trust is low"
 
@@ -78,12 +79,13 @@ def meaningful_text(content: str) -> str:
 
 
 def text_key(content: str) -> tuple[str, ...]:
-    """The words of a record in order, ignoring case, spacing and the punctuation of prose.
+    """The words of a record in order, ignoring spacing and the punctuation of prose.
 
     Symbols that carry meaning stay: ``C++``, ``-5``, ``.env`` and ``!=`` are not ``C``, ``5``, ``env`` and ``=``.
+    So does the case: ``Src/Widget.py`` and ``src/widget.py`` can be two files.
     """
 
-    text = unicodedata.normalize("NFKC", meaningful_text(content)).casefold().replace("**", "").replace("`", "")
+    text = unicodedata.normalize("NFKC", meaningful_text(content)).replace("**", "").replace("`", "")
     words = (word.lstrip(_OPENING).rstrip(_CLOSING) for word in text.split())
     return tuple(word for word in words if word and word not in {"-", "*", "•"})
 
@@ -91,7 +93,11 @@ def text_key(content: str) -> tuple[str, ...]:
 def word_key(content: str) -> tuple[str, ...]:
     """``text_key`` without filler words. Two records are the same claim only when these are equal."""
 
-    return tuple(word for word in text_key(content) if word not in _FILLER_WORDS)
+    return tuple(word for word in text_key(content) if word.casefold() not in _FILLER_WORDS)
+
+
+def caseless(key: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(word.casefold() for word in key)
 
 
 def claim_text(memory: MemoryRow) -> str:
@@ -108,6 +114,8 @@ class Fold:
     layer: int
     # Set when another record points at the copy by id, so it stays where it is.
     held_by: str | None = None
+    # Set when upper and lower case differ. Only a person can say whether that matters, so it stays as well.
+    case_differs: bool = False
 
 
 @dataclass(slots=True)
@@ -126,7 +134,7 @@ class Survey:
     similarity: dict[str, Any] = field(default_factory=dict)
 
     def archivable(self, layer: int) -> list[Fold]:
-        return [fold for fold in self.folds if fold.held_by is None and fold.layer <= layer]
+        return [fold for fold in self.folds if fold.held_by is None and not fold.case_differs and fold.layer <= layer]
 
 
 def survey_store(
@@ -176,15 +184,24 @@ def survey_store(
 
     folded: set[str] = set()
 
-    def fold(members: list[MemoryRow], layer: int) -> MemoryRow:
+    def fold(members: list[MemoryRow], layer: int, *, case_differs: bool = False) -> MemoryRow:
         keeper, *copies = sorted(members, key=lambda memory: _keep_order(memory, survey.trust, referenced))
         for copy in copies:
-            survey.folds.append(Fold(copy, keeper, layer, referenced.get(copy.id)))
+            if case_differs and known_apart(keeper, copy):
+                continue
+            survey.folds.append(Fold(copy, keeper, layer, referenced.get(copy.id), case_differs))
             folded.add(copy.id)
         return keeper
 
-    for group in same_text:
-        fold(group, 1)
+    def fold_by(members: list[MemoryRow], layer: int, key: Callable[[str], tuple[str, ...]]) -> list[MemoryRow]:
+        """Fold what is equal, then report what is equal except for its case. Returns the records that are kept."""
+
+        kept = [fold([members[index] for index in same], layer) for same in _groups(key(m.content) for m in members)]
+        variants = [[kept[index] for index in same] for same in _groups(caseless(key(m.content)) for m in kept)]
+        return [fold(group, layer, case_differs=True) for group in variants]
+
+    for indexes in _groups((memory.namespace, caseless(text_key(memory.content)) or memory.id) for memory in foldable):
+        fold_by([foldable[index] for index in indexes], 1, text_key)
     survey.shared = [
         [foldable[index] for index in indexes]
         for indexes in _groups(text_key(memory.content) or memory.id for memory in foldable)
@@ -194,9 +211,7 @@ def survey_store(
     unique = [memory for memory in foldable if memory.id not in folded]
     clusters = _similar_clusters(conn, unique, survey, evidence, threshold)
     for cluster in clusters:
-        by_words = _groups(word_key(memory.content) for memory in cluster)
-        same = [[cluster[index] for index in indexes] for indexes in by_words]
-        kept = [fold(members, 2) for members in same]
+        kept = fold_by(cluster, 2, word_key)
         if len(kept) > 1:
             survey.disagreements.append(sorted(kept, key=lambda memory: (memory.created_at, memory.id)))
     return survey
@@ -336,7 +351,8 @@ def _unit(vector: dict[Any, float] | Counter[Any]) -> dict[Any, float]:
 def funnel(survey: Survey) -> list[dict[str, Any]]:
     """Each step, how many records reach it, and why the others fell out."""
 
-    copies = {fold.copy.id: fold for fold in survey.folds}
+    copies = {fold.copy.id for fold in survey.folds}
+    same = [fold for fold in survey.folds if not fold.case_differs]
     disputed = {memory.id for cluster in survey.disagreements for memory in cluster}
     unique = [memory for memory_id, memory in survey.current.items() if memory_id not in copies]
     low = [memory for memory in unique if survey.trust[memory.id].level == "needs a look"]
@@ -359,8 +375,9 @@ def funnel(survey: Survey) -> list[dict[str, Any]]:
             "step": "unique",
             "count": len(unique),
             "dropped": _dropped(
-                (SAME_TEXT, [memory_id for memory_id, fold in copies.items() if fold.layer == 1]),
-                (SAME_WORDS, [memory_id for memory_id, fold in copies.items() if fold.layer == 2]),
+                (SAME_TEXT, [fold.copy.id for fold in same if fold.layer == 1]),
+                (SAME_WORDS, [fold.copy.id for fold in same if fold.layer == 2]),
+                (SAME_BUT_CASE, [fold.copy.id for fold in survey.folds if fold.case_differs]),
             ),
         },
         {

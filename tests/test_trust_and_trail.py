@@ -81,7 +81,7 @@ def test_a_changed_dependency_lowers_the_score(store: MemoryStore) -> None:
 
 def test_archived_copies_still_count_as_other_sessions(store: MemoryStore) -> None:
     kept = store.store(NS, "claim: Use pnpm.", source_client="codex", session_id="a")["id"]
-    store.store(NS, "claim: use pnpm", source_client="cursor", session_id="b")
+    store.store(NS, "claim: Use pnpm", source_client="cursor", session_id="b")
     consolidate(store.db_path, namespace=NS, apply=True)
     assert dict(trust(store, kept).reasons)["stored by another session"] == 5
 
@@ -99,7 +99,7 @@ def history(store: MemoryStore) -> list[str]:
         actor="frank",
         reason="CI broke twice",
     )["successor_id"]
-    copy = store.store(NS, "record_type: decision\nclaim: use pnpm\nreason: lockfile drift broke CI")["id"]
+    copy = store.store(NS, "record_type: decision\nclaim: Use pnpm\nreason: Lockfile drift broke CI")["id"]
     return [first, second, copy]
 
 

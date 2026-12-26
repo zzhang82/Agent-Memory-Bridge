@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+from collections.abc import Mapping
 from typing import Any
 
 from .managed_records import managed_type, prepare_revision, refuse_replacing_managed
@@ -57,101 +59,116 @@ def annotate_entry(
 
     with store._connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        row = fetch_row_by_id(conn, cleaned_id)
-        if row is None:
-            conn.rollback()
-            raise ValueError(f"memory id not found: {cleaned_id}")
-        source = MemoryRow.from_sqlite(row)
-        if source.kind != "memory":
-            conn.rollback()
-            raise ValueError("only kind=memory entries can be annotated")
-
-        added_tags = [tag for tag in requested_tags if tag not in source.tags]
-        title_after = cleaned_title if cleaned_title is not None else source.title
-        updated_tags = merge_tags([*source.tags, *added_tags], title=title_after, content=source.content)
-        title_changed = title_after != source.title
-        tags_changed = updated_tags != source.tags
-        changed = bool(title_changed or tags_changed or cleaned_provenance)
-        if not changed:
-            conn.rollback()
-            return {"id": cleaned_id, "changed": False, "item": source.as_dict()}
-
-        is_learning_candidate = int(bool(HIDDEN_REVIEW_LANE_TAGS.intersection(updated_tags)))
-        conn.execute(
-            """
-            UPDATE memories
-            SET title = ?, tags_json = ?, is_learning_candidate = ?
-            WHERE id = ?
-            """,
-            (
-                title_after,
-                json.dumps(updated_tags, ensure_ascii=True),
-                is_learning_candidate,
+        try:
+            result = annotate_in_transaction(
+                conn,
                 cleaned_id,
-            ),
-        )
-        sync_record_projection(
-            conn,
-            memory_id=cleaned_id,
-            namespace=source.namespace,
-            content=source.content,
-            tags=updated_tags,
-            kind=source.kind,
-            actor=source.actor,
-            source_app=source.source_app,
-            is_learning_candidate=bool(is_learning_candidate),
-        )
-        if title_changed:
-            conn.execute("DELETE FROM memory_embeddings WHERE memory_id = ?", (cleaned_id,))
-            conn.execute("DELETE FROM memories_fts WHERE memory_id = ?", (cleaned_id,))
-            conn.execute(
-                "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)",
-                (cleaned_id, title_after or "", source.content),
+                tags=requested_tags,
+                title=cleaned_title,
+                provenance=cleaned_provenance,
+                actor=actor,
+                created_at=store._utc_now(),
             )
-        conn.execute(
-            """
-            INSERT INTO memory_annotations (
-                memory_id,
-                title_before,
-                title_after,
-                added_tags_json,
-                provenance_json,
-                actor,
-                created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                cleaned_id,
-                source.title,
-                title_after,
-                json.dumps(added_tags, ensure_ascii=True),
-                json.dumps(cleaned_provenance, ensure_ascii=True, sort_keys=True),
-                actor.strip() if actor and actor.strip() else None,
-                store._utc_now(),
-            ),
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    if result["changed"]:
+        store._log(
+            "annotate",
+            {
+                "id": cleaned_id,
+                "changed": True,
+                "added_tag_count": len(result["added_tags"]),
+                "title_changed": result["title_changed"],
+                "provenance_field_count": len(cleaned_provenance),
+            },
         )
-        conn.commit()
-        refreshed = fetch_row_by_id(conn, cleaned_id)
+    return result
 
-    item = MemoryRow.from_sqlite(refreshed).as_dict() if refreshed is not None else None
-    store._log(
-        "annotate",
-        {
-            "id": cleaned_id,
-            "changed": True,
-            "added_tag_count": len(added_tags),
-            "title_changed": title_changed,
-            "provenance_field_count": len(cleaned_provenance),
-        },
+
+def annotate_in_transaction(
+    conn: sqlite3.Connection,
+    memory_id: str,
+    *,
+    tags: list[str],
+    created_at: str,
+    title: str | None = None,
+    provenance: Mapping[str, str | None] | None = None,
+    actor: str | None = None,
+) -> dict[str, Any]:
+    """Annotate inside the caller's write transaction. The caller commits, and has checked the tags."""
+
+    row = fetch_row_by_id(conn, memory_id)
+    if row is None:
+        raise ValueError(f"memory id not found: {memory_id}")
+    source = MemoryRow.from_sqlite(row)
+    if source.kind != "memory":
+        raise ValueError("only kind=memory entries can be annotated")
+
+    provenance = provenance or {}
+    added_tags = [tag for tag in tags if tag not in source.tags]
+    title_after = title if title is not None else source.title
+    updated_tags = merge_tags([*source.tags, *added_tags], title=title_after, content=source.content)
+    title_changed = title_after != source.title
+    if not (title_changed or updated_tags != source.tags or provenance):
+        return {"id": memory_id, "changed": False, "item": source.as_dict()}
+
+    write_tags(conn, source, updated_tags)
+    if title_changed:
+        conn.execute("UPDATE memories SET title = ? WHERE id = ?", (title_after, memory_id))
+        conn.execute("DELETE FROM memory_embeddings WHERE memory_id = ?", (memory_id,))
+        conn.execute("DELETE FROM memories_fts WHERE memory_id = ?", (memory_id,))
+        conn.execute(
+            "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)",
+            (memory_id, title_after or "", source.content),
+        )
+    conn.execute(
+        """
+        INSERT INTO memory_annotations (
+            memory_id, title_before, title_after, added_tags_json, provenance_json, actor, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            memory_id,
+            source.title,
+            title_after,
+            json.dumps(added_tags, ensure_ascii=True),
+            json.dumps(provenance, ensure_ascii=True, sort_keys=True),
+            actor.strip() if actor and actor.strip() else None,
+            created_at,
+        ),
     )
+    refreshed = fetch_row_by_id(conn, memory_id)
     return {
-        "id": cleaned_id,
+        "id": memory_id,
         "changed": True,
         "added_tags": added_tags,
         "title_changed": title_changed,
-        "provenance_added": cleaned_provenance,
-        "item": item,
+        "provenance_added": provenance,
+        "item": MemoryRow.from_sqlite(refreshed).as_dict() if refreshed is not None else None,
     }
+
+
+def write_tags(conn: sqlite3.Connection, memory: MemoryRow, tags: list[str]) -> None:
+    """Set the tags of a record, and everything that is derived from them."""
+
+    is_learning_candidate = bool(HIDDEN_REVIEW_LANE_TAGS.intersection(tags))
+    conn.execute(
+        "UPDATE memories SET tags_json = ?, is_learning_candidate = ? WHERE id = ?",
+        (json.dumps(tags, ensure_ascii=True), int(is_learning_candidate), memory.id),
+    )
+    sync_record_projection(
+        conn,
+        memory_id=memory.id,
+        namespace=memory.namespace,
+        content=memory.content,
+        tags=tags,
+        kind=memory.kind,
+        actor=memory.actor,
+        source_app=memory.source_app,
+        is_learning_candidate=is_learning_candidate,
+    )
 
 
 def revise_entry(
