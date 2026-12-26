@@ -17,7 +17,6 @@ from typing import Any
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from ..open_item_rules import RECORD_TYPE as OPEN_ITEM
 from ..record_projection import build_record_projection
 from .audit import AuditEmitter, AuditRecord, current_iso_timestamp, summarize_arguments, summarize_output
 from .auth import GatewayConfig, MultiTokenVerifier
@@ -30,12 +29,11 @@ from .permissions import (
     extract_namespace_from_arguments,
     extract_record_id_for_tool,
     match_consumer_claim,
-    memory_actor_owned_by,
     principal_consumer_prefix,
-    resolve_memory_actor,
     resolve_record_claim,
     resolve_record_type,
     resolve_run_workspace,
+    revision_denial,
 )
 
 MAX_REQUEST_BYTES = 16 * 1024 * 1024  # 16 MiB
@@ -464,74 +462,37 @@ class EnterpriseGatewayMiddleware:
                                     )
                                     return
 
-                            # Annotate and revise follow the stored actor. An admin may change
-                            # another principal's memory; any other role may change a memory
-                            # only when its stored actor equals the caller's principal_id.
-                            # A missing or blank actor is not owned by the caller. An open item is
-                            # the exception: its owner returns it and another principal closes it.
-                            # The store checks who may make which change, by the bound actor.
-                            open_item = tool_name == "revise" and resolve_record_type(self.db_path, str(record_id)) == (
-                                "found",
-                                OPEN_ITEM,
+                            # Annotate and revise follow the stored actor, and an open item the caller's part in it.
+                            denial = (
+                                revision_denial(
+                                    self.db_path,
+                                    str(record_id),
+                                    tool_name,
+                                    arguments if isinstance(arguments, dict) else {},
+                                    principal_id,
+                                    role,
+                                )
+                                if tool_name in ("annotate", "revise")
+                                else None
                             )
-                            if tool_name in ("annotate", "revise") and not open_item:
-                                actor_status, stored_actor = resolve_memory_actor(self.db_path, str(record_id))
-                                if actor_status == "error":
-                                    duration_ms = (time.perf_counter() - start_time) * 1000
-                                    err_msg = (
-                                        f"Authorization verification failed: authority database error "
-                                        f"for record '{record_id}'"
-                                    )
-                                    record = AuditRecord(
-                                        audit_id=audit_id,
-                                        timestamp=current_iso_timestamp(),
-                                        request_id=request_id,
-                                        principal_id=principal_id,
-                                        client_ip=client_ip,
-                                        transport=transport,
-                                        tool=tool_name,
-                                        namespace=target_ns,
-                                        status="denied_forbidden",
-                                        duration_ms=duration_ms,
-                                        arguments_summary=arguments_summary,
-                                        error_message=err_msg,
-                                    )
-                                    self.audit_emitter.emit(record)
-                                    await _send_http_json(
-                                        send,
-                                        403,
-                                        {"error": "forbidden", "error_description": err_msg},
-                                    )
-                                    return
-                                if actor_status != "found" or not memory_actor_owned_by(
-                                    stored_actor, principal_id, role
-                                ):
-                                    duration_ms = (time.perf_counter() - start_time) * 1000
-                                    err_msg = (
-                                        f"Access denied: Memory '{record_id}' is not owned by principal "
-                                        f"'{principal_id}'"
-                                    )
-                                    record = AuditRecord(
-                                        audit_id=audit_id,
-                                        timestamp=current_iso_timestamp(),
-                                        request_id=request_id,
-                                        principal_id=principal_id,
-                                        client_ip=client_ip,
-                                        transport=transport,
-                                        tool=tool_name,
-                                        namespace=target_ns,
-                                        status="denied_forbidden",
-                                        duration_ms=duration_ms,
-                                        arguments_summary=arguments_summary,
-                                        error_message=err_msg,
-                                    )
-                                    self.audit_emitter.emit(record)
-                                    await _send_http_json(
-                                        send,
-                                        403,
-                                        {"error": "forbidden", "error_description": err_msg},
-                                    )
-                                    return
+                            if denial:
+                                record = AuditRecord(
+                                    audit_id=audit_id,
+                                    timestamp=current_iso_timestamp(),
+                                    request_id=request_id,
+                                    principal_id=principal_id,
+                                    client_ip=client_ip,
+                                    transport=transport,
+                                    tool=tool_name,
+                                    namespace=target_ns,
+                                    status="denied_forbidden",
+                                    duration_ms=(time.perf_counter() - start_time) * 1000,
+                                    arguments_summary=arguments_summary,
+                                    error_message=denial,
+                                )
+                                self.audit_emitter.emit(record)
+                                await _send_http_json(send, 403, {"error": "forbidden", "error_description": denial})
+                                return
 
                             # Check Signal lease ownership on extend_signal_lease and ack_signal
                             if tool_name in ("extend_signal_lease", "ack_signal") and claimed_by is not None:

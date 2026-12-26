@@ -38,7 +38,7 @@ Text below the fields is kept as it is. A `revise` that sends only fields change
 
 ## When it comes back
 
-- **Before a file changes.** When an agent is about to change a file that matches `applies_to`, the [reminder](INTEGRATIONS.md) names the postmortem with its cause and prevention, once a session. Cursor shows it right after the first change. A file changed by a shell command is not seen.
+- **Before a file changes.** When an agent is about to change a file that matches `applies_to`, the [reminder](INTEGRATIONS.md) names the postmortem with its cause and prevention, once a session. Cursor shows it right after the first change. A file changed by a shell command is not seen. A client of a [remote authority](REMOTE-DEPLOYMENT.md) does not get this reminder, because it reads the store on the same machine.
 - **In `recall`.** A search finds postmortems like any other record, and `tags_any=["kind:postmortem"]` finds only them. A recalled record that a postmortem links to lists it under `postmortems`, with its number, state, cause and author. The link stays when the record is revised.
 - **On request.**
 
@@ -66,4 +66,6 @@ Import keeps the text of each Markdown file and reads these from it:
 
 A file that is resolved but has no cause or prevention becomes `mitigated`. `README.md`, `index.md` and `template.md` are skipped. Run the import again after you edit files: only those that changed get a new version.
 
-Export writes the same text back, with one newline at the end. If you changed the state in AMB after the import, export names the files whose text still says the old one.
+A file is known by its folder and its name, so `incident.md` in two folders is two incidents. In a Git repository the folder is `<repository>:<path>`, the same in every clone and worktree. Elsewhere it is tied to where the folder is, and a folder that you moved is imported as new. When a file now names another number than the one it was imported as, nothing is imported and the command says which file.
+
+Export writes the same text back, with one newline at the end. When two folders had a file of the same name, the second gets its number in front. If you changed the state in AMB after the import, export names the files whose text still says the old one.

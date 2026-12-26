@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import UTC, datetime, time, timedelta
 
 from .structured_record import StructuredRecord, same_text
@@ -31,6 +32,8 @@ DERIVED = (
 FIELDS = ("record_type", "state", "escalation", *CARRIED, *DERIVED)
 
 KEEPS_NUMBER = False
+
+_OWNER_MAY_CHANGE = ("owner", "alternate_owner", "expected_by", "evidence", "blocked_reason", "check", "escalation")
 
 _EVIDENCE_RE = re.compile(r"https?://\S+|\S.*@sha256:[0-9a-f]{64}|commit:[0-9a-f]{7,64}|record:[0-9A-Za-z]{20,40}")
 
@@ -123,6 +126,41 @@ def revised_record(
     if not item["escalation"]:
         item["escalated_at"] = None
     return item
+
+
+def refuse_principal(
+    before: StructuredRecord,
+    asked: StructuredRecord,
+    *,
+    author: str | None,
+    principal: str,
+    more: Iterable[str] = (),
+) -> str | None:
+    """Why this principal may not make this revision, or None. Only a gateway knows who really asks.
+
+    Who opened the item may change all of it. Its owner and the alternate owner may do the work and move it.
+    Anyone else may only judge returned work. ``more`` names what the caller changes outside these fields.
+    """
+
+    number = before.first("number") or "this open item"
+    if principal == (before.first("opened_by") or author):
+        return None
+    works = principal in (before.first("owner"), before.first("alternate_owner"))
+    was = state_of(before)
+    state = (asked.first("state") or was).lower()
+    if not works and not (was == "returned" and state in {"open", "done"}):
+        return f"{number} belongs to {before.first('owner')}. Someone else may only close returned work or send it back"
+    allowed = {"record_type", "state", "status", "supersedes", *DERIVED, *(_OWNER_MAY_CHANGE if works else ("check",))}
+    changed = [
+        name for name in asked.fields if name not in allowed and _as_stored(name, asked) != _as_stored(name, before)
+    ]
+    if changed := [*changed, *more]:
+        return f"only who opened {number} may change its {', '.join(changed)}"
+    return None
+
+
+def _as_stored(name: str, record: StructuredRecord) -> object:
+    return read_moment(record.first(name)) if name == "expected_by" else record.values(name)
 
 
 def is_same(known: StructuredRecord, fields: dict[str, str | None]) -> bool:

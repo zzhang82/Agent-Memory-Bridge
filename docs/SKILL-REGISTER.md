@@ -14,7 +14,7 @@ agent-memory-bridge skills register skills/          # every skill in the folder
 | Kept | From |
 |---|---|
 | `version` | `--version`, else the version in the front matter of `SKILL.md`, else the start of the digest |
-| `digest` | SHA-256 over all files of the skill. Line endings do not count. |
+| `digest` | SHA-256 over all files of the skill, also those behind a linked folder. Line endings do not count. |
 | `scope` | `--scope`: the catalogs that must have it, separated by `\|`. Default: all. |
 | `review_by` | `--review-by`. Default: in 180 days. |
 | `install` | `--install`: how to get this version. |
@@ -37,7 +37,7 @@ bot-b: 107 of 109 skills are current
 - review: missing, 2.1.0 is current
 ```
 
-It reads and changes nothing. It exits with 1 when a catalog has another version, lacks a skill in its scope, or cannot be found, so a CI job can use it.
+It reads and changes nothing. A skill that cannot be read completely, because of a broken link or a link that goes in a circle, is reported and does not count as current. It exits with 1 when a catalog has another version, lacks a skill in its scope, or cannot be found, so a CI job can use it.
 
 Without `--catalog`, it looks at `.claude/skills`, `.codex/skills`, `.cursor/skills` and `.agents/skills` in the current folder and the home folder, and at the [`[skills] catalogs`](CONFIGURATION.md#skills) you configured. A scope can name those as `claude`, `codex`, `cursor` and `agents`. Skills that a client keeps elsewhere, such as in a plugin folder, need `--catalog`.
 

@@ -2270,3 +2270,92 @@ def test_an_open_item_is_returned_by_one_principal_and_closed_by_another(
     with store._connect() as conn:
         (item_now,) = list_items(conn, "project:shop", done=True)
     assert (item_now["state"], item_now["checked_by"]) == ("done", "agent:lead")
+
+
+def test_each_principal_changes_an_open_item_only_as_far_as_its_part_goes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#177: any writer in the namespace could rewrite the claim, the owner and the date."""
+    store = _isolated_store(tmp_path, monkeypatch)
+    names = ("lead", "worker", "helper", "outsider", "boss")
+    principals = [
+        {
+            "principal_id": f"agent:{name}",
+            "token": f"{name}-secret-token-12345678",
+            "role": "admin" if name == "boss" else "writer",
+            "allowed_namespaces": ["project:shop"],
+        }
+        for name in names
+    ]
+    app = build_http_app(
+        HttpTransportConfig(
+            allowed_hosts=("testserver",),
+            allowed_origins=("http://testserver",),
+            auth_mode="rbac",
+            gateway_config_json=json.dumps({"principals": principals}),
+        ),
+        store=store,
+    )
+
+    with TestClient(app) as client:
+        headers = {name: _initialize_session(client, f"{name}-secret-token-12345678") for name in names}
+
+        def current() -> tuple[str, str]:
+            with sqlite3.connect(store.db_path) as conn:
+                return conn.execute(
+                    "SELECT id, content FROM memories WHERE id NOT IN (SELECT predecessor_id FROM memory_revisions)"
+                ).fetchone()
+
+        def revise(who: str, content: str, **more: Any) -> Any:
+            arguments = {"id": current()[0], "replacement_content": f"record_type: open-item\n{content}", **more}
+            return client.post("/mcp", json=_jsonrpc_call("revise", arguments), headers=headers[who])
+
+        def refused(who: str, content: str, why: str, **more: Any) -> None:
+            before = current()
+            answer = revise(who, content, **more)
+            assert answer.status_code == 403 and why in answer.text, answer.text
+            assert current() == before
+
+        def accepted(who: str, content: str, **more: Any) -> None:
+            answer = revise(who, content, **more)
+            assert answer.status_code == 200 and answer.json()["result"]["isError"] is False, answer.text
+
+        item = (
+            "record_type: open-item\nclaim: Fix it\nowner: agent:worker\nalternate_owner: agent:helper\n"
+            "expected_by: 2027-01-15"
+        )
+        client.post(
+            "/mcp",
+            json=_jsonrpc_call("store", {"namespace": "project:shop", "content": item, "title": "Fix it"}),
+            headers=headers["lead"],
+        )
+
+        # Someone who neither opened nor owns it.
+        takeover = "claim: Something else entirely\nowner: agent:outsider\nexpected_by: 2099-01-01"
+        refused("outsider", takeover, "belongs to agent:worker")
+        refused("outsider", "state: blocked\nblocked_reason: x", "belongs to agent:worker")
+        refused("outsider", "state: returned\nevidence: https://example.com/1", "belongs to agent:worker")
+
+        # The owner moves the date and does the work. What is asked for is not the owner's to change.
+        refused("worker", "claim: Something easier", "change its claim")
+        refused("worker", "expected_by: 2027-02-01", "change its title", title="Something easier")
+        refused("worker", "expected_by: 2027-02-01\n\nThe brief is different now.", "change its text")
+        accepted("worker", "expected_by: 2027-02-01", title="Fix it")
+        accepted("worker", f"{item.partition(chr(10))[2].replace('01-15', '02-01')}\nstate: blocked\nblocked_reason: x")
+        accepted("helper", "state: returned\nevidence: https://example.com/run/7")
+
+        # Returned work can be judged by anyone in the namespace, and only judged.
+        refused("outsider", "state: open\nowner: agent:outsider", "change its owner")
+        refused("outsider", "state: done\ncheck: fine\nevidence: https://example.com/2", "change its evidence")
+        accepted("outsider", "state: open", reason="The test still fails")
+        accepted("worker", "state: returned\nevidence: https://example.com/run/8")
+        accepted("outsider", "state: done\ncheck: 50 runs, no failure")
+        refused("outsider", "state: open", "belongs to agent:worker")
+
+        # Who opened it, and an admin, may change all of it.
+        accepted("lead", "state: open\nclaim: Fix it for good")
+        accepted("boss", "owner: agent:helper")
+        assert "opened_by: agent:lead" in current()[1]
+    with store._connect() as conn:
+        (now,) = list_items(conn, "project:shop")
+    assert (now["claim"], now["owner"]) == ("Fix it for good", "agent:helper")

@@ -212,3 +212,50 @@ def test_a_single_markdown_file_is_a_lesson(store: MemoryStore, tmp_path: Path) 
     report = checked(store, bot=tmp_path / "bot")
     assert states(report) == {("bot", "lockfiles"): "ok"}
     assert report["findings"][0]["wanted"] == digest_of(tmp_path / "bot" / "lockfiles.md")[:12]
+
+
+def link(at: Path, to: str) -> None:
+    try:
+        # A Path, because Windows cannot follow a link whose target is written with "/".
+        at.symlink_to(Path(to), target_is_directory=True)
+    except OSError:
+        pytest.skip("this account cannot make links")
+
+
+def test_files_behind_a_linked_folder_count(store: MemoryStore, tmp_path: Path) -> None:
+    """#174: a skill whose references are a link was called current whatever they said."""
+    for catalog in ("published", "installed"):
+        folder = tmp_path / catalog / "deploy"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text("---\nversion: 1.0\n---\n", encoding="utf-8")
+        (tmp_path / catalog / "shared").mkdir()
+        (tmp_path / catalog / "shared" / "guide.md").write_text("The same.\n", encoding="utf-8")
+        link(folder / "references", "../shared")
+    published, installed = tmp_path / "published", tmp_path / "installed"
+    assert run("register", published / "deploy") == 0
+    assert checked(store, installed=installed)["ok"] is True
+    # A copy without the link has the same files.
+    skill(tmp_path / "copied", "other")
+    link(tmp_path / "copied" / "linked", "other")
+    assert digest_of(tmp_path / "copied" / "linked") == digest_of(tmp_path / "copied" / "other")
+
+    (installed / "shared" / "guide.md").write_text("Another text.\n", encoding="utf-8")
+    assert states(checked(store, published=published, installed=installed)) == {
+        ("published", "deploy"): "ok",
+        ("installed", "deploy"): "different",
+    }
+
+
+@pytest.mark.parametrize(("target", "why"), [("..", "links to a folder that it is in"), ("gone", "not there")])
+def test_a_skill_that_cannot_be_read_completely_is_not_current(
+    store: MemoryStore, tmp_path: Path, capsys: pytest.CaptureFixture[str], target: str, why: str
+) -> None:
+    good, bad = skill(tmp_path / "good", "deploy"), skill(tmp_path / "bad", "deploy")
+    assert run("register", good) == 0
+    link(bad / "references" / "extra", target)
+    report = checked(store, bad=tmp_path / "bad")
+    assert (report["ok"], states(report)) == (False, {("bad", "deploy"): "unreadable"})
+    assert why in skills.render_verify(report)
+    capsys.readouterr()
+    assert run("register", bad) == 2
+    assert why in capsys.readouterr().err

@@ -76,11 +76,11 @@ Every current record gets 0 to 100, starting at 50. Each reason that moves the s
 
 | Layer | Finds | May change the store |
 |---|---|---|
-| L1, no model | Same words, ignoring case, spacing, punctuation and bookkeeping fields; expired and replaced records; the same text from different clients or namespaces | With `--apply`: archives copies inside one namespace |
+| L1, no model | Same words in the same case, ignoring spacing, punctuation and bookkeeping fields; expired and replaced records; the same text from different clients or namespaces | With `--apply`: archives copies inside one namespace |
 | L2, embeddings | Clusters above a cosine threshold | With `--apply --layer 2`: archives a member only when its content words are the same, in the same order, as the kept record's |
 | L3, a model the user configures | Clusters that L2 found but could not settle | Off unless a command is configured, and only with `--apply --layer 3` |
 
-"Use pnpm, not npm" and "Use npm, not pnpm" have a cosine similarity of 1.0 when words are counted. "Timeout 30" and "timeout 60" are close under any embedding. So similarity finds candidates and never retires anything by itself. A cluster whose members differ in content words is listed as **may disagree**, for the agent, the user or L3 to settle.
+"Use pnpm, not npm" and "Use npm, not pnpm" have a cosine similarity of 1.0 when words are counted. "Timeout 30" and "timeout 60" are close under any embedding. `Src/Widget.py` and `src/widget.py` are two files on Linux, so a difference in case is listed and never archived. So similarity finds candidates and never retires anything by itself. A cluster whose members differ in content words is listed as **may disagree**, for the agent, the user or L3 to settle.
 
 Without an embedding model, L2 compares the words of the two claims. The threshold of 0.5 is measured on the public decision benchmark: with the old and the new version of 24 decisions stored side by side, it finds 19 of the 24 pairs and no unrelated pair. With a semantic embedding model it reads the stored vectors, and the threshold is 0.85, which is not measured.
 
@@ -90,7 +90,7 @@ L3 may answer "same", "different" or "merge". It cannot merge, archive or silenc
 
 ### 6. Archive, never delete. Undo is one command.
 
-Archiving adds a revision link from the copy to the kept record, signed with the run id, and gives the kept record the copy's labels. A copy that another record points at by id stays where it is. Recall, browse, list and the index already leave out records with such a link. `consolidate --undo <run-id>` removes that run's links. It skips a copy whose kept record was revised later, because bringing that copy back would bring back a stale rule.
+Archiving adds a revision link from the copy to the kept record, signed with the run id, and gives the kept record the copy's labels. A copy that another record points at by id stays where it is. Recall, browse, list and the index already leave out records with such a link. Both happen in one transaction. `consolidate --undo <run-id>` removes that run's links and the labels it added, unless a copy that stays archived needs them. It skips a copy whose kept record was revised later, because bringing that copy back would bring back a stale rule.
 
 Forgetting a record also forgets the copies that consolidation archived under it. A person who asks to forget a sentence means every copy.
 

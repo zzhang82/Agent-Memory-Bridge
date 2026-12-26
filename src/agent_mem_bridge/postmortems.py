@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sqlite3
@@ -15,6 +16,7 @@ from .managed_records import find_number
 from .memory_cli import resolve_default_namespace, truncate_on_word
 from .paths import resolve_bridge_db_path
 from .postmortem_rules import CARRIED, RECORD_TYPE, STATES
+from .project_resolution import main_checkout
 from .state_io import open_database_read_only
 from .storage import MemoryStore
 from .structured_record import build_structured_content, parse_structured_content, split_header
@@ -154,21 +156,51 @@ def _first_paragraph(lines: list[str]) -> str:
     return " ".join(re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line).strip() for line in paragraph.splitlines())
 
 
+def source_of(folder: Path) -> str:
+    """A name for the folder that another folder does not have, and that is the same in every clone.
+
+    In a repository: ``<repository>:<path>``. Elsewhere: the folder name with a hash of where it is.
+    """
+
+    folder = folder.resolve()
+    root = next((one for one in (folder, *folder.parents) if (one / ".git").exists()), None)
+    if root is None:
+        return f"{folder.name}@{hashlib.sha256(folder.as_posix().encode()).hexdigest()[:8]}"
+    return f"{(main_checkout(root) or root).name}:{folder.relative_to(root).as_posix()}"
+
+
 def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) -> dict[str, list[str]]:
-    """Store each file with its text as it is. A file that changed since the last import becomes a revision."""
+    """Store each file with its text as it is. A file that changed since the last import becomes a revision.
+
+    A file is known by its folder and its name. The same name in two folders is two incidents.
+    """
 
     if not folder.is_dir():
         raise ValueError(f"not a folder: {folder}")
+    source = source_of(folder)
     files = []
     for path in sorted(folder.rglob("*.md")):
         if path.name.lower() in {"readme.md", "index.md", "template.md"}:
             continue
         text = path.read_text(encoding="utf-8")
-        files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
+        fields = read_markdown(text, path.relative_to(folder).as_posix())
+        files.append(({**fields, "source_folder": source}, text))
     # Files with a number go first, lowest first, so that each one can keep it.
     files.sort(key=lambda file: (0, int(file[0]["number"][3:])) if "number" in file[0] else (1, 0))
     with store._connect() as conn:
-        known = {item["source_file"]: item for item in list_postmortems(conn, namespace) if item["source_file"]}
+        known = {
+            item["source_file"]: item for item in list_postmortems(conn, namespace) if item["source_folder"] == source
+        }
+    for fields, _ in files:
+        before = known.get(fields["source_file"])
+        if before is None or "number" not in fields:
+            continue
+        was = read_markdown(before["body"], fields["source_file"]).get("number")
+        if fields["number"] not in (was, before["number"]):
+            raise ValueError(
+                f"{fields['source_file']} was imported as {before['number']} and now says {fields['number']}, "
+                "so it may be another incident. Nothing was imported. Give a new incident its own file"
+            )
     report: dict[str, list[str]] = {"added": [], "changed": [], "unchanged": [], "renumbered": []}
     for fields, text in files:
         name = fields["source_file"]
@@ -191,14 +223,20 @@ def import_folder(store: MemoryStore, folder: Path, namespace: str, actor: str) 
 
 
 def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> list[Path]:
-    """Write one Markdown file per postmortem. An imported one gets its own text back."""
+    """Write one Markdown file per postmortem. An imported one gets its own text back.
 
-    written = []
-    for item in list_postmortems(conn, namespace):
-        name = item["source_file"] or f"{item['number']}.md"
-        target = folder / name
+    When two folders had a file of the same name, the one that came from here keeps it.
+    """
+
+    written: list[Path] = []
+    here = source_of(folder)
+    items = sorted(list_postmortems(conn, namespace), key=lambda item: item["source_folder"] != here)
+    for item in items:
+        target = folder / (item["source_file"] or f"{item['number']}.md")
+        if target in written:
+            target = target.with_name(f"{item['number']}-{target.name}")
         if not target.resolve().is_relative_to(folder.resolve()):
-            raise ValueError(f"{item['number']} names a file outside the folder: {name}")
+            raise ValueError(f"{item['number']} names a file outside the folder: {item['source_file']}")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(render_postmortem(item) + "\n", encoding="utf-8", newline="\n")
         written.append(target)

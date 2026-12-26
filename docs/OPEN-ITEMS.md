@@ -45,6 +45,18 @@ AMB refuses anything else, over MCP and in the CLI. Another record cannot replac
 
 `recall` with `tags_any=["kind:open-item"]` finds unfinished items. An item that is done is no longer recalled.
 
+### Who may change what
+
+Over the [HTTP gateway](REMOTE-DEPLOYMENT.md), where the actor is a verified principal, each one changes only what its part in the item allows. A refusal leaves the item as it was.
+
+| Principal | May |
+|---|---|
+| Opened it, or an admin | Change all of it. |
+| Owner or alternate owner | Return, block or reopen it, move the date, and hand it over. Not the claim, the brief, the title or the text. |
+| Any other writer in the namespace | Close returned work with a `check`, or send it back with `state: open`. Nothing else. |
+
+Over stdio and in the CLI, an actor is what the caller says it is, so these limits do not apply there. That nobody closes their own work applies everywhere.
+
 ## From the command line
 
 Run these on the machine that holds the store.
@@ -73,7 +85,7 @@ The digest lists items past their date, and items that were returned and not che
 
 Each step is a revision, so `memory trail OI-001` shows it. A new date starts the steps again, and the digest says how often an item was postponed.
 
-The [daily report](MEMORY-UPKEEP.md#every-day-without-setting-anything-up) includes the digest, and escalates when `nightly = "apply"`. When something in the project is stale, the session-start reminder adds one line. When nothing is, it adds none.
+The [daily report](MEMORY-UPKEEP.md#every-day-without-setting-anything-up) includes the digest, and escalates when `nightly = "apply"`. When something in the project is stale, the session-start reminder adds one line. When nothing is, it adds none. A client of a [remote authority](REMOTE-DEPLOYMENT.md) gets no such line, because it reads the store on the same machine.
 
 ## Limits
 

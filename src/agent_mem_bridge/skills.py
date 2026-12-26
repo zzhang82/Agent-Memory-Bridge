@@ -26,7 +26,8 @@ from .structured_record import build_structured_content, parse_structured_conten
 
 VERIFY_SCHEMA = "skills.verify.v1"
 DEFAULT_NAMESPACE = "global"
-WRONG = ("missing", "older", "different")
+WRONG = ("missing", "older", "different", "unreadable")
+MAX_SKILL_FILES = 5_000
 _FRONT_MATTER_RE = re.compile(r"\A---\n(.*?)\n---(?:\n|\Z)", re.DOTALL)
 _VERSION_RE = re.compile(r"^\s*(?:[\w-]+-)?version:\s*[\"']?([^\s\"']+)", re.MULTILINE)
 _SKIPPED = {".git", ".DS_Store", "__pycache__", "node_modules"}
@@ -41,20 +42,41 @@ def skill_file(path: Path) -> Path | None:
 
 
 def digest_of(path: Path) -> str:
-    """One hash over all files of a skill. Line endings do not count, because Git changes them on Windows."""
+    """One hash over all files of a skill, also those behind a link.
 
-    files = [path] if path.is_file() else sorted(one for one in path.rglob("*") if one.is_file())
+    Line endings do not count, because Git changes them on Windows.
+    """
+
     whole = hashlib.sha256()
-    for file in files:
+    for file in [path] if path.is_file() else sorted(_files_in(path, (path.resolve(),))):
         name = file.name if file == path else file.relative_to(path).as_posix()
-        if _SKIPPED.intersection(name.split("/")):
-            continue
         data = file.read_bytes()
         if b"\0" not in data:
             data = data.replace(b"\r\n", b"\n")
         whole.update(f"{name}\0{len(data)}\0".encode())
         whole.update(data)
     return whole.hexdigest()
+
+
+def _files_in(folder: Path, above: tuple[Path, ...]) -> list[Path]:
+    """Follow links to folders, because an agent reads what is behind them. Refuse what cannot be read completely."""
+
+    found: list[Path] = []
+    for one in folder.iterdir():
+        if one.name in _SKIPPED:
+            continue
+        if one.is_dir():
+            real = one.resolve()
+            if real in above:
+                raise ValueError(f"{one} links to a folder that it is in")
+            found.extend(_files_in(one, (*above, real)))
+        elif one.is_file():
+            found.append(one)
+        elif one.is_symlink():
+            raise ValueError(f"{one} links to something that is not there")
+        if len(found) > MAX_SKILL_FILES:
+            raise ValueError(f"{folder} has more than {MAX_SKILL_FILES} files")
+    return found
 
 
 def version_of(path: Path) -> str | None:
@@ -186,7 +208,10 @@ def verify(
 def _compare(path: Path | None, entry: dict[str, Any]) -> dict[str, Any]:
     if path is None:
         return {"state": "missing", "found": None}
-    digest = digest_of(path)
+    try:
+        digest = digest_of(path)
+    except (OSError, ValueError) as exc:
+        return {"state": "unreadable", "found": None, "reason": str(exc)}
     if digest == entry["digest"]:
         return {"state": "ok", "found": entry["version"]}
     known = next((old for old in entry["earlier"] if old["digest"] == digest), None)
@@ -289,6 +314,8 @@ def _says(finding: dict[str, Any]) -> str:
         return (
             f"has {found}, {'which was withdrawn' if finding['withdrawn'] else 'an older version'}; {wanted} is current"
         )
+    if finding["state"] == "unreadable":
+        return f"could not be compared: {finding['reason']}"
     return f"has other content than {wanted}" + (f" (it says {found})" if found else "")
 
 
@@ -374,7 +401,7 @@ def _register_all(store: MemoryStore, args: argparse.Namespace) -> int:
             given = {"version": args.version, "scope": args.scope, "review_by": args.review_by, "install": args.install}
             what, version = register(store, args.namespace, path, args.by, **given)
             print(f"{what}: {path.name} {version}")
-        except ValueError as exc:
+        except (OSError, ValueError) as exc:
             failed = True
             print(f"agent-memory-bridge skills: {exc}", file=sys.stderr)
     return 2 if failed else 0

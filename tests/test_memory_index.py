@@ -296,3 +296,18 @@ def test_compile_index_cli_runner_and_fail_open(tmp_path: Path, monkeypatch, cap
     assert data["schema"] == "memory.compiled_index.v1"
     assert data["record_count"] == 1
     assert data["size_capped"] is True
+
+
+def test_bookkeeping_does_not_crowd_out_what_the_project_knows(tmp_path: Path, monkeypatch) -> None:
+    """#175: 500 records of skill use emptied the index."""
+    monkeypatch.setattr("agent_mem_bridge.memory_index._RECORD_LIMIT", 5)
+    store = MemoryStore(tmp_path / "bridge.db")
+    namespace = "project:demo"
+    decision = store.store(namespace, "record_type: decision\nclaim: Use the stable release")["id"]
+    task = store.store(namespace, "record_type: open-item\nclaim: Fix the login test", actor="lead")["id"]
+    for number in range(6):
+        store.store(namespace, f"record_type: skill-use\nskill: sample-{number}\nversion: 1", actor="writer")
+        store.store(namespace, f"record_type: open-item\nclaim: Task {number}", actor="lead")
+    index = compile_memory_index(store, namespace=namespace)
+    assert decision in index and task in index
+    assert "sample-" not in index
