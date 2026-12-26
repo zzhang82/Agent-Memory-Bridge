@@ -64,7 +64,7 @@ Import keeps the text of each Markdown file and reads these from it:
 | `date`, `state`, `applies_to` | Lines such as `Date: 2026-03-04`, `**Status:** Resolved` and `Applies to: src/*.py`. A date in the file name also works. |
 | `cause`, `prevention` | The first paragraph under a heading such as "Root cause" or "Prevention" |
 
-A file that is resolved but has no cause or prevention becomes `mitigated`. `README.md`, `index.md`, `template.md` and empty files are skipped.
+A file that is resolved becomes `mitigated` when neither the file nor AMB has a cause and a prevention. `README.md`, `index.md`, `template.md` and empty files are skipped.
 
 A file is known by its repository, its folder and its name, so `incident.md` in two folders or in two repositories is two incidents. Two checkouts are the same repository when they have the same `origin`. When one of them has no remote `origin`, the first commit decides, and without commits the place on disk. So every clone and worktree can import the same folder, whatever the checkout is called, and a fork or a repository that got a new `origin` address counts as another one. Outside Git a folder is tied to where it is, and a folder that you moved is imported as new. When a file now names another number than the one it was imported as, nothing is imported and the command says which file.
 

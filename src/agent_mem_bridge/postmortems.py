@@ -11,7 +11,7 @@ import re
 import sqlite3
 import sys
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -164,9 +164,14 @@ def read_markdown(text: str, name: str) -> dict[str, str]:
         fields["date"] = written[0]
     said = re.findall(r"[a-z]+", fields.pop("state", "").lower())
     fields["state"] = _STATES.get(said[0], "open") if said else "open"
-    if fields["state"] == "closed" and not (fields.get("cause") and fields.get("prevention")):
-        fields["state"] = "mitigated"
     return fields
+
+
+def _state(fields: Mapping[str, str | None]) -> str | None:
+    """The state that these fields can have: nothing is closed without a cause and a prevention."""
+
+    closable = fields.get("cause") and fields.get("prevention")
+    return "mitigated" if fields["state"] == "closed" and not closable else fields["state"]
 
 
 def _first_paragraph(lines: list[str]) -> str:
@@ -275,6 +280,8 @@ class _Synced:
             return {}
         try:
             files = json.loads(self.path.read_text(encoding="utf-8"))["files"]
+            # A single id is what an export wrote before 0.45.0.
+            files = {name: [ids] if isinstance(ids, str) else ids for name, ids in files.items()}
             if all(isinstance(ids, list) for ids in files.values()):
                 return {str(name): [str(one) for one in ids] for name, ids in files.items()}
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -289,9 +296,9 @@ class _Synced:
         ids = dict(self.ids)
         for name, version_id in now.items():
             ids[name] = [*(one for one in ids.get(name, []) if one not in self._ours), version_id]
-        if ids != self.ids:
-            text = json.dumps({"schema": SYNCED_SCHEMA, "files": dict(sorted(ids.items()))}, indent=2)
-            self.path.write_text(text + "\n", encoding="utf-8", newline="\n")
+        text = json.dumps({"schema": SYNCED_SCHEMA, "files": dict(sorted(ids.items()))}, indent=2) + "\n"
+        if ids and not (self.path.is_file() and self.path.read_text(encoding="utf-8") == text):
+            self.path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _text(item: dict[str, Any]) -> str:
@@ -352,6 +359,7 @@ def import_folder(
     for fields, text in files:
         name = fields["source_file"]
         if name not in known:
+            fields["state"] = str(_state(fields))
             content = f"{build_structured_content({'record_type': RECORD_TYPE, **fields, **source})}\n\n{text}"
             result = store.store(namespace=namespace, content=content, actor=actor, tags=["imported"])
             now[name] = str(result["id"])
@@ -398,14 +406,14 @@ def _change(known: _Known, fields: dict[str, str], text: str, take: bool) -> dic
         return str(base["id"])
     was = read_markdown(_text(base), fields["source_file"])
     edited = [name for name in _FROM_TEXT if fields.get(name) != was.get(name)]
+    if "state" not in edited and _state(fields) != _state(was):
+        edited.append("state")  # The file already said closed, and now it also says why.
     if _text(base) != _text(item) or any(base[name] != item[name] for name in edited):
         return None
     # What the edit did not touch stays as it is in AMB, such as a state that was changed there.
     now = {name: fields.get(name) if name in edited else item[name] for name in _FROM_TEXT}
     now["date"] = now["date"] or item["date"]
-    if now["state"] == "closed" and not (now["cause"] and now["prevention"]):
-        now["state"] = "mitigated"
-    return now
+    return {**now, "state": _state(now)}
 
 
 def export_folder(conn: sqlite3.Connection, folder: Path, namespace: str) -> list[Path]:
@@ -513,7 +521,8 @@ def _file_key(name: Path) -> str:
 
 
 def _text_is_behind(item: dict[str, Any]) -> bool:
-    return bool(item["body"].strip()) and read_markdown(item["body"], "")["state"] != item["state"]
+    said = {**item, "state": read_markdown(item["body"], "")["state"]}
+    return bool(item["body"].strip()) and _state(said) != item["state"]
 
 
 def render_postmortem(item: dict[str, Any]) -> str:
