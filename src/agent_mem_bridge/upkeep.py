@@ -68,11 +68,12 @@ _OPENING = "'\"([{“‘「『"
 _CLOSING = ".,;:!?'\")]}”’」』。，；：！？、"
 # Without "was", because "the owner was Ann" and "the owner is Ann" say different things.
 _FILLER_WORDS = frozenset("a an the that is are be of please".split())
-_BULLET_RE = re.compile(r"^\s*[-*•]\s+", re.MULTILINE)
-# Bold around words, not the ``**`` of a glob.
-_BOLD_RE = re.compile(r"(?<![^\s(\[\"'“‘])\*\*(?=[^\s*/.])([^*\n]*[^\s*/])\*\*(?![\w/*])")
-# One mark after a word. In ``src/.``, ``..`` and a lone ``.`` it is a path.
-_END_MARK_RE = re.compile(r"(?<=[^./])[.,;。，；、]$")
+_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
+_BULLET_RE = re.compile(r"^[-*•][ \t]+(?=[^\s\d])")
+# Bold around words, not the ``**`` of a glob or of code.
+_BOLD_RE = re.compile(r"(?<!\S)\*\*(?=[^\s*/.])([^*]*[^\s*/])\*\*(?=[\s.,:;!?。，：；！？]|$)")
+# In ``src/a.py.``, ``..`` and a lone ``.`` the last one can be part of a path.
+_FULL_STOP_RE = re.compile(r"[^/\\._:~$@=]+[.。]")
 
 
 def meaningful_text(content: str) -> str:
@@ -85,34 +86,65 @@ def meaningful_text(content: str) -> str:
     )
 
 
+def _words(content: str) -> tuple[list[str], list[str]]:
+    """The words of a record in order, and the code in it. A word has ``\\0<number>\\0`` where the code was."""
+
+    if "\0" in content:
+        return [content], []
+    code: list[str] = []
+
+    def put_aside(match: re.Match[str]) -> str:
+        code.append(match[2])
+        return f"\0{len(code) - 1}\0"
+
+    words: list[str] = []
+    for line in _CODE_RE.sub(put_aside, content).split("\n"):
+        text = line.strip(" \t\r")
+        indent = line[: line.index(text)]
+        # An indented ``source:`` is not a field of the record.
+        if not text or (not indent and not meaningful_text(text)):
+            continue
+        text = _BOLD_RE.sub(r"\1", _BULLET_RE.sub("", text))
+        # Not str.split: a no-break or ideographic space can be part of a file name.
+        found = [word for word in re.split(r"[ \t]+", text) if word]
+        if _FULL_STOP_RE.fullmatch(found[-1]):
+            found[-1] = found[-1][:-1]
+        words.extend([*(["\n"] if words else []), *([indent] if indent else []), *found])
+    return words, code
+
+
+def _with_code(words: list[str], code: list[str]) -> tuple[str, ...]:
+    return tuple(re.sub(r"\0(\d+)\0", lambda match: code[int(match[1])], word) if code else word for word in words)
+
+
 def text_key(content: str) -> tuple[str, ...]:
     """The words of a record in order. Only records with equal words may be archived without a person or a model.
 
-    Spacing, bullets, bold and code marks, and the mark that ends a sentence are layout. Every other character
-    counts, because it can name something else: ``Src/a.py`` and ``src/a.py``, ``A.py`` with a full-width A,
-    ``save`` and ``save!``, ``[1]`` and ``1``, ``docs/`` and ``docs/**``.
+    What does not count: blank lines, repeated spaces in a line, bullets, bold, the marks around code, and the full
+    stop after the last word of a line. Every other character counts, because it can name something else:
+    ``Src/a.py`` and ``src/a.py``, ``A.py`` with a full-width A, ``save`` and ``save!``, ``docs/`` and ``docs/**``.
+    Code counts exactly as it is written, and a full stop after a path stays.
     """
 
-    text = _BOLD_RE.sub(r"\1", _BULLET_RE.sub("", meaningful_text(content))).replace("`", "")
-    # Not str.split: a no-break or ideographic space can be part of a file name.
-    words = (_END_MARK_RE.sub("", word) for word in re.split(r"[ \t\r\n\f\v]+", text))
-    return tuple(word for word in words if word)
+    return _with_code(*_words(content))
 
 
 def word_key(content: str) -> tuple[str, ...]:
-    """``text_key`` without filler words. A capital ``A`` stays, because it can be a name."""
+    """``text_key`` without filler words. A capital ``A`` stays, because it can be a name, and so does code."""
 
-    return tuple(word for word in text_key(content) if word not in _FILLER_WORDS)
+    words, code = _words(content)
+    return _with_code([word for word in words if word not in _FILLER_WORDS], code)
 
 
 def loose_text_key(content: str) -> tuple[str, ...]:
-    """``text_key`` without case, quotes, brackets, punctuation at the ends, and character forms such as full width.
+    """The words without case, layout, quotes, brackets, punctuation at the ends, and forms such as full width.
 
     Records that are equal here are worth a look by a person. They are never archived for it.
     """
 
-    text = unicodedata.normalize("NFKC", " ".join(text_key(content))).replace("**", "").casefold()
-    return tuple(word for part in text.split() if (word := part.lstrip(_OPENING).rstrip(_CLOSING)))
+    text = unicodedata.normalize("NFKC", meaningful_text(content)).replace("**", "").replace("`", "").casefold()
+    words = (word.lstrip(_OPENING).rstrip(_CLOSING) for word in text.split())
+    return tuple(word for word in words if word and word not in {"-", "*", "•"})
 
 
 def loose_word_key(content: str) -> tuple[str, ...]:

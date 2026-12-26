@@ -26,6 +26,9 @@ LEARNING_REVIEW_TAG = "kind:learning-review"
 HIDDEN_REVIEW_LANE_TAGS = {LEARNING_CANDIDATE_TAG, LEARNING_REVIEW_TAG}
 # How `consolidate` signs the revision link from an archived copy to the record it kept.
 ARCHIVE_REASON = "consolidate run="
+# How `consolidate` and its undo sign what they write on a record.
+CONSOLIDATE_APP = "agent-memory-bridge-consolidate"
+CONSOLIDATE_UNDO_APP = "agent-memory-bridge-consolidate-undo"
 MEMORY_ROW_COLUMNS = (
     "id",
     "namespace",

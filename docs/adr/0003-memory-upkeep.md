@@ -76,7 +76,7 @@ Every current record gets 0 to 100, starting at 50. Each reason that moves the s
 
 | Layer | Finds | May change the store |
 |---|---|---|
-| L1, no model | The same characters, ignoring spacing, Markdown marks, the mark that ends a sentence, and bookkeeping fields; expired and replaced records; the same text from different clients or namespaces | With `--apply`: archives copies inside one namespace |
+| L1, no model | The same characters, ignoring blank lines, repeated spaces, Markdown marks, the full stop at the end of a line, and bookkeeping fields. Code counts exactly as written; expired and replaced records; the same text from different clients or namespaces | With `--apply`: archives copies inside one namespace |
 | L2, embeddings | Clusters above a cosine threshold | With `--apply --layer 2`: archives a member only when its content words are the same, in the same order, as the kept record's |
 | L3, a model the user configures | Clusters that L2 found but could not settle | Off unless a command is configured, and only with `--apply --layer 3` |
 
