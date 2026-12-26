@@ -10,7 +10,18 @@ RECORD_TYPE = "postmortem"
 PREFIX = "PM"
 STATES = ("open", "mitigated", "closed")
 
-CARRIED = ("claim", "date", "cause", "bad", "good", "prevention", "applies_to", "evidence_refs", "source_file")
+CARRIED = (
+    "claim",
+    "date",
+    "cause",
+    "bad",
+    "good",
+    "prevention",
+    "applies_to",
+    "evidence_refs",
+    "source_file",
+    "source_folder",
+)
 # An imported folder keeps the numbers that code and docs already refer to.
 KEEPS_NUMBER = True
 
@@ -30,7 +41,7 @@ def revised_record(
 
 
 def is_same(known: StructuredRecord, fields: dict[str, str | None]) -> bool:
-    return all(same_text(known.first(name), fields[name]) for name in ("claim", "date", "source_file"))
+    return all(same_text(known.first(name), fields[name]) for name in ("claim", "date", "source_file", "source_folder"))
 
 
 def summary(record: StructuredRecord) -> str:

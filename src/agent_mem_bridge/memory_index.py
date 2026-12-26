@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,8 @@ MIN_INDEX_LINES = 10
 MAX_INDEX_LINES = 200
 MIN_INDEX_BYTES = 1024
 MAX_INDEX_BYTES = 25_600  # 25 KB
+_RECORD_LIMIT = 500
+_OPEN_ITEM_LIMIT = 50
 
 
 def compile_memory_index(
@@ -35,35 +38,41 @@ def compile_memory_index(
     line_limit = max(MIN_INDEX_LINES, min(max_lines, MAX_INDEX_LINES))
     byte_limit = max(MIN_INDEX_BYTES, min(max_bytes, MAX_INDEX_BYTES))
 
-    with store._connect() as conn:
-        rows = conn.execute(
-            f"""
+    def newest(types: str) -> str:
+        return f"""
             SELECT {MEMORY_ROW_SELECT}
             FROM memories
             WHERE namespace = ?
               AND kind = 'memory'
               AND COALESCE(is_learning_candidate, 0) = 0
               AND NOT {_SUPERSEDED_SQL}
+              AND {types}
             ORDER BY created_at DESC
-            LIMIT 500
-            """,
-            (target_namespace,),
-        ).fetchall()
-        parsed = [MemoryRow.from_sqlite(row) for row in rows]
+            """
+
+    # Work and bookkeeping are left out before the limit, so that they cannot crowd out what the project knows.
+    knowledge = f"id NOT IN (SELECT memory_id FROM memory_metadata WHERE record_type IN {NOT_KNOWLEDGE})"
+    work = f"id IN (SELECT memory_id FROM memory_metadata WHERE record_type = '{OPEN_ITEM}')"
+    with store._connect() as conn:
+        parsed = [
+            MemoryRow.from_sqlite(row)
+            for row in conn.execute(f"{newest(knowledge)} LIMIT {_RECORD_LIMIT}", (target_namespace,))
+        ]
+        unfinished = (
+            memory
+            for row in conn.execute(newest(work), (target_namespace,))
+            if state_of(parse_structured_content((memory := MemoryRow.from_sqlite(row)).content)) != "done"
+        )
+        open_items = list(islice(unfinished, _OPEN_ITEM_LIMIT))
 
     # Partition by record type
     decisions: list[MemoryRow] = []
     constraints: list[MemoryRow] = []
     gotchas: list[MemoryRow] = []
-    open_items: list[MemoryRow] = []
     others: list[MemoryRow] = []
 
     for mem in parsed:
         rt = (mem.record_type or "").lower().strip()
-        if rt in NOT_KNOWLEDGE:
-            if rt == OPEN_ITEM and state_of(parse_structured_content(mem.content)) != "done":
-                open_items.append(mem)
-            continue
         tags = set(mem.tags)
         if rt == "decision" or "kind:decision" in tags:
             decisions.append(mem)

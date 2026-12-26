@@ -19,7 +19,12 @@ from .connectors import (
     bridge_launch_argv,
     normalize_connector_client,
 )
-from .paths import resolve_bridge_db_path, resolve_bridge_home, resolve_repository_snapshot_root
+from .paths import (
+    resolve_bridge_db_path,
+    resolve_bridge_home,
+    resolve_remote_authority_url,
+    resolve_repository_snapshot_root,
+)
 from .project_resolution import default_project_namespace
 from .service_lock import ServiceFileLock, ServiceLockConflict
 
@@ -491,6 +496,8 @@ def _write_notes(st: dict[str, Any], namespace: str, paths: list[str], first_wri
         st["write_reminded"] = True
         if int(st.get("amb_reads", 0)) == 0:
             notes.append(first_write)
+    if resolve_remote_authority_url():
+        return notes  # The postmortems are on the server. What is on this machine may be old.
     try:
         warning = before_edit(resolve_bridge_db_path(), namespace, paths, st.setdefault("postmortems_shown", []))
     except (OSError, ValueError, sqlite3.Error):
@@ -526,6 +533,8 @@ def _startup_rules_text(namespace: str) -> str:
 def _session_start_text(namespace: str, bridge_home: Path) -> str:
     from . import consolidate, open_items
 
+    if resolve_remote_authority_url():
+        return _startup_rules_text(namespace)  # The store is on the server. What is on this machine may be old.
     db_path = resolve_bridge_db_path()
     notices: list[str | None] = [_startup_rules_text(namespace)]
     try:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,7 @@ from agent_mem_bridge.cli import main
 from agent_mem_bridge.consolidate import consolidate
 from agent_mem_bridge.database_maintenance import inspect_database
 from agent_mem_bridge.managed_records import find_number
-from agent_mem_bridge.postmortems import export_folder, import_folder, list_postmortems, matching
+from agent_mem_bridge.postmortems import export_folder, import_folder, list_postmortems, matching, source_of
 from agent_mem_bridge.storage import MemoryStore
 from agent_mem_bridge.triggers import run_trigger_hook
 
@@ -266,3 +267,76 @@ def test_the_command_line(store: MemoryStore, capsys: pytest.CaptureFixture[str]
         assert find_number(conn, "PM-1", NS) == item["id"]
     assert main(["memory", "trail", rule]) == 0
     assert "PM-001" in capsys.readouterr().out
+
+
+def test_the_same_file_name_in_two_folders_is_two_incidents(store: MemoryStore, tmp_path: Path) -> None:
+    """#173: the second import replaced the incident of the first."""
+    texts = {"first": "# PM-001 A stalled build\n", "second": "# PM-002 A stalled migration\n", "third": "# A leak\n"}
+    for name, text in texts.items():
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "incident.md").write_text(text, encoding="utf-8")
+        assert import_folder(store, tmp_path / name, NS, "lead")["added"] == ["incident.md"]
+    claims = {number: item["claim"] for number, item in listed(store).items()}
+    assert claims == {"PM-001": "A stalled build", "PM-002": "A stalled migration", "PM-003": "A leak"}
+
+    # Each folder can be imported again, also after AMB's number was written into the file.
+    (tmp_path / "third" / "incident.md").write_text("# PM-003 A leak in the cache\n", encoding="utf-8")
+    changed = {name: import_folder(store, tmp_path / name, NS, "lead")["changed"] for name in texts}
+    assert changed == {"first": [], "second": [], "third": ["incident.md"]}
+    assert listed(store)["PM-003"]["claim"] == "A leak in the cache"
+
+    # An export keeps all of them, and the folder that a file came from gets its own text back.
+    with store._connect() as conn:
+        export_folder(conn, tmp_path / "second", NS)
+    written_files = files(tmp_path / "second")
+    assert len(written_files) == 3 and written_files["incident.md"] == texts["second"]
+
+
+def test_a_file_that_became_another_incident_is_refused(
+    store: MemoryStore, folder: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import_folder(store, folder, NS, "lead")
+    before = listed(store)
+    page = folder / "PM-012-two-writers.md"
+    page.write_text("# PM-040 Another failure\n", encoding="utf-8")
+    (folder / "new.md").write_text("# New\n", encoding="utf-8")
+    assert main(["postmortem", "import", str(folder), "--namespace", NS]) == 2
+    assert "imported as PM-012 and now says PM-040" in capsys.readouterr().err
+    assert listed(store) == before
+
+
+def test_a_folder_has_the_same_name_in_every_checkout(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        user = ("-c", "user.name=a", "-c", "user.email=a@example.com")
+        subprocess.run(["git", *user, *args], check=True, capture_output=True)
+
+    shop = tmp_path / "shop"
+    (shop / "docs" / "postmortems").mkdir(parents=True)
+    (shop / "docs" / "postmortems" / "a.md").write_text("# A\n", encoding="utf-8")
+    git("init", str(shop))
+    git("-C", str(shop), "add", "-A")
+    git("-C", str(shop), "commit", "-m", "a")
+    git("-C", str(shop), "worktree", "add", str(tmp_path / "throwaway"))
+    for checkout in (shop, tmp_path / "throwaway"):
+        assert source_of(checkout / "docs" / "postmortems") == "shop:docs/postmortems"
+
+
+def test_a_client_of_a_remote_store_is_not_told_about_the_local_one(
+    store: MemoryStore, folder: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#176: with a remote authority, the store on this machine is an old copy at best."""
+    monkeypatch.setattr("agent_mem_bridge.triggers.is_scratch_path", lambda path: False)
+    (tmp_path / "shop" / ".git").mkdir(parents=True)
+    import_folder(store, folder, NS, "lead")
+    store.store(NS, "record_type: open-item\nclaim: Old local task\nexpected_by: 2000-01-01", actor="writer")
+
+    def said(event: str, session: str) -> str:
+        payload = {"hook_event_name": event, "session_id": session, "cwd": str(tmp_path / "shop"), "tool_name": "Edit"}
+        payload["tool_input"] = {"file_path": str(tmp_path / "shop" / "schema.sql")}  # type: ignore[assignment]
+        return json.dumps(run_trigger_hook("claude-code", payload, bridge_home=store.db_path.parent))
+
+    assert "Old local task" in said("SessionStart", "a") and "PM-012" in said("PreToolUse", "a")
+    monkeypatch.setenv("AGENT_MEMORY_BRIDGE_AUTHORITY_URL", "http://127.0.0.1:9/mcp")
+    start, edit = said("SessionStart", "b"), said("PreToolUse", "b")
+    assert "[amb-trigger]" in start and "[amb-items]" not in start
+    assert "[amb-trigger]" in edit and "PM-012" not in edit

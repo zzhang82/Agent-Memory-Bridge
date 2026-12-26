@@ -44,7 +44,7 @@ Similar text is not the same text, so AMB lists such pairs and does not choose. 
 - One of them no longer holds: `revise` it.
 - Both are right: `annotate` one with the tag `distinct_from:<id of the other>`. The pair is not reported again.
 
-When two decisions still disagree, the session-start reminder says so in one line.
+When two decisions still disagree, the session-start reminder says so in one line. A client of a [remote authority](REMOTE-DEPLOYMENT.md) does not get it, because the reminder reads the store on the same machine.
 
 ## Layer 3: ask a model
 

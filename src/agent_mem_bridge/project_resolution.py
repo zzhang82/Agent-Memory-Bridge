@@ -159,20 +159,16 @@ def default_project_namespace(path: Path | str, *, snapshot_root: Path) -> str:
     bound = namespace_for_host_adapter(result)
     if bound:
         return bound
-    main = _main_checkout(result)
+    identity = result.get("repository_identity") or {}
+    main = main_checkout(Path(identity["git_root"])) if identity else None
     if main:
         return default_project_namespace(main, snapshot_root=snapshot_root)
-    identity = result.get("repository_identity") or {}
     folder = Path(identity.get("git_root") or Path(path).expanduser().resolve())
     return propose_project_namespace(folder.name)
 
 
-def _main_checkout(result: Mapping[str, Any]) -> Path | None:
-    """The main checkout when ``result`` is for a linked worktree of it, else None."""
-    identity = result.get("repository_identity")
-    if not identity:
-        return None
-    checkout = Path(identity["git_root"])
+def main_checkout(checkout: Path) -> Path | None:
+    """The main checkout when ``checkout`` is a linked worktree of it, else None."""
     common = snapshots._git(checkout, "rev-parse", "--git-common-dir")
     if not common:
         return None
