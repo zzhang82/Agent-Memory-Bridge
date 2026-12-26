@@ -61,7 +61,9 @@ def listed(store: MemoryStore) -> dict[str, dict[str, Any]]:
 
 
 def files(folder: Path) -> dict[str, str]:
-    return {path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8") for path in folder.rglob("*.md")}
+    # On Windows, "*.md" also finds a folder INCIDENT.MD.
+    pages = [path for path in folder.rglob("*.md") if path.is_file()]
+    return {path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8") for path in pages}
 
 
 @pytest.fixture
