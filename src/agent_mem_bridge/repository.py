@@ -4,12 +4,14 @@ import hashlib
 import json
 import re
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from .lineage import DEGRADING_LINEAGE_RELATIONS, LineageRelation
 from .managed_records import managed_type, prepare_new, refuse_replacing_managed
 from .namespaces import canonical_namespace
+from .provenance import PROVENANCE_FIELDS
 from .record_projection import sync_record_projection
 from .relation_metadata import extract_relation_tags, parse_relation_metadata, resolve_validity_status
 from .schema import exact_content_hash as exact_content_hash_for_content
@@ -244,6 +246,61 @@ class MemoryRow:
         }
 
 
+def insert_in_transaction(
+    conn: sqlite3.Connection,
+    *,
+    memory_id: str,
+    namespace: str,
+    content: str,
+    tags: list[str],
+    created_at: str,
+    kind: str = "memory",
+    title: str | None = None,
+    provenance: Mapping[str, str | None],
+    signal_status: str | None = None,
+    expires_at: str | None = None,
+    is_learning_candidate: bool = False,
+) -> None:
+    """Write one checked row, and everything that is derived from it, inside the caller's write transaction."""
+
+    values = {field: provenance.get(field) for field in PROVENANCE_FIELDS}
+    columns = {
+        "id": memory_id,
+        "namespace": namespace,
+        "kind": kind,
+        "title": title,
+        "content": content,
+        "tags_json": json.dumps(tags, ensure_ascii=True),
+        **values,
+        "signal_status": signal_status,
+        "expires_at": expires_at,
+        "is_learning_candidate": int(is_learning_candidate),
+        "content_hash": content_hash_for_content(content),
+        "exact_content_hash": exact_content_hash_for_content(content),
+        "created_at": created_at,
+    }
+    conn.execute(
+        f"INSERT INTO memories ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
+        tuple(columns.values()),
+    )
+    conn.execute("INSERT INTO memory_insertions (memory_id) VALUES (?)", (memory_id,))
+    sync_record_projection(
+        conn,
+        memory_id=memory_id,
+        namespace=namespace,
+        content=content,
+        tags=tags,
+        kind=kind,
+        actor=values["actor"],
+        source_app=values["source_app"],
+        is_learning_candidate=is_learning_candidate,
+        reject_invalid=True,
+    )
+    conn.execute(
+        "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)", (memory_id, title or "", content)
+    )
+
+
 def store_entry(
     store: Any,
     *,
@@ -293,7 +350,6 @@ def store_entry(
                 refuse_replacing_managed(conn, targets)
         payload_tags = merge_tags(tags, title=title, content=cleaned_content)
         is_learning_candidate = int(bool(HIDDEN_REVIEW_LANE_TAGS.intersection(payload_tags)))
-        content_hash = content_hash_for_content(cleaned_content)
         exact_hash = exact_content_hash_for_content(cleaned_content)
         if cleaned_kind != "signal":
             existing = conn.execute(
@@ -338,80 +394,29 @@ def store_entry(
         memory_id = store._new_id()
         created_at = store._utc_now()
         try:
-            conn.execute(
-                """
-                INSERT INTO memories (
-                    id,
-                    namespace,
-                    kind,
-                    title,
-                    content,
-                    tags_json,
-                    session_id,
-                    actor,
-                    correlation_id,
-                    source_app,
-                    source_client,
-                    source_model,
-                    client_session_id,
-                    client_workspace,
-                    client_transport,
-                    signal_status,
-                    claimed_by,
-                    claimed_at,
-                    lease_expires_at,
-                    expires_at,
-                    acknowledged_at,
-                    is_learning_candidate,
-                    content_hash,
-                    exact_content_hash,
-                    created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    memory_id,
-                    cleaned_namespace,
-                    cleaned_kind,
-                    title.strip() if title else None,
-                    cleaned_content,
-                    json.dumps(payload_tags),
-                    session_id,
-                    actor,
-                    correlation_id,
-                    source_app,
-                    source_client,
-                    source_model,
-                    client_session_id,
-                    client_workspace,
-                    client_transport,
-                    signal_status,
-                    None,
-                    None,
-                    None,
-                    resolved_expires_at,
-                    None,
-                    is_learning_candidate,
-                    content_hash,
-                    exact_hash,
-                    created_at,
-                ),
-            )
-            conn.execute("INSERT INTO memory_insertions (memory_id) VALUES (?)", (memory_id,))
-            sync_record_projection(
+            insert_in_transaction(
                 conn,
                 memory_id=memory_id,
                 namespace=cleaned_namespace,
                 content=cleaned_content,
-                tags=payload_tags,
                 kind=cleaned_kind,
-                actor=actor,
-                source_app=source_app,
+                title=title.strip() if title else None,
+                tags=payload_tags,
+                provenance={
+                    "session_id": session_id,
+                    "actor": actor,
+                    "correlation_id": correlation_id,
+                    "source_app": source_app,
+                    "source_client": source_client,
+                    "source_model": source_model,
+                    "client_session_id": client_session_id,
+                    "client_workspace": client_workspace,
+                    "client_transport": client_transport,
+                },
+                signal_status=signal_status,
+                expires_at=resolved_expires_at,
                 is_learning_candidate=bool(is_learning_candidate),
-                reject_invalid=True,
-            )
-            conn.execute(
-                "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)",
-                (memory_id, title or "", cleaned_content),
+                created_at=created_at,
             )
             conn.commit()
         except sqlite3.IntegrityError:

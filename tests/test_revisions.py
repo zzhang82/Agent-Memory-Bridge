@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_mem_bridge import revisions as revisions_module
+from agent_mem_bridge import repository as repository_module
 from agent_mem_bridge import server
 from agent_mem_bridge.storage import MemoryStore
 
@@ -289,7 +289,7 @@ def test_revision_successor_and_receipt_roll_back_together(tmp_path: Path, monke
         del args, kwargs
         raise RuntimeError("projection failure")
 
-    monkeypatch.setattr(revisions_module, "sync_record_projection", fail_projection)
+    monkeypatch.setattr(repository_module, "sync_record_projection", fail_projection)
     with pytest.raises(RuntimeError, match="projection failure"):
         store.revise(
             str(predecessor["id"]),

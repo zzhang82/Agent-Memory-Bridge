@@ -12,9 +12,9 @@ from .repository import (
     HIDDEN_REVIEW_LANE_TAGS,
     MEMORY_ROW_SELECT,
     MemoryRow,
-    content_hash_for_content,
     exact_content_hash_for_content,
     fetch_row_by_id,
+    insert_in_transaction,
     merge_tags,
     normalize_tags,
 )
@@ -240,7 +240,6 @@ def revise_entry(
             payload_tags = merge_tags(requested_tags, title=title_after, content=cleaned_content)
             if HIDDEN_REVIEW_LANE_TAGS.intersection(payload_tags):
                 raise ValueError("revise cannot create a hidden learning-candidate or review row")
-            content_hash = content_hash_for_content(cleaned_content)
             exact_hash = exact_content_hash_for_content(cleaned_content)
             existing = conn.execute(
                 f"""
@@ -272,53 +271,15 @@ def revise_entry(
                 values = {field: requested_provenance.get(field, getattr(source, field)) for field in PROVENANCE_FIELDS}
                 if actor is not None and actor.strip():
                     values["actor"] = actor.strip()
-                conn.execute(
-                    """
-                    INSERT INTO memories (
-                        id, namespace, kind, title, content, tags_json,
-                        session_id, actor, correlation_id, source_app, source_client, source_model,
-                        client_session_id, client_workspace, client_transport,
-                        signal_status, claimed_by, claimed_at, lease_expires_at, expires_at,
-                        acknowledged_at, is_learning_candidate, content_hash, exact_content_hash, created_at
-                    ) VALUES (?, ?, 'memory', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                              NULL, NULL, NULL, NULL, NULL, NULL, 0, ?, ?, ?)
-                    """,
-                    (
-                        successor_id,
-                        source.namespace,
-                        title_after,
-                        cleaned_content,
-                        json.dumps(payload_tags, ensure_ascii=True),
-                        values["session_id"],
-                        values["actor"],
-                        values["correlation_id"],
-                        values["source_app"],
-                        values["source_client"],
-                        values["source_model"],
-                        values["client_session_id"],
-                        values["client_workspace"],
-                        values["client_transport"],
-                        content_hash,
-                        exact_hash,
-                        created_at,
-                    ),
-                )
-                conn.execute("INSERT INTO memory_insertions (memory_id) VALUES (?)", (successor_id,))
-                sync_record_projection(
+                insert_in_transaction(
                     conn,
                     memory_id=successor_id,
                     namespace=source.namespace,
                     content=cleaned_content,
+                    title=title_after,
                     tags=payload_tags,
-                    kind="memory",
-                    actor=values["actor"],
-                    source_app=values["source_app"],
-                    is_learning_candidate=False,
-                    reject_invalid=True,
-                )
-                conn.execute(
-                    "INSERT INTO memories_fts(memory_id, title, content) VALUES (?, ?, ?)",
-                    (successor_id, title_after or "", cleaned_content),
+                    provenance=values,
+                    created_at=created_at,
                 )
                 result = {
                     "id": successor_id,
