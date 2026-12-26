@@ -316,7 +316,8 @@ def import_folder(
         if not path.is_file() or path.name.lower() in {"readme.md", "index.md", "template.md"}:
             continue
         text = path.read_text(encoding="utf-8")
-        files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
+        if text.strip():
+            files.append((read_markdown(text, path.relative_to(folder).as_posix()), text))
     # Files with a number go first, lowest first, so that each one can keep it.
     files.sort(key=lambda file: (0, int(file[0]["number"][3:])) if "number" in file[0] else (1, 0))
     if missing := set(take) - {fields["source_file"] for fields, _ in files}:

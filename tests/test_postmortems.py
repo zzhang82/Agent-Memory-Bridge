@@ -160,6 +160,8 @@ def test_a_markdown_folder_round_trips(store: MemoryStore, folder: Path, tmp_pat
 def test_importing_again_only_takes_what_changed(store: MemoryStore, folder: Path) -> None:
     import_folder(store, folder, NS, "lead")
     page = folder / "PM-012-two-writers.md"
+    page.write_text("\n", encoding="utf-8")  # An empty file became a new version with every import.
+    assert import_folder(store, folder, NS, "lead")["changed"] == []
     page.write_text(TWO_WRITERS.replace("it broke twice", "it broke three times"), encoding="utf-8")
     report = import_folder(store, folder, NS, "lead")
     assert (report["changed"], len(report["unchanged"]), report["added"]) == ([page.name], 1, [])
