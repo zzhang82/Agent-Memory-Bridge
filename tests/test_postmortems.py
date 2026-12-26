@@ -361,11 +361,21 @@ def test_every_checkout_of_a_repository_is_one_source(store: MemoryStore, tmp_pa
         git("-C", tmp_path / "shallow", "remote", "set-url", "origin", "git@example.invalid:Team/shop.git")
         checkouts.append(tmp_path / "shallow" / "docs" / "postmortems")
     import_folder(store, shop, NS, "lead")
+    latest = "# Incident\n"
     for number, pages in enumerate([*checkouts, shop, *checkouts]):
         assert import_folder(store, pages, NS, "lead")["added"] == []
-        (pages / "incident.md").write_text(f"# Incident, version {number}\n", encoding="utf-8")
+        (pages / "incident.md").write_text(latest, encoding="utf-8")  # As a pull does.
+        assert import_folder(store, pages, NS, "lead")["unchanged"] == ["incident.md"]
+        latest = f"# Incident, version {number}\n"
+        (pages / "incident.md").write_text(latest, encoding="utf-8")
         assert import_folder(store, pages, NS, "lead")["changed"] == ["incident.md"]
     assert len(listed(store)) == 1
+
+    # An edit of an old copy would undo what the other checkouts changed.
+    (shop / "incident.md").write_text("# Incident, from an old copy\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"changed here and in AMB.*incident.md \(PM-001\)"):
+        import_folder(store, shop, NS, "lead")
+    assert listed(store)["PM-001"]["body"] == latest.strip()
 
 
 def test_the_source_does_not_hold_the_login_of_a_remote(tmp_path: Path) -> None:
@@ -486,13 +496,153 @@ def test_an_export_does_not_write_over_a_text_that_amb_never_had(store: MemorySt
     assert files(here) == before
 
 
+ONE, TWO = "# Leak\n\none\n", "# Leak\n\ntwo\n"
+
+# What the file held at the last import or export, what AMB has now, what is in the file, what an import does,
+# and whether an export may write. AMB had one, then two, and three where it moved on. "lost": no notes.
+SIDES = [
+    ("two", "two", "two", "unchanged", True),
+    ("two", "two", "mine", "changed", False),
+    ("two", "two", "one", "changed", False),  # #185: an edit back to an old text is an edit.
+    ("two", "three", "two", "older", True),  # #185: a file that nobody edited does not undo what is new.
+    ("two", "three", "three", "unchanged", True),
+    ("two", "three", "mine", "conflict", False),
+    ("two", "three", "one", "conflict", False),
+    ("lost", "two", "two", "unchanged", True),
+    ("lost", "two", "mine", "conflict", False),
+    ("lost", "two", "one", "older", False),
+    ("lost", "three", "three", "unchanged", True),
+    ("lost", "three", "mine", "conflict", False),
+    ("lost", "three", "two", "older", False),
+]
+
+
+@pytest.mark.parametrize("first", ["import", "export"])
+@pytest.mark.parametrize(
+    ("place", "base", "now", "file", "imported", "exports"),
+    # Without its notes, nothing says that a file in the exported folder is not a new incident.
+    [(place, *sides) for place in ("source", "out") for sides in SIDES if (place, sides[0]) != ("out", "lost")],
+)
+def test_neither_side_loses_an_edit(
+    store: MemoryStore,
+    tmp_path: Path,
+    first: str,
+    place: str,
+    base: str,
+    now: str,
+    file: str,
+    imported: str,
+    exports: bool,
+) -> None:
+    def text(name: str) -> str:
+        return f"# Leak\n\n{name}\n"
+
+    def change(folder: Path, name: str) -> None:
+        (folder / "incident.md").write_text(text(name), encoding="utf-8")
+        assert import_folder(store, folder, NS, "lead")["changed"] == ["incident.md"]
+
+    source, other, pages = tmp_path / "source", tmp_path / "other", tmp_path / place
+    brought_in(store, source, {"incident.md": text("one")})
+    change(source, "two")
+    exported(store, pages)
+    if now == "three":
+        exported(store, other)
+        change(other, "three")
+    notes = pages / ".amb-postmortems.json"
+    if base == "lost":
+        notes.unlink()
+    (pages / "incident.md").write_text(text(file), encoding="utf-8")
+    noted = notes.read_text(encoding="utf-8") if notes.exists() else None
+
+    if first == "export" and not exports:
+        with pytest.raises(ValueError, match="has changes that AMB does not have"):
+            exported(store, pages)
+        assert files(pages) == {"incident.md": text(file)}
+    if first == "import" and imported == "conflict":
+        with pytest.raises(ValueError, match="Nothing was imported"):
+            import_folder(store, pages, NS, "lead")
+        assert listed(store)["PM-001"]["body"] == text(now).strip()
+        assert import_folder(store, pages, NS, "lead", ["incident.md"])["changed"] == ["incident.md"]
+        now = file
+    elif first == "import":
+        assert import_folder(store, pages, NS, "lead")[imported] == ["incident.md"]
+        now = file if imported == "changed" else now
+    assert listed(store)["PM-001"]["body"] == text(now).strip()
+    if first == "import" or exports:
+        assert exported(store, pages) == {"incident.md": text(now)}
+        assert import_folder(store, pages, NS, "lead")["unchanged"] == ["incident.md"]
+    else:
+        assert (notes.read_text(encoding="utf-8") if notes.exists() else None) == noted
+    assert list(listed(store)) == ["PM-001"]
+
+
+@pytest.mark.parametrize("place", ["source", "out"])
+def test_an_old_file_that_nobody_edited_is_left_alone(store: MemoryStore, tmp_path: Path, place: str) -> None:
+    """#185: importing it put the old text back."""
+    source, out = tmp_path / "source", tmp_path / "out"
+    brought_in(store, source, {"incident.md": ONE})
+    exported(store, out)
+    old, new = (tmp_path / place, out if place == "source" else source)
+    (new / "incident.md").write_text(TWO, encoding="utf-8")
+    assert import_folder(store, new, NS, "lead")["changed"] == ["incident.md"]
+    for _ in range(2):
+        assert import_folder(store, old, NS, "lead")["older"] == ["incident.md"]
+        assert listed(store)["PM-001"]["body"] == TWO.strip()
+    assert main(["postmortem", "import", str(old), "--namespace", NS, "--take", "incident.md"]) == 0
+    assert listed(store)["PM-001"]["body"] == ONE.strip()
+    assert exported(store, new) == {"incident.md": ONE}
+
+
+def test_an_edit_keeps_what_was_changed_in_amb(store: MemoryStore, folder: Path) -> None:
+    """The text says that it is open, so an import of a corrected typo opened it again."""
+    page = folder / "2026" / "2026-05-01-stale-cache.md"
+    import_folder(store, folder, NS, "lead")
+    done = ["--state", "closed", "--cause", "No key", "--prevention", "test_cache"]
+    assert main(["postmortem", "update", "PM-013", "--namespace", NS, *done]) == 0
+    text = page.read_text(encoding="utf-8")
+    page.write_text(text.replace("Cache was", "The cache was"), encoding="utf-8")
+    assert import_folder(store, folder, NS, "lead")["changed"] == ["2026/2026-05-01-stale-cache.md"]
+    cache = listed(store)["PM-013"]
+    assert (cache["claim"], cache["state"], cache["cause"]) == ("The cache was stale", "closed", "No key")
+
+    # A line that is gone from the file is gone from the record. Both sides may not change the same field.
+    page.write_text("# The cache was stale\n", encoding="utf-8")
+    import_folder(store, folder, NS, "lead")
+    assert listed(store)["PM-013"]["applies_to"] is None and listed(store)["PM-013"]["state"] == "closed"
+    assert main(["postmortem", "update", "PM-013", "--namespace", NS, "--state", "open"]) == 0
+    page.write_text("# The cache was stale\n\nStatus: mitigated\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="PM-013"):
+        import_folder(store, folder, NS, "lead")
+
+
+def test_two_projects_can_share_an_exported_folder(store: MemoryStore, tmp_path: Path) -> None:
+    source, out = tmp_path / "source", tmp_path / "out"
+    brought_in(store, source, {"incident.md": ONE})
+    exported(store, out)
+    assert import_folder(store, out, "project:other", "lead")["added"] == ["incident.md"]
+    (out / "incident.md").write_text(TWO, encoding="utf-8")
+    for namespace in (NS, "project:other"):
+        report = import_folder(store, out, namespace, "lead")
+        assert (report["changed"], report["added"]) == (["incident.md"], [])
+
+
+def test_a_folder_that_cannot_be_written_can_be_imported(
+    store: MemoryStore, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "source" / ".amb-postmortems.json").mkdir(parents=True)
+    (tmp_path / "source" / "a.md").write_text(ONE, encoding="utf-8")
+    assert main(["postmortem", "import", str(tmp_path / "source"), "--namespace", NS]) == 0
+    assert "could not be written: .amb-postmortems.json" in capsys.readouterr().out
+    with pytest.raises(ValueError, match=r"no such file in .*: b.md"):
+        import_folder(store, tmp_path / "source", NS, "lead", ["b.md"])
+
+
 def test_two_files_that_differ_in_case_stay_two_files(store: MemoryStore, tmp_path: Path) -> None:
     (tmp_path / "a.md").write_text("# Lower\n", encoding="utf-8")
     if (tmp_path / "A.md").exists():
         pytest.skip("this file system ignores case")
     brought_in(store, tmp_path, {"A.md": "# Upper\n", "a.md": "# Lower\n"})
     assert exported(store, tmp_path) == {"A.md": "# Upper\n", "a.md": "# Lower\n"}
-    assert not (tmp_path / ".amb-postmortems.json").exists()
 
 
 def test_a_client_of_a_remote_store_is_not_told_about_the_local_one(
