@@ -1,8 +1,9 @@
 # Scan your agent rules
 
 `agent-memory-bridge scan` reads the instruction files coding agents load and lists the
-rules that no longer match the repository. It reads files only: no AMB store, no account,
-no network.
+rules that no longer match the repository. It needs no AMB store, no account and no network,
+and it changes nothing. When this machine has the project's AMB store, it also lists the rules
+that state a decision which was replaced.
 
 ```bash
 uvx agent-memory-bridge scan            # this folder
@@ -26,7 +27,15 @@ Each finding has the rule's `file:line`.
 | A package manager the project does not use | `npm install` in a rule, `pnpm-lock.yaml` next to it |
 | A script that is not defined | `pnpm run typecheck`, no `typecheck` in `package.json` |
 | A make target that is not defined | `make test-py-3.9`, while the Makefile has `test-py-3.10` to `test-py-3.12` |
+| A decision that was replaced | `Use npm` in `CLAUDE.md`, after the decision was revised to pnpm |
 | One rule, two values | `Use Node 18` in `CLAUDE.md`, `Use Node 20` in `AGENTS.md` for the same folder |
+
+A replaced decision is found when a whole rule or sentence has the same words, whatever the case,
+Markdown and punctuation. A rule in other words is not found. When a session starts, the
+[reminder](INTEGRATIONS.md) names such lines in the rule files at the top of the project, so the agent
+follows the current decision and offers to change the file. `decisions import` names them too, and does
+not offer them again. A client of a [remote authority](REMOTE-DEPLOYMENT.md) gets none of this, because
+it reads the store on the same machine.
 
 To keep false alarms low, it skips:
 

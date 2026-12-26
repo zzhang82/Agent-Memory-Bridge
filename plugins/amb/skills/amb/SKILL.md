@@ -109,6 +109,7 @@ More shapes: [record_templates.md](references/record_templates.md).
 When a decision changes, call `revise` with the old record's id, a new title and the full new content. Without a title, the new record keeps the old one's. The old record stays for history and is no longer recalled.
 
 - A second `store` with a different claim creates a parallel record. Use `revise`.
+- Look for the old rule in `CLAUDE.md`, `AGENTS.md` and other rule files. If one still states it, tell the user the file and line, and offer to change it. Clients load those files in every session.
 - Use `annotate` only for a title, tags or provenance. It does not change the content.
 - `forget` deletes. It is not how you change a decision.
 
@@ -135,7 +136,7 @@ These are CLI commands, not MCP tools. Run them in the repository when the user 
 
 | Command | What it does |
 |---|---|
-| `uvx agent-memory-bridge scan` | Lists rules in `CLAUDE.md`, `AGENTS.md`, Cursor rules and similar files that no longer match the repository: missing paths, scripts or make targets, the wrong package manager, or two files that disagree. |
+| `uvx agent-memory-bridge scan` | Lists rules in `CLAUDE.md`, `AGENTS.md`, Cursor rules and similar files that no longer match the repository: missing paths, scripts or make targets, the wrong package manager, two files that disagree, or a decision that was replaced. |
 | `uvx agent-memory-bridge decisions import` | Turns rules from those files and ADRs into decisions. It previews first and saves only what the user picks. |
 | `uvx agent-memory-bridge decisions export` | Writes the current decisions to `.amb/decisions.md` to commit. |
 | `uvx agent-memory-bridge decisions check --base origin/main` | Reports changed files that a decision forbids or applies to. The GitHub Action runs the same check on pull requests. |

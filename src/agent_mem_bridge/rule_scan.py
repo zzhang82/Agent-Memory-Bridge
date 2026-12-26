@@ -8,9 +8,11 @@
 - package-manager commands that do not match the lockfile next to them,
 - ``npm run``/``make`` targets that are not defined,
 - the same rule worded differently in two files, which usually means one copy
-  was updated and the other was not.
+  was updated and the other was not,
+- rules that state a decision which was replaced, when this machine has the
+  project's AMB store.
 
-It reads files only. It needs no AMB store, no account and no network.
+It changes nothing. It needs no AMB store, no account and no network.
 """
 
 from __future__ import annotations
@@ -20,12 +22,16 @@ import difflib
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+from .replaced_rules import NEGATION_RE as _NEGATION_RE
+from .replaced_rules import Replaced, load_replaced, old_rules
 
 RULE_FILE_NAMES = frozenset(
     {"CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules", "copilot-instructions.md"}
@@ -80,7 +86,6 @@ _CODE_SPAN_RE = re.compile(r"`([^`]+)`")
 _EXTENSION_RE = re.compile(
     r"\.(md|mdc|py|ts|tsx|js|jsx|mjs|cjs|json|ya?ml|toml|sh|go|rs|java|kt|rb|sql|txt|lock|cfg|ini|css|scss|html)$"
 )
-_NEGATION_RE = re.compile(r"\b(not|never|don't|do not|avoid|instead of|no longer|deprecated|forbidden)\b", re.I)
 _JS_COMMAND_RE = re.compile(r"(?<![\w./-])(npm|yarn|pnpm|bun)\s+([a-z][\w:.-]*)((?:\s+[^\s`|;&]+)*)")
 _PY_COMMAND_RE = re.compile(r"(?<![\w./-])(poetry|uv|pipenv)\s+(run|sync|add|install|lock|shell|pip)\b")
 _MAKE_RE = re.compile(r"(?<![\w./-])make\s+([A-Za-z][\w.-]*)")
@@ -99,6 +104,7 @@ class Finding:
     other_file: str = ""
     other_line: int = 0
     other_text: str = ""
+    current_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,7 +157,9 @@ def repository_paths(root: Path) -> set[str]:
     return paths
 
 
-def scan_repository(root: Path) -> dict[str, Any]:
+def scan_repository(root: Path, replaced: Mapping[tuple[str, ...], Replaced] | None = None) -> dict[str, Any]:
+    """``replaced`` holds the decisions that no longer hold; without it only the files are compared."""
+
     root = root.resolve()
     rule_files = find_rule_files(root)
     paths = repository_paths(root)
@@ -160,6 +168,18 @@ def scan_repository(root: Path) -> dict[str, Any]:
     for rule_file in rule_files:
         relative = rule_file.relative_to(root).as_posix()
         lines = _read_rule_lines(rule_file)
+        if replaced:
+            findings.extend(
+                Finding(
+                    kind="replaced_decision",
+                    file=relative,
+                    line=rule.line,
+                    detail=f"The current decision is: {rule.replaced.current}",
+                    text=rule.text,
+                    current_id=rule.replaced.current_id,
+                )
+                for rule in old_rules(rule_file.read_text(encoding="utf-8", errors="replace"), replaced)
+            )
         findings.extend(_missing_paths(root, rule_file, relative, lines, paths))
         findings.extend(_package_manager_mismatches(root, rule_file, relative, lines))
         findings.extend(_missing_targets(root, rule_file, relative, lines))
@@ -583,6 +603,7 @@ def _git_files(root: Path) -> list[str] | None:
 
 
 SECTION_TITLES = {
+    "replaced_decision": "States a decision that was replaced",
     "missing_path": "Points to a file or folder that does not exist",
     "package_manager_mismatch": "Names a package manager the project does not use",
     "missing_script": "Runs a script that is not defined",
@@ -606,12 +627,16 @@ def render_scan(report: dict[str, Any]) -> str:
         lines += ["", f"{title} ({len(group)})"]
         for finding in group:
             lines.append(f"  {finding['file']}:{finding['line']}  {finding['detail']}")
+            if kind == "replaced_decision":
+                lines.append(f"      the file says: {finding['text']}")
             if finding["suggestion"]:
                 lines.append(f"      closest match: {finding['suggestion']}")
             if finding["other_file"]:
                 lines.append(f"      {finding['file']}:{finding['line']}  {finding['text']}")
                 lines.append(f"      {finding['other_file']}:{finding['other_line']}  {finding['other_text']}")
-    if findings:
+    if findings and all(finding["kind"] == "replaced_decision" for finding in findings):
+        lines += ["", "Change the file. The current decisions are already saved."]
+    elif findings:
         lines += [
             "",
             "Fix the file, or record the current rule once with `agent-memory-bridge decisions import`",
@@ -625,7 +650,12 @@ def run_scan(args: argparse.Namespace) -> int:
     if not root.is_dir():
         print(f"scan: {root} is not a directory", file=sys.stderr)
         return 2
-    report = scan_repository(root)
+    try:
+        replaced = load_replaced(root.resolve())
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        print(f"scan: the memory store was not read ({exc}), so only the files are compared", file=sys.stderr)
+        replaced = {}
+    report = scan_repository(root, replaced)
     if args.json:
         print(json.dumps(report, indent=2))
     else:

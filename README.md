@@ -35,7 +35,7 @@ For Cursor, Codex and other clients, see the [Quickstart](#quickstart).
 
 ## Find the rules that already went stale
 
-`scan` reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot rules. It checks them against the repository and lists what no longer matches. It only reads files, and it needs no setup and no network.
+`scan` reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, Cursor rules and Copilot rules. It checks them against the repository and lists what no longer matches. It only reads files, and it needs no setup and no network. Once you use AMB, it also lists lines that still state a decision you replaced, and the agent hears about them when a session starts.
 
 ```bash
 uvx agent-memory-bridge scan

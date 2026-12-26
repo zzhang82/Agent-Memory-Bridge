@@ -265,12 +265,12 @@ def test_escalation_without_an_alternate_goes_to_a_person(store: MemoryStore) ->
     assert (stale["escalation"], stale["postponed"], stale["next_step"]) == (None, 1, "reminder")
 
 
-def test_the_session_start_says_it_only_when_something_is_stale(store: MemoryStore) -> None:
+def test_the_session_start_says_it_only_when_something_is_stale(store: MemoryStore, tmp_path: Path) -> None:
     from agent_mem_bridge.triggers import _session_start_text
 
     assert startup_notice(NS, db_path=store.db_path) is None
     item = opened(store, expected_by="2026-01-01")
-    said = _session_start_text(NS, store.db_path.parent)
+    said = _session_start_text(NS, store.db_path.parent, str(tmp_path))
     assert "[amb-items] 1 open items" in said and "OI-001 Fix the login test (bob)" in said
     changed(store, item, "amb-items", escalation="person")
     assert "Ask the user" in str(startup_notice(NS, db_path=store.db_path))
