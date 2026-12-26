@@ -9,6 +9,8 @@ from .managed_records import managed_type, prepare_revision, refuse_replacing_ma
 from .provenance import PROVENANCE_FIELDS, normalize_provenance_mapping
 from .record_projection import sync_record_projection
 from .repository import (
+    CONSOLIDATE_APP,
+    CONSOLIDATE_UNDO_APP,
     HIDDEN_REVIEW_LANE_TAGS,
     MEMORY_ROW_SELECT,
     MemoryRow,
@@ -87,6 +89,32 @@ def annotate_entry(
     return result
 
 
+def notes_on(conn: sqlite3.Connection, memory_id: str) -> list[dict[str, Any]]:
+    """What was written down about a record, the oldest first. Only consolidation and its undo have a ``run``."""
+
+    rows = conn.execute(
+        "SELECT added_tags_json, provenance_json FROM memory_annotations WHERE memory_id = ? ORDER BY annotation_id",
+        (memory_id,),
+    )
+    notes = [{"added": json.loads(row["added_tags_json"]), **json.loads(row["provenance_json"])} for row in rows]
+    for note in notes:
+        ours = note.get("source_app") in {CONSOLIDATE_APP, CONSOLIDATE_UNDO_APP}
+        note["run"] = str(note.get("correlation_id")) if ours else None
+    return notes
+
+
+def handed_over_tags(conn: sqlite3.Connection, memory_id: str) -> dict[str, str]:
+    """The tags that a record has only because consolidation put them there, with the signature of the run."""
+
+    handed: dict[str, str] = {}
+    for note in notes_on(conn, memory_id):
+        for tag in (*note["added"], *note.get("removed_tags", ())):
+            handed.pop(tag, None)
+        if note["run"]:
+            handed.update(dict.fromkeys(note["added"], note["run"]))
+    return handed
+
+
 def annotate_in_transaction(
     conn: sqlite3.Connection,
     memory_id: str,
@@ -108,10 +136,13 @@ def annotate_in_transaction(
 
     provenance = provenance or {}
     added_tags = [tag for tag in tags if tag not in source.tags]
+    # Someone asks for a tag that consolidation handed over. From now on it is theirs, and an undo leaves it.
+    handed = handed_over_tags(conn, memory_id) if len(added_tags) < len(tags) else {}
+    claimed_tags = [tag for tag in tags if tag in source.tags and tag in handed]
     title_after = title if title is not None else source.title
     updated_tags = merge_tags([*source.tags, *added_tags], title=title_after, content=source.content)
     title_changed = title_after != source.title
-    if not (title_changed or updated_tags != source.tags or provenance):
+    if not (title_changed or updated_tags != source.tags or provenance or claimed_tags):
         return {"id": memory_id, "changed": False, "item": source.as_dict()}
 
     write_tags(conn, source, updated_tags)
@@ -133,7 +164,7 @@ def annotate_in_transaction(
             memory_id,
             source.title,
             title_after,
-            json.dumps(added_tags, ensure_ascii=True),
+            json.dumps([*added_tags, *claimed_tags], ensure_ascii=True),
             json.dumps(provenance, ensure_ascii=True, sort_keys=True),
             actor.strip() if actor and actor.strip() else None,
             created_at,

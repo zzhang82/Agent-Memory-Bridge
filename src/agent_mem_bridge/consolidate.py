@@ -42,7 +42,15 @@ from .repository import (
     insert_in_transaction,
     merge_tags,
 )
-from .revisions import RESERVED_POLICY_TAG_PREFIXES, annotate_in_transaction, write_tags
+from .repository import CONSOLIDATE_APP as SOURCE_APP
+from .repository import CONSOLIDATE_UNDO_APP as UNDO_SOURCE_APP
+from .revisions import (
+    RESERVED_POLICY_TAG_PREFIXES,
+    annotate_in_transaction,
+    handed_over_tags,
+    notes_on,
+    write_tags,
+)
 from .service_lock import ServiceFileLock, ServiceLockConflict
 from .skills import DEFAULT_NAMESPACE, default_catalogs, render_verify, verify
 from .state_io import load_json_state, open_database_read_only, write_json_state_atomic
@@ -65,8 +73,6 @@ from .upkeep import (
 REPORT_SCHEMA = "memory.consolidate.v1"
 UNDO_SCHEMA = "memory.consolidate_undo.v1"
 ACTOR = "amb-consolidate"
-SOURCE_APP = "agent-memory-bridge-consolidate"
-UNDO_SOURCE_APP = "agent-memory-bridge-consolidate-undo"
 
 # The user's own words. A model may comment on these and may not merge, archive or silence them.
 PROTECTED_TYPES = frozenset({"decision", "constraint", "postmortem"})
@@ -212,39 +218,16 @@ def _changed_anything(store: MemoryStore, run_id: str) -> bool:
 
 
 def _run_links(conn: sqlite3.Connection, run_id: str) -> dict[str, str]:
-    """What the run archived and is still in the store: copy id to kept id."""
+    """What the run archived: copy id to kept id. A copy may have been forgotten since."""
 
     signed = f"{ARCHIVE_REASON}{run_id} "
     return {
         str(row["predecessor_id"]): str(row["successor_id"])
         for row in conn.execute(
-            "SELECT predecessor_id, successor_id FROM memory_revisions WHERE substr(reason, 1, ?) = ?"
-            " AND predecessor_id IN (SELECT id FROM memories)",
+            "SELECT predecessor_id, successor_id FROM memory_revisions WHERE substr(reason, 1, ?) = ?",
             (len(signed), signed),
         )
     }
-
-
-def _notes(conn: sqlite3.Connection, memory_id: str) -> list[dict[str, Any]]:
-    """What consolidation and its undo wrote down about a record, the oldest first."""
-
-    rows = conn.execute(
-        "SELECT added_tags_json, provenance_json FROM memory_annotations WHERE memory_id = ?"
-        " AND json_extract(provenance_json, '$.source_app') IN (?, ?) ORDER BY annotation_id",
-        (memory_id, SOURCE_APP, UNDO_SOURCE_APP),
-    )
-    return [{"added": json.loads(row["added_tags_json"]), **json.loads(row["provenance_json"])} for row in rows]
-
-
-def _given_tags(conn: sqlite3.Connection, memory_id: str) -> dict[str, str]:
-    """The tags that consolidation put on a record and has not taken off, with the signature of the run."""
-
-    given: dict[str, str] = {}
-    for note in _notes(conn, memory_id):
-        given.update(dict.fromkeys(note["added"], str(note["correlation_id"])))
-        for tag in note.get("removed_tags", ()):
-            given.pop(tag, None)
-    return given
 
 
 def _run_tags(conn: sqlite3.Connection, run_id: str) -> dict[str, list[str]]:
@@ -258,7 +241,7 @@ def _run_tags(conn: sqlite3.Connection, run_id: str) -> dict[str, list[str]]:
         (signed["correlation_id"], signed["source_app"]),
     ).fetchall()
     found = {
-        memory_id: [tag for tag, run in _given_tags(conn, memory_id).items() if run == signed["correlation_id"]]
+        memory_id: [tag for tag, run in handed_over_tags(conn, memory_id).items() if run == signed["correlation_id"]]
         for memory_id in (str(row["memory_id"]) for row in rows)
     }
     return {memory_id: tags for memory_id, tags in found.items() if tags}
@@ -405,8 +388,8 @@ def _write_merge(store: MemoryStore, conn: sqlite3.Connection, run_id: str, verd
 def undo(db_path: Path, run_id: str) -> dict[str, Any]:
     """Reverse what one run did, except where the kept record has been replaced since.
 
-    Runs can be undone in any order. A label that the kept record took over comes off with the last archived copy
-    that has it, whichever run put it there. A label that was there before consolidation never comes off.
+    Runs can be undone in any order, also when a record was forgotten in between. A label that the kept record took
+    over comes off once no archived copy has it, whichever run put it there. One that it had before never comes off.
     """
 
     open_database_read_only(db_path).close()
@@ -419,23 +402,26 @@ def undo(db_path: Path, run_id: str) -> dict[str, Any]:
             links = _run_links(conn, run_id)
             merges = _run_merges(conn, run_id)
             tagged = _run_tags(conn, run_id)
-            for copy_id, keeper_id in links.items():
-                final = keeper_id
-                while above := _archived_under(conn, final):
-                    final = above
-                if read_current(conn, final) is None:
-                    skipped.append({"id": copy_id, "kept": final, "reason": "the kept record was replaced or deleted"})
-                else:
-                    restored.append(copy_id)
             # The tags that may have to come off, by record.
             loose = {memory_id: set(tags) for memory_id, tags in tagged.items()}
+            for copy_id, keeper_id in links.items():
+                final = keeper_id
+                loose.setdefault(final, set()).update(_labels_given(conn, final))
+                while above := _archived_under(conn, final):
+                    final = above
+                    loose.setdefault(final, set()).update(_labels_given(conn, final))
+                if fetch_row_by_id(conn, copy_id) is None:
+                    continue
+                if fetch_row_by_id(conn, final) is not None and read_current(conn, final) is None:
+                    skipped.append({"id": copy_id, "kept": final, "reason": "the kept record was replaced"})
+                else:
+                    restored.append(copy_id)
             for copy_id in restored:
                 conn.execute(
                     "DELETE FROM memory_revisions WHERE predecessor_id = ? AND successor_id = ?",
                     (copy_id, links[copy_id]),
                 )
                 _sign_undo(store, conn, run_id, copy_id, restored=True)
-                loose.setdefault(links[copy_id], set()).update(_labels_of(conn, copy_id))
             removed = _remove_merges(store, conn, run_id, [*merges, *(links[copy_id] for copy_id in restored)], loose)
             untagged = _take_off(store, conn, run_id, loose)
             conn.commit()
@@ -445,7 +431,7 @@ def undo(db_path: Path, run_id: str) -> dict[str, Any]:
     return {
         "schema": UNDO_SCHEMA,
         "run_id": run_id,
-        "found": bool(links or tagged or merges),
+        "found": bool(restored or skipped or tagged or merges or untagged),
         "restored": restored,
         "skipped": skipped,
         "removed_merges": removed,
@@ -459,6 +445,12 @@ def _archived_under(conn: sqlite3.Connection, memory_id: str) -> str | None:
         (memory_id, f"{ARCHIVE_REASON}%"),
     ).fetchone()
     return str(row["successor_id"]) if row is not None else None
+
+
+def _labels_given(conn: sqlite3.Connection, memory_id: str) -> set[str]:
+    """The labels that consolidation handed to a record from its copies."""
+
+    return {tag for tag in handed_over_tags(conn, memory_id) if not tag.startswith(DISTINCT_TAG)}
 
 
 def _labels_of(conn: sqlite3.Connection, memory_id: str) -> list[str]:
@@ -483,12 +475,13 @@ def _remove_merges(
             _sign_undo(store, conn, run_id, memory_id)
         elif not _is_undone(conn, memory_id, str(row["correlation_id"])):
             continue
-        if conn.execute("SELECT 1 FROM memory_revisions WHERE successor_id = ? LIMIT 1", (memory_id,)).fetchone():
+        if conn.execute(
+            "SELECT 1 FROM memory_revisions JOIN memories ON id = predecessor_id WHERE successor_id = ? LIMIT 1",
+            (memory_id,),
+        ).fetchone():
             continue
         if above is not None:
-            loose.setdefault(above, set()).update(_labels_of(conn, memory_id))
-            # What this text was merged into no longer stands for it, so that can go as well once its run is undone.
-            conn.execute("DELETE FROM memory_revisions WHERE predecessor_id = ?", (memory_id,))
+            loose.setdefault(above, set()).update(_labels_given(conn, above))
         delete_entry_in_transaction(conn, root_id=memory_id, deleted_at=store._utc_now(), root_cause="consolidate_undo")
         removed.append(memory_id)
     return removed
@@ -496,8 +489,8 @@ def _remove_merges(
 
 def _is_undone(conn: sqlite3.Connection, memory_id: str, correlation_id: str) -> bool:
     return any(
-        note["source_app"] == UNDO_SOURCE_APP and note["correlation_id"] == correlation_id
-        for note in _notes(conn, memory_id)
+        note.get("source_app") == UNDO_SOURCE_APP and note["run"] == correlation_id
+        for note in notes_on(conn, memory_id)
     )
 
 
@@ -522,7 +515,7 @@ def _take_off(
             for tag in _labels_of(conn, str(copy["predecessor_id"]))
         }
         memory = MemoryRow.from_sqlite(row)
-        off = (tags & _given_tags(conn, memory_id).keys()) - needed
+        off = (tags & handed_over_tags(conn, memory_id).keys()) - needed
         gone = [tag for tag in memory.tags if tag in off]
         if not gone:
             continue
