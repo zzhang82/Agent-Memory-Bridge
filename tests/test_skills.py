@@ -216,7 +216,8 @@ def test_a_single_markdown_file_is_a_lesson(store: MemoryStore, tmp_path: Path) 
 
 def link(at: Path, to: str) -> None:
     try:
-        at.symlink_to(to, target_is_directory=True)
+        # A Path, because Windows cannot follow a link whose target is written with "/".
+        at.symlink_to(Path(to), target_is_directory=True)
     except OSError:
         pytest.skip("this account cannot make links")
 
