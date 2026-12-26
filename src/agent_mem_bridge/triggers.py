@@ -473,6 +473,11 @@ def _target_path(tool_input: Mapping[str, Any]) -> str:
     return str(next((tool_input[name] for name in names if tool_input.get(name)), ""))
 
 
+def _project_root(cwd: str) -> Path:
+    folder = Path(cwd).resolve()
+    return next((parent for parent in (folder, *folder.parents) if (parent / ".git").exists()), folder)
+
+
 def _changed_paths(tool_name: str, tool_input: Mapping[str, Any], cwd: str) -> list[str]:
     """The files a write tool is about to change, as the repository names them. A shell command names none."""
 
@@ -480,8 +485,7 @@ def _changed_paths(tool_name: str, tool_input: Mapping[str, Any], cwd: str) -> l
         return []
     patch = "\n".join(value for value in tool_input.values() if isinstance(value, str))
     targets = [_target_path(tool_input), *_PATCH_FILE_RE.findall(patch)]
-    folder = Path(cwd).resolve()
-    root = next((parent for parent in (folder, *folder.parents) if (parent / ".git").exists()), folder)
+    folder, root = Path(cwd).resolve(), _project_root(cwd)
     paths = [(folder / target).resolve() for target in targets if target]
     return [path.relative_to(root).as_posix() for path in paths if path.is_relative_to(root)]
 
@@ -530,14 +534,15 @@ def _startup_rules_text(namespace: str) -> str:
     )
 
 
-def _session_start_text(namespace: str, bridge_home: Path) -> str:
-    from . import consolidate, open_items
+def _session_start_text(namespace: str, bridge_home: Path, cwd: str) -> str:
+    from . import consolidate, open_items, replaced_rules
 
     if resolve_remote_authority_url():
         return _startup_rules_text(namespace)  # The store is on the server. What is on this machine may be old.
     db_path = resolve_bridge_db_path()
     notices: list[str | None] = [_startup_rules_text(namespace)]
     try:
+        notices.append(replaced_rules.startup_notice(_project_root(cwd), namespace, db_path=db_path))
         notices.append(consolidate.startup_notice(namespace, bridge_home=bridge_home, db_path=db_path))
         notices.append(open_items.startup_notice(namespace, db_path=db_path))
     except (OSError, ValueError, sqlite3.Error):
@@ -668,7 +673,9 @@ def _handle_claude_or_codex(
     namespace: str,
 ) -> dict[str, Any]:
     if event == "SessionStart":
-        return _claude_context(event, _session_start_text(namespace, bridge_home))
+        return _claude_context(
+            event, _session_start_text(namespace, bridge_home, str(payload.get("cwd") or os.getcwd()))
+        )
 
     if event == "UserPromptSubmit":
         prompt = str(payload.get("prompt") or "")
@@ -730,7 +737,9 @@ def _handle_cursor(
     namespace: str,
 ) -> dict[str, Any]:
     if event == "sessionStart":
-        return {"additional_context": _session_start_text(namespace, bridge_home)}
+        return {
+            "additional_context": _session_start_text(namespace, bridge_home, str(payload.get("cwd") or os.getcwd()))
+        }
 
     if event == "beforeSubmitPrompt":
         _update_session_state(bridge_home, "cursor", session_id, _mark_prompt(str(payload.get("prompt") or "")))
@@ -787,7 +796,9 @@ def _handle_vscode(
     namespace: str,
 ) -> dict[str, Any]:
     if event == "sessionStart":
-        return {"additionalContext": _session_start_text(namespace, bridge_home)}
+        return {
+            "additionalContext": _session_start_text(namespace, bridge_home, str(payload.get("cwd") or os.getcwd()))
+        }
 
     if event == "userPromptSubmitted":
         _update_session_state(bridge_home, "vscode", session_id, _mark_prompt(str(payload.get("prompt") or "")))

@@ -142,6 +142,7 @@ jobs:
           src/agent_mem_bridge/skill_rules.py
           src/agent_mem_bridge/skill_use_rules.py
           src/agent_mem_bridge/skills.py
+          src/agent_mem_bridge/replaced_rules.py
 
       - name: Core branch coverage
         run: >

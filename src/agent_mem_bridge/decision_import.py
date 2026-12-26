@@ -3,7 +3,8 @@
 ``agent-memory-bridge decisions import`` reads CLAUDE.md, AGENTS.md and ADR files,
 shows each rule it found with its source line, and saves only what the user
 confirms. Re-running it is safe: a decision that is already stored is reported
-as a duplicate, not stored twice.
+as a duplicate, not stored twice, and a rule that was replaced since is named but
+not offered again.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sqlite3
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -19,6 +21,7 @@ from pathlib import Path
 from .namespaces import canonical_namespace
 from .paths import resolve_repository_snapshot_root
 from .project_resolution import default_project_namespace
+from .replaced_rules import load_replaced, lookup
 from .storage import MemoryStore
 from .structured_record import build_structured_content
 from .triggers import MANAGED_BLOCK_END, MANAGED_BLOCK_START
@@ -268,6 +271,13 @@ def run_import(args: argparse.Namespace) -> int:
         else default_project_namespace(root, snapshot_root=resolve_repository_snapshot_root())
     )
 
+    try:
+        replaced = load_replaced(root, namespace)
+    except (OSError, ValueError, sqlite3.Error):
+        replaced = {}  # The preview needs only the files.
+    old = [(decision, hit) for decision in decisions if (hit := lookup(decision.claim, replaced))]
+    decisions = [decision for decision in decisions if not lookup(decision.claim, replaced)]
+
     selected: list[int] = []
     if args.only:
         try:
@@ -309,6 +319,10 @@ def run_import(args: argparse.Namespace) -> int:
             {"number": number, "claim": d.claim, "reason": d.reason, "source": d.source}
             for number, d in enumerate(decisions, start=1)
         ],
+        "replaced": [
+            {"claim": d.claim, "source": d.source, "current": hit.current, "current_id": hit.current_id}
+            for d, hit in old
+        ],
         "saved": [item for item in results if not item["duplicate_of"]],
         "already_saved": [item for item in results if item["duplicate_of"]],
     }
@@ -324,6 +338,11 @@ def render_import_markdown(report: dict) -> str:
             "No CLAUDE.md, AGENTS.md or ADR folder (docs/adr, docs/decisions) found here.\n"
             "Run this from your project root, or name the files: agent-memory-bridge decisions import NOTES.md"
         )
+    old = [f"- {d['source']} says: {d['claim']}\n  now: {d['current']}" for d in report["replaced"]]
+    if old:
+        old = ["", "Replaced since, so not offered. Change the file:", *old]
+    if not decisions and old:
+        return "\n".join([f"Read {', '.join(report['files'])} and found no new rules.", *old])
     if not decisions:
         return f"Read {', '.join(report['files'])} but found no rules to import."
 
@@ -332,7 +351,7 @@ def render_import_markdown(report: dict) -> str:
         line = f"Saved {len(saved)} decision{'s' if len(saved) != 1 else ''} to {namespace}."
         if already:
             line += f" {len(already)} {'was' if len(already) == 1 else 'were'} already there."
-        return line + f"\nAsk your agent to `recall` in {namespace} to use them."
+        return "\n".join([line, f"Ask your agent to `recall` in {namespace} to use them.", *old])
 
     lines = [
         f"Found {len(decisions)} rule{'s' if len(decisions) != 1 else ''} in {', '.join(report['files'])}. "
@@ -345,6 +364,7 @@ def render_import_markdown(report: dict) -> str:
             "",
             f"Save the ones that are real decisions to {namespace}:",
             f"  {report['rerun']} --only 1,3,5-7   (or --yes to save all)",
+            *old,
         ]
     )
     return "\n".join(lines)

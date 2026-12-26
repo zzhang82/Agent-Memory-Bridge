@@ -20,6 +20,8 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - **Changed:** when an agent is about to change a file that a postmortem `applies_to`, the reminder names that postmortem once a session (#163).
 - **Changed:** a record with `record_type: postmortem` gets a number, needs a `claim`, and can be closed only with a `cause` and a `prevention` (#163).
 - Adds a skill register with the new `skills` command: `register` keeps the current version and digest of a skill, `verify` finds skill folders with another one, also behind linked folders (#174), and changes nothing, `undo` goes back a version, and agents record which version they applied (#164). Those records do not crowd decisions out of the memory index (#175).
+- `scan` lists lines in rule files that still state a replaced decision, and what holds now. `decisions import` no longer offers such a rule as a new one.
+- **Changed:** when `CLAUDE.md` or another rule file at the top of the project states a replaced decision, the session-start reminder adds one line that names it.
 - The new session-start and file reminders read the store on the same machine, so a client of a remote authority does not get them (#176).
 - The new records are ordinary memories. The schema stays v12 and the default tools stay 13, so clients that are still on 0.44.1 can use the same store.
 

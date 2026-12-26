@@ -35,7 +35,7 @@ Cursor、Codex 等其他客户端见[快速上手](#快速上手)。
 
 ## 查出已经过时的规则
 
-`scan` 读取 `CLAUDE.md`、`AGENTS.md`、`GEMINI.md`、Cursor 规则和 Copilot 规则，对照仓库本身，列出对不上的地方。它只读文件，不用任何设置，也不联网。
+`scan` 读取 `CLAUDE.md`、`AGENTS.md`、`GEMINI.md`、Cursor 规则和 Copilot 规则，对照仓库本身，列出对不上的地方。它只读文件，不用任何设置，也不联网。用上 AMB 以后，它还会列出仍写着已被替换的决策的行；会话开始时，agent 也会收到提醒。
 
 ```bash
 uvx agent-memory-bridge scan
