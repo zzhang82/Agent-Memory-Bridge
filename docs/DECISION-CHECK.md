@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.44.1
+      - uses: zzhang82/Agent-Memory-Bridge@v0.45.0
         with:
           fail-on-conflict: "false"
 ```

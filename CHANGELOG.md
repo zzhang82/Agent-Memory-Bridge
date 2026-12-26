@@ -8,7 +8,7 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
-## Unreleased
+## v0.45.0 — Memory Upkeep, Open Items and Postmortems
 
 - Adds `consolidate`: a report of copies, expired records, records that may disagree, and a trust score with its reasons for each record. `--apply` archives copies without deleting them, `--undo <run-id>` reverses a run, also one that stopped partway, and runs can be undone in any order (#172). `--layer 3` asks a model you configure (#162). Records that differ only in case, punctuation or the form of a character are listed and stay, because they can name two files (#171, #181).
 - Adds `memory trail`: how a record got to what it says now, or every change in a project (#162).
@@ -23,9 +23,9 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - `scan` lists lines in rule files that still state a replaced decision, and what holds now. `decisions import` no longer offers such a rule as a new one.
 - **Changed:** when `CLAUDE.md` or another rule file at the top of the project states a replaced decision, the session-start reminder adds one line that names it.
 - The new session-start and file reminders read the store on the same machine, so a client of a remote authority does not get them (#176).
-- The new records are ordinary memories. The schema stays v12 and the default tools stay 13, so clients that are still on 0.44.1 can use the same store.
+- The new records are ordinary memories. The schema stays v12, and the 13 default tools and the tool-schema digest are unchanged, so clients that are still on 0.44.1 can use the same store.
 
-See [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md), [Postmortems](docs/POSTMORTEMS.md) and [Skill register](docs/SKILL-REGISTER.md).
+See [v0.45.0 announcement](docs/v0.45.0-announcement.md), [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md), [Postmortems](docs/POSTMORTEMS.md) and [Skill register](docs/SKILL-REGISTER.md).
 
 ## v0.44.1 — First-Run Fixes and Worktrees
 
@@ -44,7 +44,7 @@ See [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md), [P
 - The OpenCode plugin starts the hook only for file writes, shell commands and AMB reads, so other tools run without that delay.
 - Leaves schema v12, 13 public MCP tools by default and the tool-schema digest unchanged.
 
-See [v0.44.1 announcement](docs/v0.44.1-announcement.md).
+See the v0.44.1 GitHub Release.
 
 ## v0.44.0 — Bundled Skills and One Default Namespace
 
@@ -333,7 +333,8 @@ See [Production Status](docs/PRODUCTION-STATUS.md) for current-source facts.
 | v0.32.1 source/release line | **PyPI Distribution** | The release line adds a PyPI install path and release-triggered Trusted Publishing without changing runtime behavior, schema, public MCP surface, or authority boundaries. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.32.2 source/release line | **Governed Project Memory** | Repositions AMB around governed project memory, synchronizes the new hero and bilingual README story, and makes install-versus-client-registration boundaries explicit without changing runtime behavior or authority. | [Production Status](docs/PRODUCTION-STATUS.md), [Integrations](docs/INTEGRATIONS.md) |
 | v0.33.0 source/release line | **Operationalization** | Fresh-session first-win evidence, MCP 2.x floor/latest gates, cross-platform liveness semantics, public/internal error separation, and single-authority multi-machine guidance strengthen release and operational confidence without expanding durable authority. | [MCP compatibility](docs/MCP-2026-COMPATIBILITY.md) |
-| v0.44.1 source/release line | **First-Run Fixes and Worktrees** | A worktree shares its main checkout's namespace (#158); OpenCode reminders reach the agent (#159); `memory` commands read the namespace agents store in, `triggers test` fails when nothing is installed, `memory forget --dry-run`, and a comparison with Trail-Code and Claude Code's own memory (#160). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.44.1 announcement](docs/v0.44.1-announcement.md) |
+| v0.45.0 source/release line | **Memory Upkeep, Open Items and Postmortems** | `consolidate` and `memory trail` (#162), postmortems (#163), a skill register (#164) and open items (#165), with a daily report; `scan`, `decisions import` and the session-start reminder name rule files that still state a replaced decision (#179). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.45.0 announcement](docs/v0.45.0-announcement.md) |
+| v0.44.1 source/release line | **First-Run Fixes and Worktrees** | A worktree shares its main checkout's namespace (#158); OpenCode reminders reach the agent (#159); `memory` commands read the namespace agents store in, `triggers test` fails when nothing is installed, `memory forget --dry-run`, and a comparison with Trail-Code and Claude Code's own memory (#160). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.44.0 source/release line | **Bundled Skills and One Default Namespace** | The `amb` and `amb-connect` skills ship with the plugin, with server instructions and an update tip (#155); reminders, skills and `decisions` commands share one default namespace, and `browse` leaves out replaced records (#156). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.43.0 source/release line | **Rules Scan, Better Recall, and Public Benchmarks** | `agent-memory-bridge scan` checks agent rules files against the repo (#148); sentence-query ranking and Porter stemming raise LoCoMo evidence hit@10 from 53.4% to 71.2% (#146, #149); decision-recall benchmark and the Mem0 side-by-side guide (#151); MCP SDK 2.4 digest compatibility (#147). Schema v12 and 13 default tools stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.42.0 source/release line | **Store Without Asking, Smaller Tool Surface** | Trigger hooks store stated decisions at once and ask only on a conflict, and the plugin's Stop hook is removed (#137); run-ledger tools are opt-in, 13 tools by default (#139); removal of migration tooling, old announcements, write-side capture and unused files (#136, #138, #140). Schema v12 stays unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |

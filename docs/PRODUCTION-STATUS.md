@@ -6,7 +6,7 @@ This page is the canonical reference for **checked-in current-source facts**: im
 
 | Field | Current fact |
 |---|---|
-| Package/source version | `0.44.1` |
+| Package/source version | `0.45.0` |
 | Durable schema | v12 |
 | Public MCP surface | 13 public MCP tools by default; 17 with the opt-in run ledger (`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) |
 | Public tool-schema digest | `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`) |
@@ -20,7 +20,9 @@ Default local home is `~/.local/share/agent-memory-bridge`. Current source does 
 
 ## Distribution Status
 
-The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.44.1` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.45.0` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+
+The `0.45.0` source line adds `consolidate`, a report of copies, disagreements and trust that archives copies only when asked, and `memory trail` (#162); numbered postmortems with a Markdown import and export (#163); a skill register (#164); and open items that close only with evidence and a check by someone else (#165). A running server writes the consolidation report once a day. `scan`, `decisions import` and the session-start reminder name rule files that still state a replaced decision (#179). Schema remains v12, the public MCP surface remains 13 tools by default, and the tool-schema digest is unchanged. Existing data is not migrated or deleted.
 
 The `0.44.1` source line gives a Git worktree the namespace of its main checkout (#158); makes the OpenCode reminders reach the agent and count thrown tool errors (#159); reads the same default namespace in the `memory` commands, `compile-index`, `audit-logs` and `first-run` as the reminders do, fails `triggers test` when nothing is installed, adds `memory forget --dry-run`, names the successor of a replaced record over `--url`, and compares AMB with Trail-Code and Claude Code's own memory (#160). Schema remains v12, the public MCP surface remains 13 tools by default, and the tool-schema digest is unchanged. Existing data is not migrated or deleted.
 

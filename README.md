@@ -223,7 +223,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.44.1
+      - uses: zzhang82/Agent-Memory-Bridge@v0.45.0
 ```
 
 Before you push, run `agent-memory-bridge decisions check --base origin/main` to print the same report. For matching rules and options, see [Decision check](docs/DECISION-CHECK.md).
@@ -260,13 +260,13 @@ The [glossary](docs/GLOSSARY.md) maps these names to the code and MCP terms, suc
 
 AMB requires **Python 3.11+** and Git.
 
-Current package/source version: `0.44.1`.
+Current package/source version: `0.45.0`.
 
 Without uv, install into a virtual environment and point your client at it:
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.44.1
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.0
 .amb-venv/bin/python -m agent_mem_bridge project init . --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
 ```
@@ -368,7 +368,7 @@ The protocol cache contract is `300000/public` for discovery and `0/private` for
 
 ## Current status
 
-Version `0.44.1`, database schema v12. AMB has no automatic learning: it stores only what you or your agent tell it to store. For current evidence and known limits, see [Production Status](docs/PRODUCTION-STATUS.md). Published builds are on [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases).
+Version `0.45.0`, database schema v12. AMB has no automatic learning: it stores only what you or your agent tell it to store. For current evidence and known limits, see [Production Status](docs/PRODUCTION-STATUS.md). Published builds are on [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases).
 
 | Read | For |
 |---|---|
