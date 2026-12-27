@@ -38,7 +38,7 @@ Text below the fields is kept as it is. A `revise` that sends only fields change
 
 ## When it comes back
 
-- **Before a file changes.** When an agent is about to change a file that matches `applies_to`, the [reminder](INTEGRATIONS.md) names the postmortem with its cause and prevention, once a session. Cursor and OpenCode show it right after the first change. A file changed by a shell command is not seen. A client of a [remote authority](REMOTE-DEPLOYMENT.md) does not get this reminder, because it reads the store on the same machine.
+- **Before a file changes.** When an agent is about to change a file that matches `applies_to`, the [reminder](INTEGRATIONS.md) names the postmortem with its cause and prevention, once a session. Cursor and OpenCode show it right after the first change. Codex and Cline do not show it, because AMB has no hook there that runs when a file changes. A file changed by a shell command is not seen. A client of a [remote authority](REMOTE-DEPLOYMENT.md) does not get this reminder, because it reads the store on the same machine.
 - **In `recall`.** A search finds postmortems like any other record, and `tags_any=["kind:postmortem"]` finds only them. A recalled record that a postmortem links to lists it under `postmortems`, with its number, state, cause and author. The link stays when the record is revised.
 - **On request.**
 
