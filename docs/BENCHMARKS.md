@@ -1,6 +1,6 @@
 # Benchmarks
 
-AMB is a decision log for coding agents, so its own checks measure decisions: does the
+AMB is an ADR log that coding agents keep, so its own checks measure decisions: does the
 current decision come back, and does a superseded one stay out. Those checks live in
 [`benchmark/`](../benchmark/README.md).
 

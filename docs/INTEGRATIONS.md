@@ -48,6 +48,25 @@ Use `triggers` to inspect the 6 moments × 6 clients support matrix (`native_hoo
 
 Host hook entries invoke `<venv-python> -m agent_mem_bridge trigger-hook --client <client>`, which translates vendor hook payloads outside `lifecycle-hook` and never auto-writes to SQLite. See the [Plain-Words to Code Glossary](GLOSSARY.md) for the exact vocabulary mapping.
 
+## Rules to Paste
+
+An MCP server on its own only adds tools. The Claude Code plugin and `triggers install` tell the agent when to use them. For a client that has neither, paste these rules into its rules file:
+
+```markdown
+## Project decisions (Agent Memory Bridge)
+- Before starting a task, call `recall` with namespace `project:<this repo's folder name>` (lowercase, with hyphens; in a Git worktree, the main checkout's folder) and the task as the query. Follow current decisions. Each one includes its reason.
+- When I state a decision ("from now on X, because Y"), `recall` the topic first. If nothing conflicts, `store` it right away as `record_type: decision`, `claim: ...`, `reason: ...` with my words as the source. Don't ask. If it is about specific files, add `applies_to: <path globs>` or `forbids: <path globs>`.
+- If it replaces or contradicts a current decision, ask me once, then call `revise` on the old record instead of storing a second one.
+- After a `store` or `revise`, tell me in one line what you saved or replaced.
+- Store a gotcha only after you reproduced and fixed it. Never store your own guesses.
+```
+
+For the full procedure, also give the agent the `amb` skill. The Claude Code plugin includes it. It works in every agent that loads skills:
+
+```bash
+npx skills add zzhang82/Agent-Memory-Bridge --skill amb
+```
+
 ## Generic Stdio Command Shape
 
 Use the virtualenv Python as the command and `-m agent_mem_bridge` as arguments. `connect` writes the same entry under the same name, and adds two things: `-I`, which keeps Python from importing modules from the project folder, and `"type": "stdio"` for Claude Code and VS Code.

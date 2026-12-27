@@ -5,7 +5,7 @@
 - **Conflicts**: the change adds, edits or renames a file into a path a decision `forbids`.
 - **Reminders**: the change touches a path a decision `applies_to`. The reviewer sees the decision and its reason next to the diff.
 
-It only matches the paths written on a decision. It never guesses from the claim's wording, so every finding points back to a line someone confirmed.
+It only matches the paths written on a decision. It never guesses from the claim's wording, so every finding points back to a path that is written on a decision.
 
 ## 1. Give decisions paths
 
@@ -19,7 +19,7 @@ applies_to: package.json | pnpm-workspace.yaml
 forbids: package-lock.json | yarn.lock
 ```
 
-Ask your agent to add them when you confirm a decision, or to `revise` an existing one. The README's rules snippet tells the agent to do this for decisions about specific files.
+Ask your agent to add them when you state a decision, or to `revise` an existing one. The `amb` skill and the [rules to paste](INTEGRATIONS.md#rules-to-paste) cover this for decisions about specific files.
 
 Globs match like `.gitignore`:
 

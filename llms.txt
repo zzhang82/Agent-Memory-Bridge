@@ -1,6 +1,6 @@
 # Agent Memory Bridge
 
-> A decision log for coding agents. Each decision keeps its reason, and a new decision supersedes the old one, so the agent never follows a rule you already changed. Claude Code, Cursor and Codex read the same local log over MCP, and a GitHub Action checks pull requests against it. It runs locally on SQLite, with no account.
+> An architecture decision record (ADR) log that coding agents write, check and keep current. The agent saves a decision when the user states it, with its reason, and asks when it conflicts with a saved one. A new decision supersedes the old one, which stays in the history and is no longer recalled. Claude Code, Cursor and Codex read the same local log over MCP, and a GitHub Action checks pull requests against it. It runs locally on SQLite, with no account.
 
 Use it when a project's agents should follow current team decisions ("we use pnpm, not npm, because lockfile drift broke CI") across sessions and tools, or when the rules in `CLAUDE.md` / `AGENTS.md` may be out of date.
 
@@ -26,6 +26,7 @@ MCP tools (13 by default): `store`, `recall`, `browse`, `stats`, `forget`, `feed
 - [Integrations](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/INTEGRATIONS.md): config for each MCP client and the server contract
 - [Scan your agent rules](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/SCAN.md): what `scan` checks and skips
 - [Decision check](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/DECISION-CHECK.md): the GitHub Action and `decisions check`
+- [Memory upkeep](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/MEMORY-UPKEEP.md): the daily report, `consolidate`, trust and `memory trail`
 - [Benchmarks](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/BENCHMARKS.md): LoCoMo retrieval results and how to rerun them
 
 ## Optional
