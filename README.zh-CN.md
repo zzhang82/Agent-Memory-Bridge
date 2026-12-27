@@ -46,9 +46,9 @@ uvx agent-memory-bridge triggers install cursor --yes   # 加上提醒
 2. 在任何一个连上的工具里开一个新会话，让它加一个依赖。它会用 pnpm。
 3. 说：*"决定改用 bun。"* agent 会问你一次，bun 是不是取代 pnpm。之后每个会话拿到的都是 bun。
 
-说到“以后”“统一用”“决定改”这类词，会触发一次保存提醒（Cursor 和 VS Code 要等 agent 下一次调用工具时才送到）。换成别的说法时，agent 靠会话开始时收到的规则来判断。
+说到“以后”“统一用”“决定改”这类词，会触发一次保存提醒（Cursor 和 VS Code 要等 agent 之后调用工具时才送到）。换成别的说法时，agent 靠会话开始时收到的规则来判断。
 
-Cline、OpenCode 和其他 MCP 客户端见 [Integrations](docs/INTEGRATIONS.md)（英文）。AMB 按文件夹名区分项目；两个仓库同名时，在其中一个里运行 `uvx agent-memory-bridge project init --namespace project:<新名字>`，要在工作区干净时、运行上面两条命令之前做。
+Cline、OpenCode 和其他 MCP 客户端见 [Integrations](docs/INTEGRATIONS.md)（英文）。AMB 按文件夹名区分项目。两个仓库同名时，先在其中一个里运行类似 `uvx agent-memory-bridge project init --namespace project:api-b` 的命令，再运行上面两条。这个仓库至少要有一次提交，而且工作区要干净。
 
 ## 哪些不用你管
 
@@ -237,7 +237,7 @@ AMB 提供 **13 个公开 MCP 工具**：
 
 </details>
 
-**隐私。** AMB 默认是一个本地进程，把记录存在 `~/.local/share/agent-memory-bridge` 里的一个 SQLite 库。除非你配置了远程服务器或外部模型，AMB 自己不会把数据发出本机；但编程工具会把召回的记录发给它用的模型。普通记录不做过滤，不要存对话记录、隐藏推理或文件内容。见 [Trust Boundary](docs/TRUST-BOUNDARY.md)（英文）。
+**隐私。** AMB 默认是一个本地进程，把记录存在 `~/.local/share/agent-memory-bridge` 里的一个 SQLite 库。除非你配置了远程服务器或外部模型，AMB 自己不会把数据发出本机；但编程工具可能会把召回的记录发给它用的模型。普通记录不做过滤，不要存对话记录、隐藏推理或文件内容。见 [Trust Boundary](docs/TRUST-BOUNDARY.md)（英文）。
 
 **远程服务器。** 想让几台机器共用一个库，可以通过 HTTP 运行 AMB，给每个客户端一个 token 和一种角色。见 [Remote Deployment](docs/REMOTE-DEPLOYMENT.md)（英文）。
 

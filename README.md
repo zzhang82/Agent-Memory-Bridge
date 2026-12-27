@@ -46,9 +46,9 @@ Then talk to your agent as usual:
 2. Open a new session, in any connected tool, and ask for a new dependency. The agent uses pnpm.
 3. Say *"We've decided to move to bun."* The agent asks once whether bun replaces pnpm. After that, every session gets bun.
 
-Words like "from now on", "always use" or "we've decided" trigger a reminder to save (in Cursor and VS Code, at the agent's next tool call). For other wording, the agent goes by the rules that it gets when a session starts.
+Words like "from now on", "always use" or "we've decided" trigger a reminder to save (in Cursor and VS Code, on a later tool call). For other wording, the agent goes by the rules that it gets when a session starts.
 
-For Cline, OpenCode and other MCP clients, see [Integrations](docs/INTEGRATIONS.md). AMB tells projects apart by folder name. If two repositories share a name, run `uvx agent-memory-bridge project init --namespace project:<new-name>` in one of them, in a clean worktree and before the two commands above.
+For Cline, OpenCode and other MCP clients, see [Integrations](docs/INTEGRATIONS.md). AMB tells projects apart by folder name. If two repositories share a name, run a command like `uvx agent-memory-bridge project init --namespace project:api-b` in one of them, before the two commands above. That repository needs at least one commit and a clean worktree.
 
 ## What runs without you
 
@@ -237,7 +237,7 @@ The protocol cache contract is `300000/public` for discovery and `0/private` for
 
 </details>
 
-**Privacy.** By default, AMB runs as a local process and keeps one SQLite store in `~/.local/share/agent-memory-bridge`. AMB itself sends nothing off your machine unless you configure a remote server or an outside model, but your coding tool sends recalled records to its model. Ordinary records are not screened, so keep transcripts, hidden reasoning and file contents out of them. See the [Trust Boundary](docs/TRUST-BOUNDARY.md).
+**Privacy.** By default, AMB runs as a local process and keeps one SQLite store in `~/.local/share/agent-memory-bridge`. AMB itself sends nothing off your machine unless you configure a remote server or an outside model, but your coding tool may send recalled records to its model. Ordinary records are not screened, so keep transcripts, hidden reasoning and file contents out of them. See the [Trust Boundary](docs/TRUST-BOUNDARY.md).
 
 **Remote server.** To share one store between machines, run AMB over HTTP with a token and a role for each client. See [Remote Deployment](docs/REMOTE-DEPLOYMENT.md).
 

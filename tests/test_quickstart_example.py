@@ -16,7 +16,8 @@ def test_demo_leaves_the_configured_store_alone(tmp_path: Path) -> None:
     from_config = tmp_path / "from-config.db"
     config = tmp_path / "config.toml"
     config.write_text(f"[bridge]\ndb_path = '{from_config.as_posix()}'\n", encoding="utf-8")
-    env = {**os.environ, "AGENT_MEMORY_BRIDGE_HOME": str(real_home), "AGENT_MEMORY_BRIDGE_CONFIG": str(config)}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AGENT_MEMORY_BRIDGE_")}
+    env |= {"AGENT_MEMORY_BRIDGE_HOME": str(real_home), "AGENT_MEMORY_BRIDGE_CONFIG": str(config)}
 
     for settings in ({"AGENT_MEMORY_BRIDGE_DB_PATH": str(from_env)}, {}):
         result = subprocess.run(
