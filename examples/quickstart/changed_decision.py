@@ -1,4 +1,4 @@
-"""Change your mind, and the old rule stops coming back.
+"""Change your mind: the old rule stops coming back, and the record says why.
 
 Runs three separate AMB server processes against one throwaway store:
 
@@ -7,7 +7,8 @@ Runs three separate AMB server processes against one throwaway store:
 3. Session 3 starts cold and asks a question in plain words.
 
 Session 3 gets back only the current decision, with its reason and a link to
-the record it replaced. Your real store is not touched.
+the record it replaced. ``memory trail`` then prints the decision the way an ADR
+reads, with both versions. Your real store is not touched.
 
 From a clone of this repository, with uv installed:
 
@@ -19,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from typing import Any
@@ -52,11 +54,13 @@ async def main() -> None:
             {
                 "namespace": NAMESPACE,
                 "kind": "memory",
+                "actor": "sam",
                 "title": "API error format",
                 "content": (
                     "record_type: decision\n"
                     "claim: API errors use our custom {code, message} JSON shape.\n"
-                    "reason: Mobile app v1 can only parse that shape."
+                    "reason: Mobile app v1 can only parse that shape.\n"
+                    "source: user-direction"
                 ),
             },
         )
@@ -68,12 +72,14 @@ async def main() -> None:
             "revise",
             {
                 "id": first["id"],
+                "actor": "sam",
                 "replacement_content": (
                     "record_type: decision\n"
                     "claim: API errors return RFC 9457 problem+json.\n"
-                    "reason: Mobile v1 is retired and every client now parses problem+json."
+                    "reason: Mobile v1 is retired and every client now parses problem+json.\n"
+                    "source: user-direction"
                 ),
-                "reason": "mobile v1 retired",
+                "reason": "Mobile v1 was retired.",
             },
         )
         print(f"  {second['predecessor_id']} replaced by {second['successor_id']}\n")
@@ -91,7 +97,14 @@ async def main() -> None:
             print(f"  lineage: {item['lineage_status']}")
 
         old_rule_returned = any(item["id"] == first["id"] for item in recalled["items"])
-        print(f"\nOld rule returned: {'yes' if old_rule_returned else 'no'}")
+        print(f"\nOld rule returned: {'yes' if old_rule_returned else 'no'}\n")
+
+        print("The decision, as an ADR:\n", flush=True)
+        subprocess.run(
+            [sys.executable, "-I", "-m", "agent_mem_bridge", "memory", "trail", second["successor_id"]],
+            env={**os.environ, "AGENT_MEMORY_BRIDGE_HOME": home},
+            check=True,
+        )
 
 
 if __name__ == "__main__":

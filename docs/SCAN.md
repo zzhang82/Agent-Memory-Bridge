@@ -70,6 +70,6 @@ file can be checked against.
 ## After a scan
 
 Fix the file, or record the current rule once with
-[`agent-memory-bridge decisions import`](../README.md#project-decisions-agent-memory-bridge)
+[`agent-memory-bridge decisions import`](../README.md#start-from-the-rules-you-already-have)
 so Claude Code, Cursor and Codex read one version, and the
 [GitHub Action](DECISION-CHECK.md) checks pull requests against it.

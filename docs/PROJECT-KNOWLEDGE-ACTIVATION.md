@@ -2,7 +2,7 @@
 
 Project Knowledge Activation is an internal v0.30 product-phase capability. It makes the existing repository bootstrap view reusable for local project context while keeping repository-derived facts separate from governed durable memory.
 
-The human-facing Project Learning journey lives in the [README Quick Start](../README.md#quick-start): connect AMB, run Project Init to confirm a namespace and bootstrap repository WHAT, teach one explicit WHY in natural language, then prove it in a fresh session with Inspect and Explore. `bootstrap-repo` remains the explicit primitive. `first-run` is optional secondary guided memory help, not that entrypoint.
+The shortest start is in the [README](../README.md#install). The Project Learning journey is: connect AMB, run Project Init to confirm a namespace and bootstrap repository WHAT, teach one explicit WHY in natural language, then prove it in a fresh session with Inspect and Explore. `bootstrap-repo` remains the explicit primitive. `first-run` is optional secondary guided memory help, not that entrypoint.
 
 ## Authority Model
 
