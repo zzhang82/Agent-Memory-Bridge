@@ -7,8 +7,8 @@
 <p align="center"><strong>You make the decisions. Your agents keep the record.</strong></p>
 
 <p align="center">
-  AMB is an ADR log that coding agents write, follow and keep current.<br />
-  Say a decision once, and Claude Code, Cursor and Codex all work from it. You are asked only when something conflicts.
+  AMB is an architecture decision record (ADR) log that coding agents write, check and keep current.<br />
+  Say a decision once, and Claude Code, Cursor and Codex all read the same record. Saving needs no confirmation; if a new decision conflicts with a saved one, the agent asks you.
 </p>
 
 <p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Website</a> · <a href="https://frankzhang.ca/amb/kitchen/">90-second game</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
@@ -33,7 +33,7 @@ You need [uv](https://docs.astral.sh/uv/) and no account. In Claude Code, run:
 /plugin install amb@agent-memory-bridge
 ```
 
-In Cursor, run these in your project folder, then reload the client. For Codex or VS Code, use `codex` or `vscode` instead of `cursor`.
+In Cursor, run these in your project folder, then reload the client. For Codex or VS Code, use `codex` or `vscode` instead of `cursor`. In Codex, approve the new hooks with `/hooks` before you start.
 
 ```bash
 uvx agent-memory-bridge connect cursor --yes            # adds the server
@@ -46,9 +46,9 @@ Then talk to your agent as usual:
 2. Open a new session, in any connected tool, and ask for a new dependency. The agent uses pnpm.
 3. Say *"We've decided to move to bun."* The agent asks once whether bun replaces pnpm. After that, every session gets bun.
 
-Words like "from now on", "always use" or "we've decided" trigger a reminder to save. For other wording, the agent goes by the rules that it gets when a session starts.
+Words like "from now on", "always use" or "we've decided" trigger a reminder to save (in Cursor and VS Code, at the agent's next tool call). For other wording, the agent goes by the rules that it gets when a session starts.
 
-Codex asks you to approve the new hooks with `/hooks`. For Cline, OpenCode and other MCP clients, see [Integrations](docs/INTEGRATIONS.md).
+For Cline, OpenCode and other MCP clients, see [Integrations](docs/INTEGRATIONS.md). AMB tells projects apart by folder name. If two repositories share a name, run `uvx agent-memory-bridge project init --namespace project:<new-name>` in one of them, in a clean worktree and before the two commands above.
 
 ## What runs without you
 
@@ -56,7 +56,7 @@ Codex asks you to approve the new hooks with `/hooks`. For Cline, OpenCode and o
 |---|---|---|
 | You state a decision | The agent saves it with your reason and tells you in one line. | Nothing, unless it contradicts a saved decision. Then the agent asks once and replaces the old one. |
 | A task starts | The agent is reminded to look up the decisions that apply. | Nothing. |
-| An agent is about to change a file that failed before | A reminder names the postmortem, its cause and what prevents it. | Nothing. |
+| An agent changes a file that a saved postmortem covers | A reminder names the postmortem, its cause and what prevents it (before the edit in Claude Code and VS Code, after it in Cursor and OpenCode). | Nothing. |
 | `CLAUDE.md` still states a decision that you replaced | The agent is told the file and line, and follows the new decision. | The agent offers to change the line. AMB does not change it on its own. |
 | Once a day, while a client is open | AMB checks the whole record for copies, decisions that may disagree, weak entries and late work, and writes a report. | When a task touches two decisions that disagree, the agent asks you which one holds. |
 | A pull request opens | The [GitHub Action](#check-pull-requests), once you add it, comments when a file breaks a decision and quotes the reason. | The merge. |
@@ -68,9 +68,9 @@ By default, the daily check changes nothing. To let it archive exact copies and 
 nightly = "apply"   # "report" is the default, "off" stops it
 ```
 
-Archived copies are not deleted, and `consolidate --undo <run-id>` brings them back. See [Memory upkeep](docs/MEMORY-UPKEEP.md).
+Archived copies are not deleted, and `uvx agent-memory-bridge consolidate --undo <run-id>` brings them back. See [Memory upkeep](docs/MEMORY-UPKEEP.md).
 
-**Where it stops.** Agents are told to save what you stated and problems that they reproduced and fixed, never their own guesses. AMB never picks a winner between two decisions. The reminders say when to save and when to look, but the agent does the work, so a model can still miss one: `memory list` shows what was saved. Claude Code has a hook for every reminder in the table. Other clients have fewer and use written rules for the rest. See [Integrations](docs/INTEGRATIONS.md).
+**Where it stops.** Agents are told to save what you stated and problems that they reproduced and fixed, never their own guesses. AMB never picks a winner between two decisions. The reminders say when to save and when to look, but the agent does the work, so a model can still miss one: `memory list` shows what was saved. Claude Code and OpenCode have a hook for every reminder in the table. Cursor and VS Code deliver some later. Codex has hooks for some and Cline for none; there, the agent goes by written rules. See [Integrations](docs/INTEGRATIONS.md).
 
 ## A decision, the way AMB keeps it
 
@@ -99,12 +99,12 @@ Mobile v1 is retired and every client now parses problem+json.
 2. 2026-12-27, sam: API errors return RFC 9457 problem+json. Why: Mobile v1 is retired and every client now parses problem+json. Changed because: Mobile v1 was retired.
 ```
 
-Nobody wrote that page. AMB builds it from the decision and its history. To read or undo your own records, run these in the project folder:
+Nobody wrote that page. AMB builds it from the decision and its history. To read your records or preview a deletion, run these in the project folder:
 
 ```bash
 uvx agent-memory-bridge memory list                   # what is saved for this project
 uvx agent-memory-bridge memory trail <id>             # one record as an ADR, with every version
-uvx agent-memory-bridge memory trail                  # every change in the project, oldest first
+uvx agent-memory-bridge memory trail                  # the latest 30 changes, oldest first
 uvx agent-memory-bridge memory forget <id> --dry-run  # what deleting it would change
 uvx agent-memory-bridge consolidate                   # copies, disagreements and trust
 ```
@@ -136,7 +136,7 @@ Runs a make target that is not defined (1)
       closest match: test-py-3.12
 ```
 
-`decisions import` lists the rules in those files and in your ADRs (`docs/adr` and `docs/decisions`), each with its file and line. It saves only the ones that you pick:
+`decisions import` lists the rules in `CLAUDE.md`, `AGENTS.md` and your ADRs (`docs/adr` and `docs/decisions`), each with its file and line. It saves only the ones that you pick:
 
 ```bash
 uvx agent-memory-bridge decisions import               # preview
@@ -175,7 +175,7 @@ For local checks and options, see [Decision check](docs/DECISION-CHECK.md).
 
 Agents write these with the tools they already have. Each one keeps its history, like a decision.
 
-- **[Postmortems](docs/POSTMORTEMS.md):** what failed, why, and which test or gate stops it. Agents see one before they change the same files. You can import a folder of Markdown files.
+- **[Postmortems](docs/POSTMORTEMS.md):** what failed, why, and which test or gate stops it. Agents see it when they change the same files. You can import a folder of Markdown files.
 - **[Open items](docs/OPEN-ITEMS.md):** work that you hand to an agent, with an owner and a date. An item closes only with evidence, and only when someone other than its owner has checked it.
 - **[Skill register](docs/SKILL-REGISTER.md):** which version of a skill is current, and which agents still have an old one.
 
@@ -183,7 +183,7 @@ Parallel agents can also claim short-lived handoffs, so that two of them do not 
 
 ## How it compares
 
-The table summarizes each project's own docs as of December 2026. Sources, and more projects, are in the [comparison](docs/COMPARISON.md).
+The table summarizes each project's own docs as of November and December 2026. Sources, and more projects, are in the [comparison](docs/COMPARISON.md).
 
 | | Rules files (`CLAUDE.md`) | Claude Code auto memory | mem0 and OpenMemory | Trail-Code | **AMB** |
 |---|---|---|---|---|---|
@@ -201,7 +201,7 @@ AMB is not a general memory for preferences and chat history. You can run it [ne
 
 In a test with 24 decisions that each changed once, AMB returned no replaced decision for any of 48 questions. It missed the current decision in the top 3 for 8 of them. [Benchmarks](docs/BENCHMARKS.md) has the method, the LoCoMo results, the misses, and the command that reruns each test.
 
-Version `0.45.0` uses database schema v12. The reminders for old rules, late items and postmortems have automated tests, but were not tested in a live agent session. They read the store on your machine, so clients of a remote server do not get them. [Production Status](docs/PRODUCTION-STATUS.md) lists what is verified and what is not.
+Version `0.45.0` uses database schema v12. The reminders for old rules, disagreements, late items and postmortems have automated tests, but were not tested in a live agent session. They read the store on your machine, so clients of a remote server do not get them. [Production Status](docs/PRODUCTION-STATUS.md) lists what is verified and what is not.
 
 ## Reference
 
@@ -237,7 +237,7 @@ The protocol cache contract is `300000/public` for discovery and `0/private` for
 
 </details>
 
-**Privacy.** By default, AMB runs as a local process and keeps one SQLite store in `~/.local/share/agent-memory-bridge`. Nothing leaves your machine unless you configure a remote server or an outside model. It rejects raw transcripts, hidden reasoning and inline file contents. See the [Trust Boundary](docs/TRUST-BOUNDARY.md).
+**Privacy.** By default, AMB runs as a local process and keeps one SQLite store in `~/.local/share/agent-memory-bridge`. AMB itself sends nothing off your machine unless you configure a remote server or an outside model, but your coding tool sends recalled records to its model. Ordinary records are not screened, so keep transcripts, hidden reasoning and file contents out of them. See the [Trust Boundary](docs/TRUST-BOUNDARY.md).
 
 **Remote server.** To share one store between machines, run AMB over HTTP with a token and a role for each client. See [Remote Deployment](docs/REMOTE-DEPLOYMENT.md).
 

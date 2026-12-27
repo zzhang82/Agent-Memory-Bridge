@@ -1,7 +1,7 @@
 {
   "name": "amb",
   "version": "0.45.0",
-  "description": "Project decisions your coding agent won't get stale: the AMB MCP server, hooks that recall them at the right moments, and the amb skills.",
+  "description": "You make the decisions, your agent keeps the record: the AMB MCP server, hooks that say when to save and recall a decision, and the amb skills.",
   "author": {
     "name": "zzhang82"
   },

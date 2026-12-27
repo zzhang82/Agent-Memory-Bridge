@@ -147,7 +147,8 @@ The generic installer contract and command shapes live in `docs/INTEGRATIONS.md`
 
 The human-facing first-value path is: connect AMB, bootstrap repository WHAT,
 teach one explicit project WHY in natural language, then prove it in a fresh
-session with Inspect and Explore. See the README Quick Start for that journey.
+session with Inspect and Explore. See
+[Project Initialization](docs/INTEGRATIONS.md#project-initialization) for that journey.
 `doctor` and `verify` remain optional health/troubleshooting checks; they are
 not required before bootstrap.
 

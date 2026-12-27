@@ -8,7 +8,7 @@
 
 <p align="center">
   AMB 是一份由编程 agent 自己写、自己查、自己更新的 ADR（架构决策记录）。<br />
-  一个决定说一次，Claude Code、Cursor 和 Codex 都照着做。只有出现冲突时，才会来问你。
+  一个决定说一次，Claude Code、Cursor 和 Codex 读的都是同一份记录。保存不用你确认；新决定和已存的冲突时，agent 会先问你。
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="https://frankzhang.ca/amb/?lang=zh">官网</a> · <a href="https://frankzhang.ca/amb/kitchen/?lang=zh">90 秒小游戏</a> · <a href="docs/COMPARISON.md">对比</a>（英文）</p>
@@ -33,7 +33,7 @@
 /plugin install amb@agent-memory-bridge
 ```
 
-用 Cursor 的话，在项目文件夹里运行下面两条，然后重新加载客户端。Codex 或 VS Code 把 `cursor` 换成 `codex` 或 `vscode`。
+用 Cursor 的话，在项目文件夹里运行下面两条，然后重新加载客户端。Codex 或 VS Code 把 `cursor` 换成 `codex` 或 `vscode`。用 Codex 的话，开始之前先用 `/hooks` 批准新的 hook。
 
 ```bash
 uvx agent-memory-bridge connect cursor --yes            # 加上服务器
@@ -46,9 +46,9 @@ uvx agent-memory-bridge triggers install cursor --yes   # 加上提醒
 2. 在任何一个连上的工具里开一个新会话，让它加一个依赖。它会用 pnpm。
 3. 说：*"决定改用 bun。"* agent 会问你一次，bun 是不是取代 pnpm。之后每个会话拿到的都是 bun。
 
-说到“以后”“统一用”“决定改”这类词，会触发一次保存提醒。换成别的说法时，agent 靠会话开始时收到的规则来判断。
+说到“以后”“统一用”“决定改”这类词，会触发一次保存提醒（Cursor 和 VS Code 要等 agent 下一次调用工具时才送到）。换成别的说法时，agent 靠会话开始时收到的规则来判断。
 
-Codex 会让你用 `/hooks` 批准新的 hook。Cline、OpenCode 和其他 MCP 客户端见 [Integrations](docs/INTEGRATIONS.md)（英文）。
+Cline、OpenCode 和其他 MCP 客户端见 [Integrations](docs/INTEGRATIONS.md)（英文）。AMB 按文件夹名区分项目；两个仓库同名时，在其中一个里运行 `uvx agent-memory-bridge project init --namespace project:<新名字>`，要在工作区干净时、运行上面两条命令之前做。
 
 ## 哪些不用你管
 
@@ -56,7 +56,7 @@ Codex 会让你用 `/hooks` 批准新的 hook。Cline、OpenCode 和其他 MCP �
 |---|---|---|
 | 你说出一个决定 | agent 连同理由一起存下，并用一句话告诉你。 | 不用等你，除非它和已存的决策冲突。这时 agent 问你一次，再替换旧的。 |
 | 开始一个任务 | agent 会收到提醒，先查相关的决策。 | 不用等你。 |
-| agent 要改一个以前出过事故的文件 | 提醒会指出那份事故复盘、原因和防止办法。 | 不用等你。 |
+| agent 改到事故复盘里登记过的文件 | 提醒会指出那份事故复盘、原因和防止办法（Claude Code 和 VS Code 在改之前，Cursor 和 OpenCode 在改之后）。 | 不用等你。 |
 | `CLAUDE.md` 里还写着你已经替换掉的决策 | agent 会知道是哪个文件哪一行，并照新的决策做。 | agent 会问要不要改那一行。AMB 不会自己动手改。 |
 | 每天一次，只要有客户端开着 | AMB 检查整份记录：重复的、可能互相矛盾的、依据不足的、过期没做完的，然后写一份报告。 | 任务碰到两条互相矛盾的决策时，agent 会问你哪条算数。 |
 | 有人开了 pull request | 加上 [GitHub Action](#检查-pull-request) 后，有文件违反决策时它会留言，并引用理由。 | 合不合并由你定。 |
@@ -68,9 +68,9 @@ Codex 会让你用 `/hooks` 批准新的 hook。Cline、OpenCode 和其他 MCP �
 nightly = "apply"   # 默认是 "report"，"off" 是关掉
 ```
 
-归档的副本不会删除，`consolidate --undo <run-id>` 能把它们恢复回来。见 [Memory upkeep](docs/MEMORY-UPKEEP.md)（英文）。
+归档的副本不会删除，`uvx agent-memory-bridge consolidate --undo <run-id>` 能把它们恢复回来。见 [Memory upkeep](docs/MEMORY-UPKEEP.md)（英文）。
 
-**它做到哪里为止。** agent 收到的要求是：只存你说过的决定，以及它自己复现并修好的问题，不存自己的猜测。两条决策矛盾时，AMB 从不替你选。提醒会告诉 agent 什么时候该存、什么时候该查，但动手的是 agent，所以模型仍可能漏掉一次；用 `memory list` 可以看到实际存了什么。表里的每种提醒，Claude Code 都有对应的 hook。其他客户端的 hook 少一些，其余靠写好的规则。见 [Integrations](docs/INTEGRATIONS.md)（英文）。
+**它做到哪里为止。** agent 收到的要求是：只存你说过的决定，以及它自己复现并修好的问题，不存自己的猜测。两条决策矛盾时，AMB 从不替你选。提醒会告诉 agent 什么时候该存、什么时候该查，但动手的是 agent，所以模型仍可能漏掉一次；用 `memory list` 可以看到实际存了什么。表里的每种提醒，Claude Code 和 OpenCode 都有对应的 hook。Cursor 和 VS Code 有些提醒晚一步送到。Codex 只有一部分 hook，Cline 没有；缺的地方，agent 靠写好的规则来做。见 [Integrations](docs/INTEGRATIONS.md)（英文）。
 
 ## 一条决策在 AMB 里的样子
 
@@ -98,12 +98,13 @@ Mobile v1 is retired and every client now parses problem+json.
 1. 2026-12-27, sam: API errors use our custom {code, message} JSON shape. Why: Mobile app v1 can only parse that shape.
 2. 2026-12-27, sam: API errors return RFC 9457 problem+json. Why: Mobile v1 is retired and every client now parses problem+json. Changed because: Mobile v1 was retired.
 ```
-这一页没有人写过，是 AMB 根据这条决策和它的历史生成的。想查看或撤销你自己的记录，在项目文件夹里运行：
+
+这一页没有人写过，是 AMB 根据这条决策和它的历史生成的。想查看记录或预览删除，在项目文件夹里运行：
 
 ```bash
 uvx agent-memory-bridge memory list                   # 这个项目存了什么
 uvx agent-memory-bridge memory trail <id>             # 像 ADR 一样看一条，带每个版本
-uvx agent-memory-bridge memory trail                  # 项目里的每次改动，从最早的开始
+uvx agent-memory-bridge memory trail                  # 最近 30 次改动，从最早的开始
 uvx agent-memory-bridge memory forget <id> --dry-run  # 先看删掉它会动到什么
 uvx agent-memory-bridge consolidate                   # 重复、矛盾和可信度
 ```
@@ -134,7 +135,8 @@ Runs a make target that is not defined (1)
   AGENTS.md:40  `make test-py-3.9` is not a target in `Makefile`.
       closest match: test-py-3.12
 ```
-`decisions import` 列出这些文件和 ADR（`docs/adr` 和 `docs/decisions`）里的规则，每条带文件和行号，只存你选中的：
+
+`decisions import` 列出 `CLAUDE.md`、`AGENTS.md` 和 ADR（`docs/adr` 和 `docs/decisions`）里的规则，每条带文件和行号，只存你选中的：
 
 ```bash
 uvx agent-memory-bridge decisions import               # 预览
@@ -166,21 +168,22 @@ jobs:
       - uses: actions/checkout@v6
       - uses: zzhang82/Agent-Memory-Bridge@v0.45.0
 ```
+
 本地检查和选项见 [Decision check](docs/DECISION-CHECK.md)（英文）。
 
 ## 不只是决策
 
 agent 用已有的工具就能写下面这些，每条都和决策一样保留历史。
 
-- **[事故复盘](docs/POSTMORTEMS.md)：** 哪里出了问题，为什么，靠哪个测试或检查防止再犯。agent 改同一批文件之前会看到它。你可以导入一整个文件夹的 Markdown。
-- **[待办事项](docs/OPEN-ITEMS.md)：** 你交给 agent 的活，有负责人和日期。要有证据，并且由负责人以外的人核对过，才能关闭。
-- **[技能登记](docs/SKILL-REGISTER.md)：** 一个技能现在是哪个版本，哪些 agent 还在用旧的。
+- **[事故复盘](docs/POSTMORTEMS.md)（英文）：** 哪里出了问题，为什么，靠哪个测试或检查防止再犯。agent 改同一批文件时会看到它。你可以导入一整个文件夹的 Markdown。
+- **[待办事项](docs/OPEN-ITEMS.md)（英文）：** 你交给 agent 的活，有负责人和日期。要有证据，并且由负责人以外的人核对过，才能关闭。
+- **[技能登记](docs/SKILL-REGISTER.md)（英文）：** 一个技能现在是哪个版本，哪些 agent 还在用旧的。
 
 并行的 agent 还可以领取短期的交接项，这样两个 agent 不会做同一个任务。
 
 ## 和其他方案的对比
 
-下表根据各项目 2026 年 12 月的官方文档整理。来源和更多项目见[对比](docs/COMPARISON.md)（英文）。
+下表根据各项目 2026 年 11 月和 12 月的官方文档整理。来源和更多项目见[对比](docs/COMPARISON.md)（英文）。
 
 | | 规则文件（`CLAUDE.md`） | Claude Code 自动记忆 | mem0 和 OpenMemory | Trail-Code | **AMB** |
 |---|---|---|---|---|---|
@@ -198,7 +201,7 @@ AMB 不是用来记偏好和聊天内容的通用记忆。它可以和 [Mem0](do
 
 在一组测试里，24 条决策各改过一次，一共问 48 个问题，AMB 一次也没有返回被替换的决策；有 8 个问题，它没能在前 3 条里给出当前决策。[Benchmarks](docs/BENCHMARKS.md)（英文）里有测试方法、LoCoMo 结果、答错的题，以及重跑每项测试的命令。
 
-版本 `0.45.0`，数据库 schema v12。针对旧规则、过期事项和事故复盘的提醒有自动化测试，但还没有在真实的 agent 会话里测过。它们读的是你本机的存储，所以连远程服务器的客户端收不到。哪些验证过、哪些没有，见[生产状态](docs/PRODUCTION-STATUS.md)（英文）。
+版本 `0.45.0`，数据库 schema v12。针对旧规则、矛盾决策、过期事项和事故复盘的提醒有自动化测试，但还没有在真实的 agent 会话里测过。它们读的是你本机的存储，所以连远程服务器的客户端收不到。哪些验证过、哪些没有，见[生产状态](docs/PRODUCTION-STATUS.md)（英文）。
 
 ## 参考
 
@@ -234,7 +237,7 @@ AMB 提供 **13 个公开 MCP 工具**：
 
 </details>
 
-**隐私。** AMB 默认是一个本地进程，把记录存在 `~/.local/share/agent-memory-bridge` 里的一个 SQLite 库。除非你配置了远程服务器或外部模型，数据不离开你的机器。它拒收原始对话记录、隐藏推理和内联的文件内容。见 [Trust Boundary](docs/TRUST-BOUNDARY.md)（英文）。
+**隐私。** AMB 默认是一个本地进程，把记录存在 `~/.local/share/agent-memory-bridge` 里的一个 SQLite 库。除非你配置了远程服务器或外部模型，AMB 自己不会把数据发出本机；但编程工具会把召回的记录发给它用的模型。普通记录不做过滤，不要存对话记录、隐藏推理或文件内容。见 [Trust Boundary](docs/TRUST-BOUNDARY.md)（英文）。
 
 **远程服务器。** 想让几台机器共用一个库，可以通过 HTTP 运行 AMB，给每个客户端一个 token 和一种角色。见 [Remote Deployment](docs/REMOTE-DEPLOYMENT.md)（英文）。
 

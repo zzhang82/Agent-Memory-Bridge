@@ -31,12 +31,18 @@ from mcp.client.stdio import stdio_client
 NAMESPACE = "project:checkout-app"
 
 
+def _env(home: str) -> dict[str, str]:
+    """Drop the caller's AMB settings, so that nothing but the throwaway store is used."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("AGENT_MEMORY_BRIDGE_")}
+    return {**env, "AGENT_MEMORY_BRIDGE_HOME": home, "AGENT_MEMORY_BRIDGE_CONFIG": os.path.join(home, "config.toml")}
+
+
 async def call(home: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Start a fresh AMB server process, make one tool call, and shut it down."""
     params = StdioServerParameters(
         command=sys.executable,
         args=["-I", "-m", "agent_mem_bridge", "serve"],
-        env={**os.environ, "AGENT_MEMORY_BRIDGE_HOME": home},
+        env=_env(home),
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
@@ -102,7 +108,7 @@ async def main() -> None:
         print("The decision, as an ADR:\n", flush=True)
         subprocess.run(
             [sys.executable, "-I", "-m", "agent_mem_bridge", "memory", "trail", second["successor_id"]],
-            env={**os.environ, "AGENT_MEMORY_BRIDGE_HOME": home},
+            env=_env(home),
             check=True,
         )
 
