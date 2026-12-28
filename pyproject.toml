@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-memory-bridge"
-version = "0.45.0"
+version = "0.45.1"
 description = "You make the decisions. Your coding agents keep the record: an ADR log that they write, check and keep current, over MCP."
 readme = "README.md"
 license = "MIT"

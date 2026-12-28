@@ -11,7 +11,7 @@ description: >-
   questions with no project context, or for installing and connecting AMB
   (use amb-connect).
 metadata:
-  amb-version: 0.45.0
+  amb-version: 0.45.1
   public-mcp-tools: 13
 ---
 
