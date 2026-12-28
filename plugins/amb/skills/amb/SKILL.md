@@ -142,7 +142,7 @@ These are CLI commands, not MCP tools. Run them in the repository when the user 
 | `uvx agent-memory-bridge decisions check --base origin/main` | Reports changed files that a decision forbids or applies to. The GitHub Action runs the same check on pull requests. |
 | `uvx agent-memory-bridge consolidate` | Shows copies, records that may disagree, and how far each record can be trusted. It changes nothing unless the user adds `--apply`. |
 | `uvx agent-memory-bridge items digest` | Lists open items that are late, or returned and not checked. |
-| `uvx agent-memory-bridge postmortem import <folder>` | Reads a folder of Markdown postmortems, so that they come back before the same files change. |
+| `uvx agent-memory-bridge postmortem import <folder>` | Reads a folder of Markdown postmortems. |
 | `uvx agent-memory-bridge skills verify` | Compares the skill folders on this machine with the skill register. |
 | `uvx agent-memory-bridge memory trail <id>` | Shows every version of a record, who changed it and why. |
 

@@ -41,7 +41,7 @@ store(
 ```
 
 - `state` is `open`, `mitigated` or `closed`. `closed` needs a `cause` and a `prevention`: a test or a gate, not a promise to be careful.
-- `applies_to` uses the same path globs as a decision. Before you change such a file, a reminder names the postmortem. Check your change against its cause.
+- `applies_to` uses the same path globs as a decision. In clients with an AMB edit hook, editing such a file brings up the postmortem, in some of them only after the edit. Check your change against its cause.
 - `bad` and `good` hold the code before and after, or a link to the diff.
 - `recall` with `tags_any=["kind:postmortem"]` finds postmortems for a task. A recalled record that has postmortems lists them under `postmortems`.
 

@@ -542,7 +542,7 @@ def render_postmortem(item: dict[str, Any]) -> str:
 def add_postmortem_parser(subparsers: Any) -> None:
     parser = subparsers.add_parser(
         "postmortem",
-        help="Keep numbered postmortems, and show them before the same files change.",
+        help="Keep numbered postmortems, and find them by file.",
         description="Run it on the machine that holds the store. Agents can use `store`, `revise` and `recall` instead.",
     )
     commands = parser.add_subparsers(dest="postmortem_command", required=True)
@@ -557,7 +557,7 @@ def add_postmortem_parser(subparsers: Any) -> None:
         command.add_argument("--bad", help="What the code did, or a link to the diff.")
         command.add_argument("--good", help="What it does now, or a link to the diff.")
         command.add_argument("--prevention", help="The test or gate that stops it.")
-        command.add_argument("--applies-to", help="Path globs, separated by |. Shown before such a file changes.")
+        command.add_argument("--applies-to", help="Path globs, separated by |, for the files this postmortem covers.")
         command.add_argument("--link", action="append", metavar="ID", help="A record this is about.")
         command.add_argument("--by", default="operator", help="Who writes it.")
     listing = commands.add_parser("list", help="List them.")
