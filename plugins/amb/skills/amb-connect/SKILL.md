@@ -22,6 +22,12 @@ Connect one coding agent to one AMB store, show it only the tools it needs, add 
 
 This skill connects a host. The `amb` skill uses AMB once it is connected.
 
+## Before you install
+
+Tell the operator which files will change and that agents will save stated decisions without asking each time. Confirm the store and the scope. Preview both writes, `connect` and `triggers install`, with `--dry-run`, and wait for a yes. The Claude Code plugin has no preview: say that it adds the server, the hooks and both skills.
+
+If another repository with the same folder name already uses AMB, [name this one](references/local_stdio_recipe.md#two-repositories-with-one-name) before you connect it.
+
 ## Pick the path
 
 | Host | Path |
@@ -47,10 +53,10 @@ The plugin runs `uvx agent-memory-bridge@0.45.1`. To add only the server, withou
 ```bash
 uvx agent-memory-bridge connect <client> --dry-run   # preview the change
 uvx agent-memory-bridge connect <client>             # write it
-uvx agent-memory-bridge connect <client> --check     # read-only check
+uvx agent-memory-bridge connect <client> --check     # start the server and test it
 ```
 
-`<client>` is `claude-code`, `cursor`, `codex`, `cline` or `vscode`. A bare `connect <client>` writes at once and keeps a backup. `--yes` is accepted for scripts and is not a confirmation gate, so always run `--dry-run` first. `connect <client> --check` is read-only and does not write. `connect --bridge-check --from-client <A> --to-client <B>` writes only inside a temporary workspace.
+`<client>` is `claude-code`, `cursor`, `codex`, `cline` or `vscode`. A bare `connect <client>` writes at once and keeps a backup. `--yes` is accepted for scripts and is not a confirmation gate, so always run `--dry-run` first. `connect <client> --check` does not change the client config, but it starts the server and may create the store. A preview prints the whole config file, so let the operator read it locally, and keep values that do not belong to AMB out of the chat. `connect --bridge-check --from-client <A> --to-client <B>` writes only inside a temporary workspace.
 
 Details: [local stdio](references/local_stdio_recipe.md).
 

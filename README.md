@@ -175,7 +175,7 @@ For local checks and options, see [Decision check](https://github.com/zzhang82/A
 
 Agents write these with the tools they already have. Each one keeps its history, like a decision.
 
-- **[Postmortems](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/POSTMORTEMS.md):** what failed, why, and which test or gate stops it. Agents see it when they change the same files. You can import a folder of Markdown files.
+- **[Postmortems](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/POSTMORTEMS.md):** what failed, why, and which test or gate stops it. Claude Code and VS Code show it before an agent changes the same files, Cursor and OpenCode after. Codex and Cline do not show it. You can import a folder of Markdown files.
 - **[Open items](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/OPEN-ITEMS.md):** work that you hand to an agent, with an owner and a date. An item closes only with evidence, and only when someone other than its owner has checked it.
 - **[Skill register](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/SKILL-REGISTER.md):** which version of a skill is current, and which agents still have an old one.
 

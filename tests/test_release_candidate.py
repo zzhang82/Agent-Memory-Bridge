@@ -114,13 +114,32 @@ def test_readmes_use_v0381_release_identity() -> None:
 def test_readme_links_work_on_pypi() -> None:
     """PyPI shows README.md without the repository, so a relative link there is a 404."""
 
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    links = [md or html for md, html in re.findall(r"\]\(([^)\s]+)\)|(?:href|src)=\"([^\"]+)\"", readme)]
+    # Inline links (with or without a title), reference definitions, and HTML in either quote style.
+    link_pattern = re.compile(
+        r"\]\(\s*<?([^)\s>]+)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)|\b(?:href|src)\s*=\s*[\"']([^\"']+)", re.MULTILINE
+    )
+
+    def prose(name: str) -> str:
+        return re.sub(r"^(`{3,}).*?^\1", "", (ROOT / name).read_text(encoding="utf-8"), flags=re.MULTILINE | re.DOTALL)
+
+    def anchors(name: str) -> set[str]:
+        headings = re.findall(r"^#+ +(.+?) *$", prose(name), flags=re.MULTILINE)
+        return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
+
+    assert link_pattern.findall("[a](b.md \"t\")\n[c]: d.md\n<a href='e.md'>") == [
+        ("b.md", "", ""),
+        ("", "d.md", ""),
+        ("", "", "e.md"),
+    ]
+    links = ["".join(match) for match in link_pattern.findall(prose("README.md"))]
     assert [link for link in links if not link.startswith(("https://", "#"))] == []
     repository = "https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/"
-    files = [link.removeprefix(repository).split("#")[0] for link in links if link.startswith(repository)]
-    assert files
-    assert [name for name in files if not (ROOT / name).is_file()] == []
+    targets = [link.removeprefix(repository) for link in links if link.startswith((repository, "#"))]
+    assert len(targets) > 20
+    for target in targets:
+        name, _, anchor = target.partition("#")
+        assert (ROOT / (name or "README.md")).is_file(), target
+        assert not anchor or anchor in anchors(name or "README.md"), target
 
 
 def test_current_package_and_source_docs_use_published_identity() -> None:

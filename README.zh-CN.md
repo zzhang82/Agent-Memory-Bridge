@@ -175,7 +175,7 @@ jobs:
 
 agent 用已有的工具就能写下面这些，每条都和决策一样保留历史。
 
-- **[事故复盘](docs/POSTMORTEMS.md)（英文）：** 哪里出了问题，为什么，靠哪个测试或检查防止再犯。agent 改同一批文件时会看到它。你可以导入一整个文件夹的 Markdown。
+- **[事故复盘](docs/POSTMORTEMS.md)（英文）：** 哪里出了问题，为什么，靠哪个测试或检查防止再犯。agent 改同一批文件时，Claude Code 和 VS Code 在改之前提醒，Cursor 和 OpenCode 在改之后提醒，Codex 和 Cline 不提醒。你可以导入一整个文件夹的 Markdown。
 - **[待办事项](docs/OPEN-ITEMS.md)（英文）：** 你交给 agent 的活，有负责人和日期。要有证据，并且由负责人以外的人核对过，才能关闭。
 - **[技能登记](docs/SKILL-REGISTER.md)（英文）：** 一个技能现在是哪个版本，哪些 agent 还在用旧的。
 

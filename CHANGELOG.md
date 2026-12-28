@@ -12,7 +12,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 
 - Rewrites the README in both languages around what AMB does now: agents write the record, check it and keep it current, and ask you when decisions conflict. The hero images are new (#191).
 - The links in the README work on the PyPI page. They were relative, so PyPI answered 404.
-- `INSTALL_FOR_AGENTS.md` and `llms-install.md` start with the plugin or `uvx`, add the reminders, and say to save a stated decision without asking. They used to start with a virtual environment and `project init`.
+- `INSTALL_FOR_AGENTS.md` and `llms-install.md` start with the plugin or `uvx`, add the reminders, and say to save a stated decision without asking. They used to start with a virtual environment and `project init`. They and the `amb-connect` skill now tell the human what will change, and wait for a yes, before the first write.
 - The postmortem guide, the `amb` skill and the `postmortem` help say when each client shows the reminder, and which clients do not (#192).
 - The quickstart demo ignores the caller's `AGENT_MEMORY_BRIDGE_*` settings, so it cannot write to a real store, and it ends with the decision printed as an ADR (#191).
 - Leaves behavior, schema v12, the 13 default tools and the tool-schema digest unchanged.

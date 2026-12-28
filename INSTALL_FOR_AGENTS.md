@@ -8,7 +8,7 @@ development.
 > **Recommended Agent Route**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
 > - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
 > - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
-> The Claude Code plugin includes both. For other agents, run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
+> The Claude Code plugin includes both. For other agents, once the human has [agreed](#ask-before-you-install), run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 Use it as an agent-readable setup protocol. Do not treat it as a runtime,
 watcher, scheduler, or hosted service.
@@ -51,16 +51,32 @@ rebuildable state head; it adds no MCP tools and does not alter memory recall,
 ranking, policy, prompts, or ordinary memory. Run rows remain durable authority;
 downstream utility and consolidation remain shadow-only.
 
-## Ask Before You Configure
+## Ask Before You Install
 
-Ask the human these questions before writing config:
+Before the first command, tell the human:
+
+- which files will change: the client's MCP config, plus the hooks and rules
+  that `triggers install` writes. The Claude Code plugin adds the server, the
+  hooks and both skills.
+- that agents will save the decisions that the human states, without asking
+  each time.
+
+Then ask:
 
 1. Which MCP client should launch the bridge?
 2. Should the config be for this project or for the user?
 3. Is the default store, `~/.local/share/agent-memory-bridge`, fine? Every
-   client that should share decisions uses the same store.
+   client that should share decisions uses the same store. For another one, set
+   `home = "<folder>"` under `[bridge]` in
+   `~/.config/agent-memory-bridge/config.toml` first. The server, the hooks and
+   the commands all read it there.
+
+Wait for a yes before you write anything, skills included.
 
 ## Safe Install Path
+
+If another repository with the same folder name already uses AMB, name this one
+first. See [Two Repositories With One Name](#two-repositories-with-one-name).
 
 1. For Claude Code, install the plugin. It adds the server, the reminder hooks
    and both skills, so skip to step 4:
@@ -70,23 +86,34 @@ Ask the human these questions before writing config:
    /plugin install amb@agent-memory-bridge
    ```
 
-2. For Cursor, Codex, Cline or VS Code, preview the change in the project
-   folder, then write it once the human agrees:
+2. For Cursor, Codex, Cline or VS Code, preview both changes in the project
+   folder. For Cline, add `--scope user` to `connect`:
 
    ```bash
    uvx agent-memory-bridge connect <client> --dry-run
+   uvx agent-memory-bridge triggers install <client> --dry-run
+   ```
+
+   Once the human agrees, add the server:
+
+   ```bash
    uvx agent-memory-bridge connect <client> --yes
    ```
 
+   `connect <client> --check` does not change the client config, but it starts the
+   server and may create the store. A preview prints the whole config file, so let
+   the human read it locally, and keep values that do not belong to AMB out of the
+   chat.
+
    `connect` writes `.mcp.json` (Claude Code project scope, or VS Code
    Copilot project format), `.cursor/mcp.json`, `.codex/config.toml`,
-   `.vscode/mcp.json`, or Cline settings (`cline_mcp_settings.json`). Cline
-   also needs `--scope user`. For OpenCode and other clients, copy the matching
-   shape in [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) by hand.
-   Remote HTTP clients use `connect <client> --url <url> --token-file <path>`.
-   `--scope user` is the recommended scope for a bearer token. Project-scope
-   token writes require `--allow-project-token`, and that config file must stay
-   gitignored and uncommitted.
+   `.vscode/mcp.json`, or Cline settings (`cline_mcp_settings.json`). For
+   OpenCode and other clients, copy the matching shape in
+   [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) by hand.
+   Remote HTTP clients use
+   `connect <client> --url <url> --token-file <path> --scope user`.
+   Project-scope token writes require `--allow-project-token`, and that config
+   file must stay gitignored and uncommitted.
 3. Add the reminders, which tell the agent when to use the tools:
 
    ```bash
@@ -146,15 +173,25 @@ For an explicit constraint, use `record_type: constraint` with the same claim
 and reason fields. Do not infer a decision from repository code, store your own
 guesses, or archive transcripts. The `amb` skill has the full procedure.
 
-There is nothing to set up per project. The namespace is
-`project:<repository folder name>`, in lowercase with hyphens. Run
-`project init` only when two repositories share a folder name, or when the
-human wants `explore` to show facts from the code next to the decisions. See
-[Project Initialization](docs/INTEGRATIONS.md#project-initialization).
-`project resolve .` prints an existing binding as JSON and changes nothing.
+Most projects need no setup: the namespace is
+`project:<repository folder name>`, in lowercase with hyphens.
 
 `inspect` explains why a decision surfaced for a question, and `explore` shows
 what AMB knows about the project. Both only read.
+
+## Two Repositories With One Name
+
+Name one of them before you run `connect` and `triggers install` in it:
+
+```bash
+uvx agent-memory-bridge project init --namespace project:<another-name>
+uvx agent-memory-bridge project resolve .   # prints the binding, changes nothing
+```
+
+`project init` needs at least one commit and a clean worktree, and the files
+from the install make the worktree dirty. `project init` also lets `explore`
+show facts from the code next to the decisions. See
+[Project Initialization](docs/INTEGRATIONS.md#project-initialization).
 
 ## Optional First Run Guide
 
@@ -277,8 +314,8 @@ task runner, scheduler, watcher, or unreviewed writeback path.
 
 ## Install Feedback
 
-Reply with pilot outcomes to
-[Discussion #4](https://github.com/zzhang82/Agent-Memory-Bridge/discussions/4).
-Use the [client integration issue form](https://github.com/zzhang82/Agent-Memory-Bridge/issues/new?template=client_integration_request.yml)
-for a separate reproducible setup or client-doc defect. Remove secrets, private
-paths, and memory contents before submitting.
+Offer the human a draft of the outcome for
+[Discussion #4](https://github.com/zzhang82/Agent-Memory-Bridge/discussions/4),
+or for the [client integration issue form](https://github.com/zzhang82/Agent-Memory-Bridge/issues/new?template=client_integration_request.yml)
+when a setup or client-doc defect can be reproduced. Leave secrets, private
+paths and memory contents out of it. Do not post it yourself: both are public.

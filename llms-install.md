@@ -7,7 +7,7 @@ the public project. The normal release install path is PyPI, either through
 > **Recommended Agent Setup**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
 > - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
 > - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
-> The Claude Code plugin includes both. For other agents, run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
+> The Claude Code plugin includes both. For other agents, once the human has [agreed](#ask-before-you-install), run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 ## Requirements
 
@@ -15,15 +15,28 @@ the public project. The normal release install path is PyPI, either through
 - network access to PyPI and GitHub
 - an MCP client that can launch a local stdio process or connect via Streamable HTTP
 
-## Ask Before Writing Config
+## Ask Before You Install
 
-Confirm the target client and whether the config is user-scoped or
-project-scoped. Every client shares the store in
-`~/.local/share/agent-memory-bridge` unless the human wants another folder. Do
-not write client config, paste secrets, or enable automatic tool approval
-without the human's approval.
+Before the first command, tell the human which files will change (the client's
+MCP config, plus the hooks and rules that `triggers install` writes; the Claude
+Code plugin adds the server, the hooks and both skills), and that agents will
+save the decisions that the human states, without asking each time.
+
+Confirm the client, whether the config is for this project or for the user, and
+the store. Every client shares `~/.local/share/agent-memory-bridge` unless the
+human wants another folder. Then first set `home = "<folder>"` under `[bridge]`
+in `~/.config/agent-memory-bridge/config.toml`, which the server, the hooks and
+the commands all read. Wait for a yes before you write anything. Do not paste
+secrets or enable automatic tool approval.
 
 ## Connect One Client
+
+If another repository with the same folder name already uses AMB, name this one
+first, while its worktree is clean and has at least one commit:
+
+```bash
+uvx agent-memory-bridge project init --namespace project:<another-name>
+```
 
 For Claude Code, install the plugin. It adds the server, the reminder hooks and
 both skills:
@@ -33,24 +46,34 @@ both skills:
 /plugin install amb@agent-memory-bridge
 ```
 
-For Cursor, Codex or VS Code, run these in the project folder. `<client>` is
-`cursor`, `codex` or `vscode`:
+For Cursor, Codex or VS Code, preview both changes in the project folder.
+`<client>` is `cursor`, `codex` or `vscode`:
 
 ```bash
-uvx agent-memory-bridge connect <client> --dry-run       # previews the change
+uvx agent-memory-bridge connect <client> --dry-run
+uvx agent-memory-bridge triggers install <client> --dry-run
+```
+
+Once the human agrees, write them:
+
+```bash
 uvx agent-memory-bridge connect <client> --yes           # adds the server
 uvx agent-memory-bridge triggers install <client> --yes  # adds the reminders
 ```
 
-For Cline, add `--config-path ~/.cline/data/settings/cline_mcp_settings.json` to
-`connect cline`. For OpenCode, add the MCP entry from
+`connect <client> --check` does not change the client config, but it starts the
+server and may create the store. A preview prints the whole config file, so let
+the human read it locally, and keep values that do not belong to AMB out of the
+chat.
+
+For Cline, use `connect cline --scope user`. For OpenCode, add the MCP entry from
 [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) by hand, then run
 `triggers install opencode`. In Codex, the human approves the new hooks with
 `/hooks`.
 
 `connect` writes one of these files, depending on the client and scope: `.mcp.json` (Claude Code project scope, or VS Code Copilot project format), `.cursor/mcp.json`, `.codex/config.toml`, `.vscode/mcp.json`, or Cline settings (`cline_mcp_settings.json` via `--config-path` or the user-level Cline settings path).
 
-To point a client at a remote HTTP authority, pass the URL and a bearer token file. User scope is the default for token writes:
+To point a client at a remote HTTP authority, pass the URL and a bearer token file, and write the token to the user scope:
 
 ```text
 uvx agent-memory-bridge connect <client> --url <url> --token-file <path> --scope user
@@ -121,9 +144,8 @@ stdio command to the derived venv interpreter and the arguments to:
 
 ## After Setup
 
-The human talks to the agent as usual. There is nothing to set up per project:
-the namespace is `project:<repository folder name>`. Run `project init` only
-when two repositories share a folder name.
+The human talks to the agent as usual. The namespace is
+`project:<repository folder name>`, unless `project init` gave it another one.
 
 When the human states a decision, such as "from now on, use pnpm, because
 lockfile drift broke CI", `recall` the topic first. If nothing current
@@ -174,10 +196,10 @@ replaces a client's built-in memory, instructions, rules, or project context.
 
 ## Report Install Results
 
-Reply with pilot outcomes to
-[Discussion #4](https://github.com/zzhang82/Agent-Memory-Bridge/discussions/4).
-For a separate reproducible setup or documentation defect, use the
-[client integration issue form](https://github.com/zzhang82/Agent-Memory-Bridge/issues/new?template=client_integration_request.yml).
-Include the client and version, operating system, install source, redacted
-config shape, and exact validation outcome. Remove tokens, private paths,
-bridge contents, and other sensitive data first.
+Offer the human a draft of the outcome for
+[Discussion #4](https://github.com/zzhang82/Agent-Memory-Bridge/discussions/4),
+or for the [client integration issue form](https://github.com/zzhang82/Agent-Memory-Bridge/issues/new?template=client_integration_request.yml)
+when a setup or documentation defect can be reproduced. Do not post it
+yourself: both are public. Include the client and version, operating system,
+install source, redacted config shape, and exact validation outcome. Remove
+tokens, private paths, bridge contents, and other sensitive data first.
