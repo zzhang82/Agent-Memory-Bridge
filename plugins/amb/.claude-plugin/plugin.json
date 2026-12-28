@@ -1,6 +1,6 @@
 {
   "name": "amb",
-  "version": "0.45.0",
+  "version": "0.45.1",
   "description": "You make the decisions, your agent keeps the record: the AMB MCP server, hooks that say when to save and recall a decision, and the amb skills.",
   "author": {
     "name": "zzhang82"

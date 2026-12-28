@@ -11,15 +11,15 @@
   Say a decision once, and Claude Code, Cursor and Codex all read the same record. Saving needs no confirmation; if a new decision conflicts with a saved one, the agent asks you.
 </p>
 
-<p align="center"><a href="README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Website</a> · <a href="https://frankzhang.ca/amb/kitchen/">90-second game</a> · <a href="docs/COMPARISON.md">Comparison</a></p>
+<p align="center"><a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/README.zh-CN.md">简体中文</a> · <a href="https://frankzhang.ca/amb">Website</a> · <a href="https://frankzhang.ca/amb/kitchen/">90-second game</a> · <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/COMPARISON.md">Comparison</a></p>
 
 <p align="center">
   <a href="https://pypi.org/project/agent-memory-bridge/"><img src="https://img.shields.io/pypi/v/agent-memory-bridge?label=PyPI&labelColor=0e0f11&color=7b8cff" alt="PyPI" /></a>
   <a href="https://github.com/zzhang82/Agent-Memory-Bridge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/zzhang82/Agent-Memory-Bridge/ci.yml?branch=main&label=CI&labelColor=0e0f11" alt="CI" /></a>
   <a href="https://github.com/zzhang82/Agent-Memory-Bridge/releases"><img src="https://img.shields.io/github/v/release/zzhang82/Agent-Memory-Bridge?label=release&labelColor=0e0f11&color=7b8cff" alt="GitHub Release" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-server-7b8cff?labelColor=0e0f11" alt="MCP server" /></a>
-  <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-7b8cff?labelColor=0e0f11" alt="Python 3.11+" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7b8cff?labelColor=0e0f11" alt="MIT License" /></a>
+  <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-7b8cff?labelColor=0e0f11" alt="Python 3.11+" /></a>
+  <a href="https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-7b8cff?labelColor=0e0f11" alt="MIT License" /></a>
 </p>
 
 An [architecture decision record](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) (ADR) says what was decided, why, and what it replaced. The hard part is keeping it up to date. With AMB, your agent writes the record when you state a decision, reads it before it works, and retires the old version when you change your mind.
@@ -48,7 +48,7 @@ Then talk to your agent as usual:
 
 Words like "from now on", "always use" or "we've decided" trigger a reminder to save (in Cursor and VS Code, on a later tool call). For other wording, the agent goes by the rules that it gets when a session starts.
 
-For Cline, OpenCode and other MCP clients, see [Integrations](docs/INTEGRATIONS.md). AMB tells projects apart by folder name. If two repositories share a name, run a command like `uvx agent-memory-bridge project init --namespace project:api-b` in one of them, before the two commands above. That repository needs at least one commit and a clean worktree.
+For Cline, OpenCode and other MCP clients, see [Integrations](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/INTEGRATIONS.md). AMB tells projects apart by folder name. If two repositories share a name, run a command like `uvx agent-memory-bridge project init --namespace project:api-b` in one of them, before the two commands above. That repository needs at least one commit and a clean worktree.
 
 ## What runs without you
 
@@ -68,9 +68,9 @@ By default, the daily check changes nothing. To let it archive exact copies and 
 nightly = "apply"   # "report" is the default, "off" stops it
 ```
 
-Archived copies are not deleted, and `uvx agent-memory-bridge consolidate --undo <run-id>` brings them back. See [Memory upkeep](docs/MEMORY-UPKEEP.md).
+Archived copies are not deleted, and `uvx agent-memory-bridge consolidate --undo <run-id>` brings them back. See [Memory upkeep](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/MEMORY-UPKEEP.md).
 
-**Where it stops.** Agents are told to save what you stated and problems that they reproduced and fixed, never their own guesses. AMB never picks a winner between two decisions. The reminders say when to save and when to look, but the agent does the work, so a model can still miss one: `memory list` shows what was saved. Claude Code and OpenCode have a hook for every reminder in the table. Cursor and VS Code deliver some later. Codex has hooks for some and Cline for none; there, the agent goes by written rules. See [Integrations](docs/INTEGRATIONS.md).
+**Where it stops.** Agents are told to save what you stated and problems that they reproduced and fixed, never their own guesses. AMB never picks a winner between two decisions. The reminders say when to save and when to look, but the agent does the work, so a model can still miss one: `memory list` shows what was saved. Claude Code and OpenCode have a hook for every reminder in the table. Cursor and VS Code deliver some later. Codex has hooks for some and Cline for none; there, the agent goes by written rules. See [Integrations](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/INTEGRATIONS.md).
 
 ## A decision, the way AMB keeps it
 
@@ -143,7 +143,7 @@ uvx agent-memory-bridge decisions import               # preview
 uvx agent-memory-bridge decisions import --only 1,3,5-7
 ```
 
-Keep `CLAUDE.md` for how to build and test. Move the decisions that change to AMB. See [Scan your agent rules](docs/SCAN.md).
+Keep `CLAUDE.md` for how to build and test. Move the decisions that change to AMB. See [Scan your agent rules](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/SCAN.md).
 
 ## Check pull requests
 
@@ -166,24 +166,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.45.0
+      - uses: zzhang82/Agent-Memory-Bridge@v0.45.1
 ```
 
-For local checks and options, see [Decision check](docs/DECISION-CHECK.md).
+For local checks and options, see [Decision check](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/DECISION-CHECK.md).
 
 ## More than decisions
 
 Agents write these with the tools they already have. Each one keeps its history, like a decision.
 
-- **[Postmortems](docs/POSTMORTEMS.md):** what failed, why, and which test or gate stops it. Agents see it when they change the same files. You can import a folder of Markdown files.
-- **[Open items](docs/OPEN-ITEMS.md):** work that you hand to an agent, with an owner and a date. An item closes only with evidence, and only when someone other than its owner has checked it.
-- **[Skill register](docs/SKILL-REGISTER.md):** which version of a skill is current, and which agents still have an old one.
+- **[Postmortems](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/POSTMORTEMS.md):** what failed, why, and which test or gate stops it. Claude Code and VS Code show it before an agent changes the same files, Cursor and OpenCode after. Codex and Cline do not show it. You can import a folder of Markdown files.
+- **[Open items](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/OPEN-ITEMS.md):** work that you hand to an agent, with an owner and a date. An item closes only with evidence, and only when someone other than its owner has checked it.
+- **[Skill register](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/SKILL-REGISTER.md):** which version of a skill is current, and which agents still have an old one.
 
 Parallel agents can also claim short-lived handoffs, so that two of them do not take the same task.
 
 ## How it compares
 
-The table summarizes each project's own docs as of November and December 2026. Sources, and more projects, are in the [comparison](docs/COMPARISON.md).
+The table summarizes each project's own docs as of November and December 2026. Sources, and more projects, are in the [comparison](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/COMPARISON.md).
 
 | | Rules files (`CLAUDE.md`) | Claude Code auto memory | mem0 and OpenMemory | Trail-Code | **AMB** |
 |---|---|---|---|---|---|
@@ -195,24 +195,24 @@ The table summarizes each project's own docs as of November and December 2026. S
 
 Trail-Code is the closest to AMB, and it also maps your code. Choose it when your team wants to review learnings as files in one repository. Choose AMB when you want one record for all your projects and tools, and an agent that saves a decision when you state it.
 
-AMB is not a general memory for preferences and chat history. You can run it [next to Mem0](docs/WITH-OTHER-MEMORY.md) or another memory layer.
+AMB is not a general memory for preferences and chat history. You can run it [next to Mem0](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/WITH-OTHER-MEMORY.md) or another memory layer.
 
 ## Evidence and limits
 
-In a test with 24 decisions that each changed once, AMB returned no replaced decision for any of 48 questions. It missed the current decision in the top 3 for 8 of them. [Benchmarks](docs/BENCHMARKS.md) has the method, the LoCoMo results, the misses, and the command that reruns each test.
+In a test with 24 decisions that each changed once, AMB returned no replaced decision for any of 48 questions. It missed the current decision in the top 3 for 8 of them. [Benchmarks](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/BENCHMARKS.md) has the method, the LoCoMo results, the misses, and the command that reruns each test.
 
-Version `0.45.0` uses database schema v12. The reminders for old rules, disagreements, late items and postmortems have automated tests, but were not tested in a live agent session. They read the store on your machine, so clients of a remote server do not get them. [Production Status](docs/PRODUCTION-STATUS.md) lists what is verified and what is not.
+Version `0.45.1` uses database schema v12. The reminders for old rules, disagreements, late items and postmortems have automated tests, but were not tested in a live agent session. They read the store on your machine, so clients of a remote server do not get them. [Production Status](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/PRODUCTION-STATUS.md) lists what is verified and what is not.
 
 ## Reference
 
 <details>
 <summary>Install without uv</summary>
 
-AMB requires **Python 3.11+** and Git. Current package/source version: `0.45.0`.
+AMB requires **Python 3.11+** and Git. Current package/source version: `0.45.1`.
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.0
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.1
 .amb-venv/bin/python -m agent_mem_bridge connect cursor --yes
 .amb-venv/bin/python -m agent_mem_bridge triggers install cursor --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
@@ -233,29 +233,29 @@ AMB exposes **13 public MCP tools**:
 
 Set `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1` to add four tools that record multi-step runs: `begin_run`, `record_run_event`, `get_run` and `complete_run`. Everything else on this page is a CLI command.
 
-The protocol cache contract is `300000/public` for discovery and `0/private` for the tool list. See [MCP Compatibility](docs/MCP-2026-COMPATIBILITY.md).
+The protocol cache contract is `300000/public` for discovery and `0/private` for the tool list. See [MCP Compatibility](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/MCP-2026-COMPATIBILITY.md).
 
 </details>
 
-**Privacy.** By default, AMB runs as a local process and keeps one SQLite store in `~/.local/share/agent-memory-bridge`. AMB itself sends nothing off your machine unless you configure a remote server or an outside model, but your coding tool may send recalled records to its model. Ordinary records are not screened, so keep transcripts, hidden reasoning and file contents out of them. See the [Trust Boundary](docs/TRUST-BOUNDARY.md).
+**Privacy.** By default, AMB runs as a local process and keeps one SQLite store in `~/.local/share/agent-memory-bridge`. AMB itself sends nothing off your machine unless you configure a remote server or an outside model, but your coding tool may send recalled records to its model. Ordinary records are not screened, so keep transcripts, hidden reasoning and file contents out of them. See the [Trust Boundary](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/TRUST-BOUNDARY.md).
 
-**Remote server.** To share one store between machines, run AMB over HTTP with a token and a role for each client. See [Remote Deployment](docs/REMOTE-DEPLOYMENT.md).
+**Remote server.** To share one store between machines, run AMB over HTTP with a token and a role for each client. See [Remote Deployment](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/REMOTE-DEPLOYMENT.md).
 
 | Read | For |
 |---|---|
-| [Integrations](docs/INTEGRATIONS.md) | Every client, manual config, and [rules to paste](docs/INTEGRATIONS.md#rules-to-paste) when a client has no hooks |
-| [Configuration](docs/CONFIGURATION.md) | Every setting |
-| [Install for Agents](INSTALL_FOR_AGENTS.md) | The full install steps, for an agent to follow |
-| [ADR-0003](docs/adr/0003-memory-upkeep.md) | Why upkeep, trust and history work the way they do |
-| [Memory Hygiene](docs/MEMORY-HYGIENE.md) | What belongs in AMB, and what belongs in a linter |
-| [Architecture](docs/ARCHITECTURE.md) and [Glossary](docs/GLOSSARY.md) | How the parts fit, and what the code calls them |
-| [Knowledge Explorer](docs/KNOWLEDGE-EXPLORER.md) | A read-only view of what AMB knows about a project |
-| [Examples](examples/README.md) | Demos and sample output |
+| [Integrations](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/INTEGRATIONS.md) | Every client, manual config, and [rules to paste](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/INTEGRATIONS.md#rules-to-paste) when a client has no hooks |
+| [Configuration](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/CONFIGURATION.md) | Every setting |
+| [Install for Agents](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/INSTALL_FOR_AGENTS.md) | The full install steps, for an agent to follow |
+| [ADR-0003](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/adr/0003-memory-upkeep.md) | Why upkeep, trust and history work the way they do |
+| [Memory Hygiene](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/MEMORY-HYGIENE.md) | What belongs in AMB, and what belongs in a linter |
+| [Architecture](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/ARCHITECTURE.md) and [Glossary](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/GLOSSARY.md) | How the parts fit, and what the code calls them |
+| [Knowledge Explorer](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/KNOWLEDGE-EXPLORER.md) | A read-only view of what AMB knows about a project |
+| [Examples](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/examples/README.md) | Demos and sample output |
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request. Report security issues as described in [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/CONTRIBUTING.md) before you open a pull request. Report security issues as described in [SECURITY.md](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/SECURITY.md).
 
-Licensed under [MIT](LICENSE).
+Licensed under [MIT](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/LICENSE).
 
 <!-- mcp-name: io.github.zzhang82/agent-memory-bridge -->

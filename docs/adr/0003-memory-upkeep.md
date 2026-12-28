@@ -5,7 +5,7 @@ Date: 2026-12-25
 
 ## Why
 
-AMB is meant to replace the memory that coding agents ship with. A store that only grows gets worse: copies pile up, expired rules stay in recall, two records disagree, and work that was handed out is never closed because closing it depended on someone remembering. Four issues describe parts of that one problem:
+AMB keeps a project's decisions next to the memory that coding agents ship with. A store that only grows gets worse: copies pile up, expired rules stay in recall, two records disagree, and work that was handed out is never closed because closing it depended on someone remembering. Four issues describe parts of that one problem:
 
 - #162: a nightly consolidation in three layers.
 - #165: open items that surface when they go stale, and cannot be closed by their own author.

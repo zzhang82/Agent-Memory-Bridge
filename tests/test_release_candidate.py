@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shutil
 import tomllib
 from pathlib import Path
@@ -92,7 +93,7 @@ def test_readmes_use_v0381_release_identity() -> None:
     english = (ROOT / "README.md").read_text(encoding="utf-8")
     chinese = (ROOT / "README.zh-CN.md").read_text(encoding="utf-8")
     server_json = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
-    assert CURRENT == "0.45.0"
+    assert CURRENT == "0.45.1"
     assert f"Current package/source version: `{CURRENT}`." in english
     assert f"当前包/源码版本：`{CURRENT}`。" in chinese
     assert f"agent-memory-bridge=={CURRENT}" in english
@@ -110,6 +111,37 @@ def test_readmes_use_v0381_release_identity() -> None:
     assert len(server_json["description"]) <= 100  # MCP Registry server.json maxLength
 
 
+def test_readme_links_work_on_pypi() -> None:
+    """PyPI shows README.md without the repository, so a relative link there is a 404."""
+
+    # Inline links (with or without a title), reference definitions, and HTML in either quote style.
+    link_pattern = re.compile(
+        r"\]\(\s*<?([^)\s>]+)|^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)|\b(?:href|src)\s*=\s*[\"']([^\"']+)", re.MULTILINE
+    )
+
+    def prose(name: str) -> str:
+        return re.sub(r"^(`{3,}).*?^\1", "", (ROOT / name).read_text(encoding="utf-8"), flags=re.MULTILINE | re.DOTALL)
+
+    def anchors(name: str) -> set[str]:
+        headings = re.findall(r"^#+ +(.+?) *$", prose(name), flags=re.MULTILINE)
+        return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
+
+    assert link_pattern.findall("[a](b.md \"t\")\n[c]: d.md\n<a href='e.md'>") == [
+        ("b.md", "", ""),
+        ("", "d.md", ""),
+        ("", "", "e.md"),
+    ]
+    links = ["".join(match) for match in link_pattern.findall(prose("README.md"))]
+    assert [link for link in links if not link.startswith(("https://", "#"))] == []
+    repository = "https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/"
+    targets = [link.removeprefix(repository) for link in links if link.startswith((repository, "#"))]
+    assert len(targets) > 20
+    for target in targets:
+        name, _, anchor = target.partition("#")
+        assert (ROOT / (name or "README.md")).is_file(), target
+        assert not anchor or anchor in anchors(name or "README.md"), target
+
+
 def test_current_package_and_source_docs_use_published_identity() -> None:
     package_version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     status = (ROOT / "docs" / "PRODUCTION-STATUS.md").read_text(encoding="utf-8")
@@ -124,11 +156,13 @@ def test_current_package_and_source_docs_use_published_identity() -> None:
     assert "no automatic learning" in announcement
     contract = (ROOT / "docs/evidence/v0.35.0-lifecycle/CONTRACT.md").read_text(encoding="utf-8")
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "v0.45.1 — New README and Install Guides" in announcement
+    assert "v0.45.1 — New README and Install Guides" in changelog
+    assert "v0.45.1 source/release line" in changelog
+    assert "ghcr.io/zzhang82/agent-memory-bridge:0.45.1" in announcement
     assert "v0.45.0 — Memory Upkeep, Open Items and Postmortems" in announcement
     assert "v0.45.0 — Memory Upkeep, Open Items and Postmortems" in changelog
     assert "v0.45.0 source/release line" in changelog
-    assert "ghcr.io/zzhang82/agent-memory-bridge:0.45.0" in announcement
-    assert "v0.44.1 — First-Run Fixes and Worktrees" in announcement
     assert "v0.44.1 — First-Run Fixes and Worktrees" in changelog
     assert "v0.44.1 source/release line" in changelog
     assert "v0.44.0 — Bundled Skills and One Default Namespace" in changelog

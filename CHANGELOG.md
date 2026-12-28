@@ -8,6 +8,17 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
+## v0.45.1 — New README and Install Guides
+
+- Rewrites the README in both languages around what AMB does now: agents write the record, check it and keep it current, and ask you when decisions conflict. The hero images are new (#191).
+- The links in the README work on the PyPI page. They were relative, so PyPI answered 404.
+- `INSTALL_FOR_AGENTS.md` and `llms-install.md` start with the plugin or `uvx`, add the reminders, and say to save a stated decision without asking. They used to start with a virtual environment and `project init`. They and the `amb-connect` skill now tell the human what will change, and wait for a yes, before the first write.
+- The postmortem guide, the `amb` skill and the `postmortem` help say when each client shows the reminder, and which clients do not (#192).
+- The quickstart demo ignores the caller's `AGENT_MEMORY_BRIDGE_*` settings, so it cannot write to a real store, and it ends with the decision printed as an ADR (#191).
+- Leaves behavior, schema v12, the 13 default tools and the tool-schema digest unchanged.
+
+See [v0.45.1 announcement](docs/v0.45.1-announcement.md).
+
 ## v0.45.0 — Memory Upkeep, Open Items and Postmortems
 
 - Adds `consolidate`: a report of copies, expired records, records that may disagree, and a trust score with its reasons for each record. `--apply` archives copies without deleting them, `--undo <run-id>` reverses a run, also one that stopped partway, and runs can be undone in any order (#172). `--layer 3` asks a model you configure (#162). Records that differ only in case, punctuation or the form of a character are listed and stay, because they can name two files (#171, #181).
@@ -25,7 +36,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - The new session-start and file reminders read the store on the same machine, so a client of a remote authority does not get them (#176).
 - The new records are ordinary memories. The schema stays v12, and the 13 default tools and the tool-schema digest are unchanged, so clients that are still on 0.44.1 can use the same store.
 
-See [v0.45.0 announcement](docs/v0.45.0-announcement.md), [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md), [Postmortems](docs/POSTMORTEMS.md) and [Skill register](docs/SKILL-REGISTER.md).
+See the v0.45.0 GitHub Release, [Memory upkeep](docs/MEMORY-UPKEEP.md), [Open items](docs/OPEN-ITEMS.md), [Postmortems](docs/POSTMORTEMS.md) and [Skill register](docs/SKILL-REGISTER.md).
 
 ## v0.44.1 — First-Run Fixes and Worktrees
 
@@ -333,7 +344,8 @@ See [Production Status](docs/PRODUCTION-STATUS.md) for current-source facts.
 | v0.32.1 source/release line | **PyPI Distribution** | The release line adds a PyPI install path and release-triggered Trusted Publishing without changing runtime behavior, schema, public MCP surface, or authority boundaries. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.32.2 source/release line | **Governed Project Memory** | Repositions AMB around governed project memory, synchronizes the new hero and bilingual README story, and makes install-versus-client-registration boundaries explicit without changing runtime behavior or authority. | [Production Status](docs/PRODUCTION-STATUS.md), [Integrations](docs/INTEGRATIONS.md) |
 | v0.33.0 source/release line | **Operationalization** | Fresh-session first-win evidence, MCP 2.x floor/latest gates, cross-platform liveness semantics, public/internal error separation, and single-authority multi-machine guidance strengthen release and operational confidence without expanding durable authority. | [MCP compatibility](docs/MCP-2026-COMPATIBILITY.md) |
-| v0.45.0 source/release line | **Memory Upkeep, Open Items and Postmortems** | `consolidate` and `memory trail` (#162), postmortems (#163), a skill register (#164) and open items (#165), with a daily report; `scan`, `decisions import` and the session-start reminder name rule files that still state a replaced decision (#179). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.45.0 announcement](docs/v0.45.0-announcement.md) |
+| v0.45.1 source/release line | **New README and Install Guides** | A README around the decision record that agents keep (#191), links that work on PyPI, install guides for agents that match how decisions are saved, and when each client shows the postmortem reminder (#192). No change in behavior. | [v0.45.1 announcement](docs/v0.45.1-announcement.md) |
+| v0.45.0 source/release line | **Memory Upkeep, Open Items and Postmortems** | `consolidate` and `memory trail` (#162), postmortems (#163), a skill register (#164) and open items (#165), with a daily report; `scan`, `decisions import` and the session-start reminder name rule files that still state a replaced decision (#179). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.44.1 source/release line | **First-Run Fixes and Worktrees** | A worktree shares its main checkout's namespace (#158); OpenCode reminders reach the agent (#159); `memory` commands read the namespace agents store in, `triggers test` fails when nothing is installed, `memory forget --dry-run`, and a comparison with Trail-Code and Claude Code's own memory (#160). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.44.0 source/release line | **Bundled Skills and One Default Namespace** | The `amb` and `amb-connect` skills ship with the plugin, with server instructions and an update tip (#155); reminders, skills and `decisions` commands share one default namespace, and `browse` leaves out replaced records (#156). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.43.0 source/release line | **Rules Scan, Better Recall, and Public Benchmarks** | `agent-memory-bridge scan` checks agent rules files against the repo (#148); sentence-query ranking and Porter stemming raise LoCoMo evidence hit@10 from 53.4% to 71.2% (#146, #149); decision-recall benchmark and the Mem0 side-by-side guide (#151); MCP SDK 2.4 digest compatibility (#147). Schema v12 and 13 default tools stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |

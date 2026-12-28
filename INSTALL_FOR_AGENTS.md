@@ -2,13 +2,13 @@
 
 This guide is written for coding agents that are helping a human install Agent
 Memory Bridge into an MCP-compatible client. The normal release install path is
-PyPI; an exact source checkout remains the publication-independent evaluation
-and development path.
+PyPI, through `uvx` or in a Python environment; an exact source checkout is for
+development.
 
 > **Recommended Agent Route**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
 > - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
 > - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
-> The Claude Code plugin includes both. For other agents, run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
+> The Claude Code plugin includes both. For other agents, once the human has [agreed](#ask-before-you-install), run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 Use it as an agent-readable setup protocol. Do not treat it as a runtime,
 watcher, scheduler, or hosted service.
@@ -20,7 +20,7 @@ For the shortest manual procedure, start with [`llms-install.md`](llms-install.m
 Agent Memory Bridge is a local-first stdio MCP server for reusable engineering
 memory and lightweight coordination.
 
-Current package/source version is `0.45.0`. The current source exposes 13 public MCP tools by default (17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) and includes the read-only Knowledge Explorer CLI. The pinned `v0.27.0` release is a historical published baseline that exposes all 17:
+Current package/source version is `0.45.1`. The current source exposes 13 public MCP tools by default (17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) and includes the read-only Knowledge Explorer CLI. The pinned `v0.27.0` release is a historical published baseline that exposes all 17:
 
 - `store`, `recall`, `browse`, `stats`, `export`
 - `forget`, `feedback`, `promote`, `annotate`, `revise`
@@ -29,8 +29,8 @@ Current package/source version is `0.45.0`. The current source exposes 13 public
 
 The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. Its historical archive URL was `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.27.0.zip`.
 
-The current source/package line is `0.45.0`. Install the release package with
-`<venv-python> -m pip install agent-memory-bridge==0.45.0`. Use a source checkout
+The current source/package line is `0.45.1`. Install the release package with
+`<venv-python> -m pip install agent-memory-bridge==0.45.1`. Use a source checkout
 with `<venv-python> -m pip install -e .` when evaluating an exact checkout.
 Published source releases and pinned archives are listed in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases); an older one is the v0.30.0 source archive, `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`.
 
@@ -43,7 +43,7 @@ current effective vote per receipt-bound subject. It remains shadow-only and
 does not change memory records, recall results, or ranking behavior.
 
 Run tools create explicit server-minted handles and append bounded episode
-evidence. The current 0.45.0 source/package line uses schema v12 with the implemented Knowledge Explorer over existing governed-v2
+evidence. The current 0.45.1 source/package line uses schema v12 with the implemented Knowledge Explorer over existing governed-v2
 episode authority plus an internal exact-key Dynamic State lane. Dynamic State
 uses typed status/owner/restore commands, version/database-epoch guards,
 lifecycle idempotency, immutable mutation/request-outcome history, and a
@@ -51,143 +51,147 @@ rebuildable state head; it adds no MCP tools and does not alter memory recall,
 ranking, policy, prompts, or ordinary memory. Run rows remain durable authority;
 downstream utility and consolidation remain shadow-only.
 
-## Ask Before You Configure
+## Ask Before You Install
 
-Ask the human these questions before writing config:
+Before the first command, tell the human:
+
+- which files will change: the client's MCP config, plus the hooks and rules
+  that `triggers install` writes. The Claude Code plugin adds the server, the
+  hooks and both skills.
+- that agents will save the decisions that the human states, without asking
+  each time.
+
+Then ask:
 
 1. Which MCP client should launch the bridge?
-2. Where should the local bridge home live?
-3. What source client label should be written into provenance metadata?
+2. Should the config be for this project or for the user?
+3. Is the default store, `~/.local/share/agent-memory-bridge`, fine? Every
+   client that should share decisions uses the same store. For another one, set
+   `home = "<folder>"` under `[bridge]` in
+   `~/.config/agent-memory-bridge/config.toml` first. The server, the hooks and
+   the commands all read it there.
 
-Unless the human asks for an alternative, use the isolated Python venv baseline
-below. Local editable checkout, optional `uvx`, and Docker remain optional
-routes. For the Phase 1 pilot, all clients must share the same user-chosen
-persistent `AGENT_MEMORY_BRIDGE_HOME`.
+Wait for a yes before you write anything, skills included.
 
 ## Safe Install Path
 
-1. Inspect `llms-install.md`, `docs/INTEGRATIONS.md`, and
-   `docs/CONFIGURATION.md`.
-2. Use the available Python 3.11+ launcher. Examples use `python`; on many
-   Linux systems use `python3`; on Windows `py -3` may be appropriate. Create
-   an isolated environment:
+If another repository with the same folder name already uses AMB, name this one
+first. See [Two Repositories With One Name](#two-repositories-with-one-name).
 
-   ```bash
-   python -m venv .amb-venv
+1. For Claude Code, install the plugin. It adds the server, the reminder hooks
+   and both skills, so skip to step 4:
+
+   ```text
+   /plugin marketplace add zzhang82/Agent-Memory-Bridge
+   /plugin install amb@agent-memory-bridge
    ```
 
-3. Derive the venv interpreter as described in `llms-install.md`, then install
-   the current release with `<venv-python> -m pip install agent-memory-bridge==0.45.0`.
-   For an exact source checkout, use `<venv-python> -m pip install -e .`.
-4. Choose one persistent bridge home directory owned by the human and use it in
-   every pilot client config.
-5. Configure the approved client with `connect <client> --yes`, or copy the
-   generic stdio shape below (or the matching shape in `docs/INTEGRATIONS.md`)
-   by hand. `connect` writes `.mcp.json` (Claude Code project scope, or VS Code
+2. For Cursor, Codex, Cline or VS Code, preview both changes in the project
+   folder. For Cline, add `--scope user` to `connect`:
+
+   ```bash
+   uvx agent-memory-bridge connect <client> --dry-run
+   uvx agent-memory-bridge triggers install <client> --dry-run
+   ```
+
+   Once the human agrees, add the server:
+
+   ```bash
+   uvx agent-memory-bridge connect <client> --yes
+   ```
+
+   `connect <client> --check` does not change the client config, but it starts the
+   server and may create the store. A preview prints the whole config file, so let
+   the human read it locally, and keep values that do not belong to AMB out of the
+   chat.
+
+   `connect` writes `.mcp.json` (Claude Code project scope, or VS Code
    Copilot project format), `.cursor/mcp.json`, `.codex/config.toml`,
-   `.vscode/mcp.json`, or Cline settings (`cline_mcp_settings.json`).
-   `triggers install <client> --yes` writes per-client hook entries and
-   instruction rules: `.claude/settings.json`, `.cursor/hooks.json`,
-   `.codex/hooks.json`, `AGENTS.md`, `.github/hooks/amb-triggers.json`,
-   `.github/copilot-instructions.md`, `.clinerules/amb-triggers.md`, and
-   `.cline/rules/amb-triggers.md`.
-   Remote HTTP clients use `connect <client> --url <url> --token-file <path>`.
-   `--scope user` is the recommended scope for a bearer token. Project-scope
-   token writes require `--allow-project-token`, and that config file must stay
-   gitignored and uncommitted.
+   `.vscode/mcp.json`, or Cline settings (`cline_mcp_settings.json`). For
+   OpenCode and other clients, copy the matching shape in
+   [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) by hand.
+   Remote HTTP clients use
+   `connect <client> --url <url> --token-file <path> --scope user`.
+   Project-scope token writes require `--allow-project-token`, and that config
+   file must stay gitignored and uncommitted.
+3. Add the reminders, which tell the agent when to use the tools:
+
+   ```bash
+   uvx agent-memory-bridge triggers install <client> --yes
+   ```
+
+   This writes per-client hook entries and instruction rules:
+   `.claude/settings.json`, `.cursor/hooks.json`, `.codex/hooks.json`,
+   `AGENTS.md`, `.github/hooks/amb-triggers.json`,
+   `.github/copilot-instructions.md`, `.clinerules/amb-triggers.md`,
+   `.cline/rules/amb-triggers.md`, and `.opencode/plugins/amb-triggers.js`.
+   In Codex, the human approves the new hooks with `/hooks`.
    New untracked project files mark the Git worktree dirty. `explore` and
    `inspect` report `dirty_worktree` until those files are committed or
    gitignored.
-6. Run local checks:
+4. Run local checks:
 
-   ```text
-   <venv-python> -m agent_mem_bridge doctor
-   <venv-python> -m agent_mem_bridge verify
+   ```bash
+   uvx agent-memory-bridge doctor
+   uvx agent-memory-bridge verify
    ```
 
    `doctor` checks local prerequisites and paths. `verify` launches an isolated
    AMB stdio runtime. Neither proves the client loaded its config.
-7. If the client already has a running MCP server process, ask the human to
-   restart that client, then use its MCP status/tool view to confirm the server
-   registration and its 13 public tools (17 with
+5. Ask the human to restart or reload the client, then use its MCP status/tool
+   view to confirm the server registration and its 13 public tools (17 with
    `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`).
 
-An optional bridge `config.toml` is not required for this baseline. If its
-default path has no file, `doctor` may warn and the baseline server can still
-run.
+An optional bridge `config.toml` is not required. If its default path has no
+file, `doctor` may warn and the server can still run.
 
-`uvx` remains an optional GitHub shortcut when `uv` is already installed. It is
-not a prerequisite for the baseline path.
+Without `uv`, create a venv and derive its interpreter as described in
+[`llms-install.md`](llms-install.md#install-without-uv), install the current
+release with `<venv-python> -m pip install agent-memory-bridge==0.45.1`, and
+read `uvx agent-memory-bridge` in this guide as
+`<venv-python> -m agent_mem_bridge`.
 
-## Recommended Generic Stdio Shape
+## After Setup
 
-Use this shape when the client supports JSON `mcpServers` config:
+The human talks to the agent as usual. When they state a decision:
 
-```json
-{
-  "mcpServers": {
-    "agentMemoryBridge": {
-      "command": "/path/to/agent-memory-bridge/.amb-venv/bin/python",
-      "args": ["-m", "agent_mem_bridge"],
-      "cwd": "/path/to/agent-memory-bridge",
-      "env": {
-        "AGENT_MEMORY_BRIDGE_HOME": "/path/to/bridge-home",
-        "AGENT_MEMORY_BRIDGE_CONFIG": "/path/to/agent-memory-bridge-config.toml",
-        "AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT": "generic",
-        "AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT": "stdio"
-      }
-    }
-  }
-}
-```
+1. `recall` the topic.
+2. If nothing current conflicts, `store` the decision right away, without
+   asking, and tell the human in one line.
+3. If it replaces or contradicts a current decision, ask once, then `revise`
+   the old record.
 
-The generic installer contract and command shapes live in `docs/INTEGRATIONS.md`.
-
-## Project Learning After Setup
-
-The human-facing first-value path is: connect AMB, bootstrap repository WHAT,
-teach one explicit project WHY in natural language, then prove it in a fresh
-session with Inspect and Explore. See
-[Project Initialization](docs/INTEGRATIONS.md#project-initialization) for that journey.
-`doctor` and `verify` remain optional health/troubleshooting checks; they are
-not required before bootstrap.
-
-When the human explicitly says something equivalent to "Remember that we decided
-X because Y," persist an explicit structured project decision through the
-existing public MCP `store` contract. Do not silently infer a durable decision
-from repository code, automatically promote conversational text, or archive
-transcripts.
-
-For a decision, store content conceptually equivalent to:
+Store content like this, with `kind="memory"` and `namespace="project:<name>"`:
 
 ```text
 record_type: decision
 claim: <the decision>
 reason: <why it was made>
-scope: project:<namespace>
-confidence: observed
 ```
 
 For an explicit constraint, use `record_type: constraint` with the same claim
-and reason fields. Keep `kind="memory"` and `namespace="project:<name>"`. The
-human Quick Start should not require those fields.
+and reason fields. Do not infer a decision from repository code, store your own
+guesses, or archive transcripts. The `amb` skill has the full procedure.
 
-After a later session asks a related question, `inspect` explains why that
-active project WHY surfaced for the question. `explore` shows what AMB currently
-knows about the project and how eligible WHAT and WHY are connected. Inspect
-does not list every durable record. Explore does not rank context for the model.
+Most projects need no setup: the namespace is
+`project:<repository folder name>`, in lowercase with hyphens.
 
-If repository WHAT is unavailable, recover with `project init .` or an explicit
-`bootstrap-repo . --namespace project:<name>` after the worktree is clean. Dirty
-worktrees, changed HEAD, and missing bindings do not auto-refresh. Project Init
-may suggest a namespace, but it still requires explicit confirmation before
-binding.
+`inspect` explains why a decision surfaced for a question, and `explore` shows
+what AMB knows about the project. Both only read.
 
-To read a namespace that is already bound to the current checkout, run
-`project resolve .`. It prints JSON and does not create, rebind, or refresh
-anything. A host adapter should use the `namespace` field from a `bound` result
-instead of reconstructing `project:<slug>` from the directory name. Provenance
-such as `client_workspace` does not choose the namespace. This is not an MCP tool.
+## Two Repositories With One Name
+
+Name one of them before you run `connect` and `triggers install` in it:
+
+```bash
+uvx agent-memory-bridge project init --namespace project:<another-name>
+uvx agent-memory-bridge project resolve .   # prints the binding, changes nothing
+```
+
+`project init` needs at least one commit and a clean worktree, and the files
+from the install make the worktree dirty. `project init` also lets `explore`
+show facts from the code next to the decisions. See
+[Project Initialization](docs/INTEGRATIONS.md#project-initialization).
 
 ## Optional First Run Guide
 
@@ -195,8 +199,8 @@ After the client is connected, use
 `first-run` as a product guide that is read-only with respect to user memory and client configuration:
 
 ```text
-<venv-python> -m agent_mem_bridge first-run --namespace project:demo --query "What should I check before submitting changes?"
-<venv-python> -m agent_mem_bridge first-run --namespace project:demo --query "What should I check before submitting changes?" --format json
+uvx agent-memory-bridge first-run --namespace project:demo --query "What should I check before submitting changes?"
+uvx agent-memory-bridge first-run --namespace project:demo --query "What should I check before submitting changes?" --format json
 ```
 
 The report names the home folder and the database it reads. It guides a human and connected coding agent through:
@@ -218,28 +222,29 @@ Run `doctor` or `verify` when connection health is unresolved.
 After asking a task question, inspect the existing governed result without changing user memory, state, or configuration:
 
 ```text
-<venv-python> -m agent_mem_bridge inspect --namespace project:demo --query "What should I check before submitting changes?"
-<venv-python> -m agent_mem_bridge inspect --namespace project:demo --query "What should I check before submitting changes?" --format json
+uvx agent-memory-bridge inspect --namespace project:demo --query "What should I check before submitting changes?"
+uvx agent-memory-bridge inspect --namespace project:demo --query "What should I check before submitting changes?" --format json
 ```
 
 `inspect` shows selected task memory, evidence-backed reasons, relevant governed exclusions, and review-required items. It does not browse every record, submit feedback, prove that a memory was applied, or claim that memory caused an outcome.
 
-## First Useful Memory Loop
+## Prove It Across Two Sessions
 
-After the bridge is connected, prove value with a small project memory:
+Store one real, non-secret decision that the human stated. Then open a fresh
+session on the same store and ask a question that it answers:
 
 ```text
 # In the configured MCP client, call these MCP tools; they are not terminal commands.
 store(
   namespace="project:demo",
   kind="memory",
-  content="claim: Run the code generator after schema edits."
+  content="record_type: decision\nclaim: Run the code generator after schema edits.\nreason: Stale clients broke the build."
 )
 
 recall(
   namespace="project:demo",
   kind="memory",
-  query="schema edit generator gotcha",
+  query="what to run after a schema edit",
   evidence_context={
     "model": "<caller-declared model label>",
     "harness": "<caller-declared harness label>",
@@ -248,8 +253,8 @@ recall(
 )
 ```
 
-The goal is not to create a large memory dump. The goal is to prove that a later
-session can recover a specific engineering gotcha without the human retyping it.
+The point is that a later session finds the decision without the human
+repeating it.
 
 For non-empty `kind="memory"` text recall, the response can include a 15-minute
 `recall_receipt`. The returned rows, database epoch, complete exposure set,
@@ -286,11 +291,6 @@ append a `correction` or `retraction` with the current
 client or session labels cannot create additional votes for the same signed
 retrieval subject.
 
-If a separate helper is present, keep it on this path: check AMB, connect one
-MCP client, store one real gotcha, recall it, and optionally render a Task Brief
-that labels used, ignored, and needs-review context. AMB remains the durable
-authority for the memory.
-
 ## What Not To Do
 
 Do not:
@@ -314,8 +314,8 @@ task runner, scheduler, watcher, or unreviewed writeback path.
 
 ## Install Feedback
 
-Reply with pilot outcomes to
-[Discussion #4](https://github.com/zzhang82/Agent-Memory-Bridge/discussions/4).
-Use the [client integration issue form](https://github.com/zzhang82/Agent-Memory-Bridge/issues/new?template=client_integration_request.yml)
-for a separate reproducible setup or client-doc defect. Remove secrets, private
-paths, and memory contents before submitting.
+Offer the human a draft of the outcome for
+[Discussion #4](https://github.com/zzhang82/Agent-Memory-Bridge/discussions/4),
+or for the [client integration issue form](https://github.com/zzhang82/Agent-Memory-Bridge/issues/new?template=client_integration_request.yml)
+when a setup or client-doc defect can be reproduced. Leave secrets, private
+paths and memory contents out of it. Do not post it yourself: both are public.

@@ -14,7 +14,7 @@ python -c "import os; from pathlib import Path; print((Path('.amb-venv') / ('Scr
 Use the printed interpreter as `<venv-python>`:
 
 ```text
-<venv-python> -m pip install agent-memory-bridge==0.45.0
+<venv-python> -m pip install agent-memory-bridge==0.45.1
 <venv-python> -m agent_mem_bridge doctor
 <venv-python> -m agent_mem_bridge verify
 ```
@@ -27,9 +27,20 @@ For an exact source checkout, use `<venv-python> -m pip install -e .` instead of
 
 Default when unset: `~/.local/share/agent-memory-bridge`.
 
-For a shared pilot, set one absolute `AGENT_MEMORY_BRIDGE_HOME` and reuse it in every client. Do not point a new install at an old home unless the operator wants that existing database.
+For another home, set `home` under `[bridge]` in `~/.config/agent-memory-bridge/config.toml` before you connect: `connect`, the hooks and `project init` read it there. An `AGENT_MEMORY_BRIDGE_HOME` in a client's MCP entry reaches the server only, not the hooks. Do not point a new install at an old home unless the operator wants that existing database.
 
 An optional config file can live at `~/.config/agent-memory-bridge/config.toml`. Copy from `config.example.toml` only if a non-default setting is required.
+
+### Two repositories with one name
+
+AMB names a project after its folder. When two repositories share a folder name, name one of them before you connect it, because `project init` needs at least one commit and a clean worktree, and the installed files make the worktree dirty:
+
+```text
+<venv-python> -m agent_mem_bridge project init . --namespace project:<another-name>
+<venv-python> -m agent_mem_bridge project resolve .
+```
+
+`project resolve` only reads an existing binding.
 
 ## 3. Generic host shape
 
@@ -106,7 +117,7 @@ docker run --rm -i \
   -e AGENT_MEMORY_BRIDGE_DEFAULT_SOURCE_CLIENT=generic \
   -e AGENT_MEMORY_BRIDGE_DEFAULT_CLIENT_TRANSPORT=stdio \
   -v /absolute/path/to/bridge-home:/data/agent-memory-bridge \
-  ghcr.io/zzhang82/agent-memory-bridge:0.45.0 \
+  ghcr.io/zzhang82/agent-memory-bridge:0.45.1 \
   agent-memory-bridge serve --transport stdio
 ```
 
@@ -114,11 +125,4 @@ Keep stdin open. The container runs as UID 10001, so on Linux give it the folder
 
 ## 6. Hand-off
 
-Restart or reload the host. Continue with [tool profiles](tool_profiles.md) and [verification](verification_and_repair.md). Initialize a project only after the host lists the tools:
-
-```text
-<venv-python> -m agent_mem_bridge project init .
-<venv-python> -m agent_mem_bridge project resolve .
-```
-
-`project init` proposes a namespace and waits for confirmation. `project resolve` only reads an existing binding.
+Restart or reload the host. Continue with [tool profiles](tool_profiles.md) and [verification](verification_and_repair.md).
