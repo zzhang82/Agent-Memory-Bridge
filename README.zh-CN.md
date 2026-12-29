@@ -166,7 +166,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.45.1
+      - uses: zzhang82/Agent-Memory-Bridge@v0.45.2
 ```
 
 本地检查和选项见 [Decision check](docs/DECISION-CHECK.md)（英文）。
@@ -201,18 +201,18 @@ AMB 不是用来记偏好和聊天内容的通用记忆。它可以和 [Mem0](do
 
 在一组测试里，24 条决策各改过一次，一共问 48 个问题，AMB 一次也没有返回被替换的决策；有 8 个问题，它没能在前 3 条里给出当前决策。[Benchmarks](docs/BENCHMARKS.md)（英文）里有测试方法、LoCoMo 结果、答错的题，以及重跑每项测试的命令。
 
-版本 `0.45.1`，数据库 schema v12。针对旧规则、矛盾决策、过期事项和事故复盘的提醒有自动化测试，但还没有在真实的 agent 会话里测过。它们读的是你本机的存储，所以连远程服务器的客户端收不到。哪些验证过、哪些没有，见[生产状态](docs/PRODUCTION-STATUS.md)（英文）。
+版本 `0.45.2`，数据库 schema v12。针对旧规则、矛盾决策、过期事项和事故复盘的提醒有自动化测试，但还没有在真实的 agent 会话里测过。它们读的是你本机的存储，所以连远程服务器的客户端收不到。哪些验证过、哪些没有，见[生产状态](docs/PRODUCTION-STATUS.md)（英文）。
 
 ## 参考
 
 <details>
 <summary>不用 uv 安装</summary>
 
-AMB 需要 **Python 3.11+** 和 Git。当前包/源码版本：`0.45.1`。
+AMB 需要 **Python 3.11+** 和 Git。当前包/源码版本：`0.45.2`。
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.1
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.2
 .amb-venv/bin/python -m agent_mem_bridge connect cursor --yes
 .amb-venv/bin/python -m agent_mem_bridge triggers install cursor --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor

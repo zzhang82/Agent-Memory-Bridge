@@ -166,7 +166,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: zzhang82/Agent-Memory-Bridge@v0.45.1
+      - uses: zzhang82/Agent-Memory-Bridge@v0.45.2
 ```
 
 For local checks and options, see [Decision check](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/DECISION-CHECK.md).
@@ -201,18 +201,18 @@ AMB is not a general memory for preferences and chat history. You can run it [ne
 
 In a test with 24 decisions that each changed once, AMB returned no replaced decision for any of 48 questions. It missed the current decision in the top 3 for 8 of them. [Benchmarks](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/BENCHMARKS.md) has the method, the LoCoMo results, the misses, and the command that reruns each test.
 
-Version `0.45.1` uses database schema v12. The reminders for old rules, disagreements, late items and postmortems have automated tests, but were not tested in a live agent session. They read the store on your machine, so clients of a remote server do not get them. [Production Status](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/PRODUCTION-STATUS.md) lists what is verified and what is not.
+Version `0.45.2` uses database schema v12. The reminders for old rules, disagreements, late items and postmortems have automated tests, but were not tested in a live agent session. They read the store on your machine, so clients of a remote server do not get them. [Production Status](https://github.com/zzhang82/Agent-Memory-Bridge/blob/main/docs/PRODUCTION-STATUS.md) lists what is verified and what is not.
 
 ## Reference
 
 <details>
 <summary>Install without uv</summary>
 
-AMB requires **Python 3.11+** and Git. Current package/source version: `0.45.1`.
+AMB requires **Python 3.11+** and Git. Current package/source version: `0.45.2`.
 
 ```bash
 python3 -m venv .amb-venv
-.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.1
+.amb-venv/bin/python -m pip install agent-memory-bridge==0.45.2
 .amb-venv/bin/python -m agent_mem_bridge connect cursor --yes
 .amb-venv/bin/python -m agent_mem_bridge triggers install cursor --yes
 .amb-venv/bin/python -m agent_mem_bridge doctor
