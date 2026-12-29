@@ -8,6 +8,9 @@ development.
 > **Recommended Agent Route**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
 > - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
 > - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
+>
+> For duplicate folder names, get approval and run `project init --namespace project:<unique-name>` on a clean checkout with a commit before installing project skills or writing client files. Without uv, create the venv outside the checkout.
+>
 > The Claude Code plugin includes both. For other agents, once the human has [agreed](#ask-before-you-install), run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 Use it as an agent-readable setup protocol. Do not treat it as a runtime,
