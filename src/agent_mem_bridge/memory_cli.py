@@ -23,18 +23,21 @@ from .storage import MemoryStore
 from .structured_record import parse_structured_content
 
 # A record is superseded when a revision names it as a predecessor, or a current
-# supersedes edge targets it. Current means the source is an ordinary memory that
-# still exists, is not a hidden learning candidate, and is not itself superseded.
+# supersedes edge targets it. Current means the source is an ordinary memory in the
+# same namespace that still exists, is not a hidden learning candidate, and is not
+# itself superseded. CROSS JOIN makes SQLite start from the edges of the one target,
+# not from every record of the namespace.
 _SUPERSEDED_SQL = """
     (
         EXISTS(SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = memories.id)
         OR EXISTS(
             SELECT 1
             FROM memory_edges e
-            JOIN memories source ON source.id = e.source_id
+            CROSS JOIN memories source ON source.id = e.source_id
             WHERE e.target_id = memories.id
               AND e.relation = 'supersedes'
               AND e.source_id != e.target_id
+              AND source.namespace = memories.namespace
               AND source.kind = 'memory'
               AND COALESCE(source.is_learning_candidate, 0) = 0
               AND NOT EXISTS (
@@ -208,7 +211,8 @@ def _annotate_supersession(conn: Any, items: list[dict[str, Any]]) -> None:
 def _successor_ids(conn: Any, memory_ids: list[str]) -> dict[str, list[str]]:
     """Map each id to the deduplicated ids that supersede it.
 
-    Covers both revision successors and sources of a current supersedes edge.
+    Covers both revision successors and sources of a current supersedes edge
+    in the same namespace.
     """
 
     if not memory_ids:
@@ -228,10 +232,12 @@ def _successor_ids(conn: Any, memory_ids: list[str]) -> dict[str, list[str]]:
         f"""
         SELECT e.target_id AS predecessor_id, e.source_id AS successor_id
         FROM memory_edges e
-        JOIN memories source ON source.id = e.source_id
+        CROSS JOIN memories source ON source.id = e.source_id
+        CROSS JOIN memories target ON target.id = e.target_id
         WHERE e.target_id IN ({placeholders})
           AND e.relation = 'supersedes'
           AND e.source_id != e.target_id
+          AND source.namespace = target.namespace
           AND source.kind = 'memory'
           AND COALESCE(source.is_learning_candidate, 0) = 0
           AND NOT EXISTS (

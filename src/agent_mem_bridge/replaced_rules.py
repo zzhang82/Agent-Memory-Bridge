@@ -58,11 +58,13 @@ def replaced_decisions(conn: sqlite3.Connection, namespace: str) -> dict[tuple[s
     onward: dict[str, tuple[str, bool]] = {}
     for row in conn.execute(
         """
-        SELECT target_id AS old, source_id AS new, '' AS reason FROM memory_edges
-        WHERE relation = 'supersedes' AND source_id != target_id
+        SELECT e.target_id AS old, e.source_id AS new, '' AS reason
+        FROM memory_edges e CROSS JOIN memories s ON s.id = e.source_id
+        WHERE e.relation = 'supersedes' AND e.source_id != e.target_id AND s.namespace = ?
         UNION ALL
         SELECT predecessor_id, successor_id, COALESCE(reason, '') FROM memory_revisions
-        """
+        """,
+        (namespace,),
     ):
         # Consolidation archives a copy in favour of the same rule. That replaces nothing.
         onward[str(row["old"])] = (str(row["new"]), not str(row["reason"]).startswith(ARCHIVE_REASON))

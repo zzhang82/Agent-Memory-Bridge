@@ -44,7 +44,7 @@ def prepare_new(conn: sqlite3.Connection, *, namespace: str, content: str, recor
     """The content to store. An item that is already open comes back as it is stored, so the caller finds a duplicate."""
 
     rules = _RULES[record_type]
-    refuse_replacing_managed(conn, parse_structured_content(content).values("supersedes"))
+    refuse_replacing_managed(conn, parse_structured_content(content).values("supersedes"), namespace=namespace)
     asked = read_fields(content)
     fields = rules.new_record(asked, actor=actor, now=datetime.now(UTC))
     for row in _current_rows(conn, record_type, namespace):
@@ -79,7 +79,9 @@ def prepare_revision(
     if newer is not None:
         raise ValueError(f"{old.first('number') or memory_id} has a newer version: revise {newer['successor_id']}")
     refuse_replacing_managed(
-        conn, [one for one in parse_structured_content(content).values("supersedes") if one != memory_id]
+        conn,
+        [one for one in parse_structured_content(content).values("supersedes") if one != memory_id],
+        namespace=namespace,
     )
     header, body = split_header(content.strip())
     emptied = {
@@ -143,14 +145,18 @@ def summarize(content: str) -> str | None:
     return _RULES[record_type].summary(read_fields(content)) if record_type else None
 
 
-def refuse_replacing_managed(conn: sqlite3.Connection, targets: Iterable[str]) -> None:
-    """Another record must not hide a numbered one, because that would close it without its rules."""
+def refuse_replacing_managed(conn: sqlite3.Connection, targets: Iterable[str], *, namespace: str) -> None:
+    """Another record must not hide a numbered one, because that would close it without its rules.
+
+    Only a record of the same namespace could hide it. For any other id, this says nothing about what it is.
+    """
 
     for target in targets:
         row = conn.execute(
-            "SELECT record_type FROM memory_metadata WHERE memory_id = ?"
-            " AND NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = memory_id)",
-            (target,),
+            "SELECT mm.record_type FROM memory_metadata mm CROSS JOIN memories m ON m.id = mm.memory_id"
+            " WHERE mm.memory_id = ? AND m.namespace = ?"
+            " AND NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = mm.memory_id)",
+            (target, namespace),
         ).fetchone()
         if row is not None and row["record_type"] in _RULES:
             raise ValueError(f"{target} is a record of type {row['record_type']}: change it with `revise`")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -1855,6 +1856,44 @@ def _writer_principal(
     if allowed_record_types is not None:
         principal["allowed_record_types"] = allowed_record_types
     return principal
+
+
+@pytest.mark.parametrize("relation", ["supersedes", "contradicts"])
+def test_a_writer_gets_the_same_answer_for_an_id_elsewhere_and_an_id_nowhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, relation: str
+) -> None:
+    store = _isolated_store(tmp_path, monkeypatch)
+    mine, elsewhere = "project:allowed-proj", "project:other-proj"
+    ordinary = store.store(elsewhere, "record_type: decision\nclaim: Releases need two reviews.")["id"]
+    numbered = store.store(elsewhere, "record_type: open-item\nclaim: Fix the login test.\nowner: sam")["id"]
+    forgotten = store.store(elsewhere, "record_type: decision\nclaim: Gone.")["id"]
+    store.forget(forgotten)
+    token = "open-writer-token-123456789"
+    answers: dict[str, list[Any]] = {}
+    with TestClient(_gateway_app(store, [_writer_principal("agent:writer", token)])) as client:
+        headers = _initialize_session(client, token)
+
+        def call(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+            result = client.post("/mcp", json=_jsonrpc_call(tool, arguments), headers=headers).json()["result"]
+            assert result["isError"] is False, result
+            return json.loads(result["content"][0]["text"])
+
+        for target in ("20260101000000000000-0123abcd", ordinary, numbered, forgotten):
+            text = f"record_type: decision\nclaim: Release notes.\n{relation}: {target}"
+            stored = call("store", {"namespace": mine, "content": text})
+            again = call("store", {"namespace": mine, "content": text})
+            revised = call("revise", {"id": stored["id"], "replacement_content": f"{text}\nreason: Later."})
+            recalled = call("recall", {"namespace": mine, "query": "release notes"})
+            assert [item["id"] for item in recalled["items"]] == [revised["successor_id"]]
+            answer = json.dumps([stored, again, revised, recalled["items"]], sort_keys=True)
+            for name, value in (("TARGET", target), ("FIRST", stored["id"]), ("SECOND", revised["successor_id"])):
+                answer = answer.replace(value, name)
+            answers[target] = json.loads(re.sub(r"\d{4}-\d\d-\d\dT[\d:.]+\+00:00", "TIME", answer))
+            store.forget(stored["id"])
+            store.forget(revised["successor_id"])
+    first, *others = answers.values()
+    assert all(other == first for other in others)
+    assert {item["id"] for item in store.recall(elsewhere, "")["items"]} == {ordinary, numbered}
 
 
 def test_writer_allowed_record_types_limits_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

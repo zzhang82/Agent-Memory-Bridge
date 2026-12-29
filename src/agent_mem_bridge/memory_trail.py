@@ -32,7 +32,8 @@ _REASON_FIELDS = ("reason", "rationale", "why", "cause")
 def build_trail(conn: sqlite3.Connection, memory_id: str, *, repository_root: Path | None = None) -> dict[str, Any]:
     """Collect every version connected to one record, oldest first."""
 
-    links = _connected_links(conn, memory_id)
+    namespace = _namespace_of(conn, memory_id)
+    links = _connected_links(conn, memory_id, namespace)
     ids = {memory_id, *(one for link in links for one in (link["from"], link["to"]))}
     steps: list[dict[str, Any]] = []
     rows: dict[str, MemoryRow] = {}
@@ -83,12 +84,29 @@ def build_trail(conn: sqlite3.Connection, memory_id: str, *, repository_root: Pa
         "trust": trust,
         "steps": steps,
         "feedback": _feedback(conn, current),
-        "linked": _linked(conn, sorted(ids)),
+        "linked": _linked(conn, sorted(ids), namespace),
     }
 
 
-def _connected_links(conn: sqlite3.Connection, memory_id: str) -> list[dict[str, Any]]:
-    """Every replacement and archive link in the same family, whichever version was asked for."""
+def _namespace_of(conn: sqlite3.Connection, memory_id: str) -> str | None:
+    """Where a record is or was. For an id that AMB does not know: where the first record that replaces it is."""
+
+    for sql in (
+        "SELECT namespace FROM memories WHERE id = ?",
+        "SELECT namespace FROM memory_tombstones WHERE forgotten_id = ?",
+        "SELECT m.namespace FROM memory_edges e CROSS JOIN memories m ON m.id = e.source_id"
+        " WHERE e.target_id = ? AND e.relation = 'supersedes' ORDER BY e.source_id LIMIT 1",
+    ):
+        if row := conn.execute(sql, (memory_id,)).fetchone():
+            return str(row["namespace"])
+    return None
+
+
+def _connected_links(conn: sqlite3.Connection, memory_id: str, namespace: str | None) -> list[dict[str, Any]]:
+    """Every replacement and archive link in the same family, whichever version was asked for.
+
+    A supersedes link from or to another namespace replaces nothing, also when its target was forgotten since.
+    """
 
     found: dict[tuple[str, str], dict[str, Any]] = {}
     frontier, seen = [memory_id], {memory_id}
@@ -100,10 +118,14 @@ def _connected_links(conn: sqlite3.Connection, memory_id: str) -> list[dict[str,
             FROM memory_revisions WHERE predecessor_id = ? OR successor_id = ?
             UNION ALL
             SELECT e.target_id, e.source_id, NULL, '', m.created_at
-            FROM memory_edges e JOIN memories m ON m.id = e.source_id
+            FROM memory_edges e CROSS JOIN memories m ON m.id = e.source_id
+            LEFT JOIN memories t ON t.id = e.target_id
+            LEFT JOIN memory_tombstones gone ON gone.forgotten_id = e.target_id
             WHERE e.relation = 'supersedes' AND e.source_id != e.target_id AND (e.target_id = ? OR e.source_id = ?)
+              AND m.namespace = COALESCE(?, m.namespace)
+              AND m.namespace = COALESCE(t.namespace, gone.namespace, m.namespace)
             """,
-            (one, one, one, one),
+            (one, one, one, one, namespace),
         ).fetchall()
         for row in rows:
             key = (str(row["predecessor_id"]), str(row["successor_id"]))
@@ -175,18 +197,19 @@ def _feedback(conn: sqlite3.Connection, memory_id: str) -> dict[str, int]:
     }
 
 
-def _linked(conn: sqlite3.Connection, versions: list[str]) -> list[dict[str, str]]:
-    """Current records that point at any version of this one."""
+def _linked(conn: sqlite3.Connection, versions: list[str], namespace: str | None) -> list[dict[str, str]]:
+    """Current records that point at any version of this one. A contradiction counts only in the same namespace."""
 
     marks = ", ".join("?" for _ in versions)
     rows = conn.execute(
         f"""
-        SELECT DISTINCT e.source_id, e.relation FROM memory_edges e
+        SELECT DISTINCT e.source_id, e.relation FROM memory_edges e CROSS JOIN memories s ON s.id = e.source_id
         WHERE e.target_id IN ({marks}) AND e.source_id NOT IN ({marks}) AND e.relation != 'supersedes' AND e.source_id != e.target_id
           AND NOT EXISTS (SELECT 1 FROM memory_revisions r WHERE r.predecessor_id = e.source_id)
+          AND (e.relation != 'contradicts' OR s.namespace = COALESCE(?, s.namespace))
         ORDER BY e.source_id
         """,
-        (*versions, *versions),
+        (*versions, *versions, namespace),
     ).fetchall()
     linked = []
     for row in rows:

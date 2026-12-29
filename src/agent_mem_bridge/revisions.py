@@ -249,7 +249,7 @@ def revise_entry(
                 if record_type := managed_type(cleaned_content):
                     raise ValueError(f"store a new record of type {record_type}; {cleaned_id} is not one")
                 replaced = parse_structured_content(cleaned_content).values("supersedes")
-                refuse_replacing_managed(conn, replaced)
+                refuse_replacing_managed(conn, replaced, namespace=source.namespace)
                 if cleaned_id not in replaced:
                     cleaned_content = f"{cleaned_content}\nsupersedes: {cleaned_id}"
 

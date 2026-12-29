@@ -350,7 +350,7 @@ def store_entry(
                 )
                 tags = [*(tags or []), f"kind:{record_type}"]
             elif targets := parse_structured_content(cleaned_content).values("supersedes"):
-                refuse_replacing_managed(conn, targets)
+                refuse_replacing_managed(conn, targets, namespace=cleaned_namespace)
         payload_tags = merge_tags(tags, title=title, content=cleaned_content)
         is_learning_candidate = int(bool(HIDDEN_REVIEW_LANE_TAGS.intersection(payload_tags)))
         exact_hash = exact_content_hash_for_content(cleaned_content)
@@ -748,9 +748,11 @@ def _indexed_retained_degradation_updates(
                 m.rowid,
                 m.lineage_issues_json
             FROM memory_edges e
-            JOIN memories m ON m.id = e.target_id
+            CROSS JOIN memories m ON m.id = e.target_id
+            CROSS JOIN memories source ON source.id = e.source_id
             WHERE e.source_id IN ({placeholders})
               AND e.relation = ?
+              AND source.namespace = m.namespace
             """,
             (*chunk, LineageRelation.SUPERSEDES.value),
         ).fetchall()

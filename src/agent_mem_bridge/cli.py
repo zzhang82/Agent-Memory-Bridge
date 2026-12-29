@@ -1587,6 +1587,13 @@ def _print_maintenance_report(report: dict[str, object], *, as_json: bool) -> No
     for key in ("db_path", "source_db", "output", "source_backup", "target_db", "recovery_backup", "mode"):
         if report.get(key) is not None:
             print(f"{key}={report[key]}")
+    warnings = report.get("warnings")
+    if isinstance(warnings, dict) and (count := warnings["cross_namespace_relation_count"]):
+        print(
+            f"warning: {count} supersedes or contradicts links name a record in another namespace. They have no effect."
+        )
+        for link in warnings["cross_namespace_relations"]:
+            print(f"  {link}")
 
 
 def _index_health_ok(report: dict[str, object], *, strict_embeddings: bool = False) -> bool:

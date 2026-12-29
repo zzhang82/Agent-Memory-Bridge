@@ -61,6 +61,8 @@ MAX_RELATION_TRAVERSAL_DEPTH = 8
 MAX_RELATION_GRAPH_RECORDS = 96
 RECORD_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{2,127}$")
 GENERATED_RECORD_ID_PATTERN = re.compile(r"^\d{20,}-[0-9a-fA-F]{8,}$")
+# These relations decide which record is current. They act only between records of one namespace.
+SAME_NAMESPACE_RELATIONS = frozenset({"supersedes", "contradicts"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -855,6 +857,13 @@ def _resolve_relation_graph(
                             continue
                         row = fetch_row_by_id(conn, target_id)
                         tombstone = fetch_tombstone_metadata(conn, target_id)
+                        known = row if row is not None else tombstone
+                        if (
+                            relation_name in SAME_NAMESPACE_RELATIONS
+                            and known is not None
+                            and known["namespace"] != candidate.item.get("namespace")
+                        ):
+                            continue
                         if row is None and tombstone is None and not _looks_like_record_id(target_id):
                             if relation_name == "depends_on":
                                 description_key = (source_id, target_id)
