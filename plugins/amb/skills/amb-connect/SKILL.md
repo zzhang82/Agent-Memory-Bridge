@@ -9,7 +9,7 @@ description: >-
   seems missing. Not for everyday storing and recalling once AMB is connected
   (use amb).
 metadata:
-  amb-version: 0.45.1
+  amb-version: 0.45.2
   public-mcp-tools: 13
   transports:
     - stdio
@@ -46,7 +46,7 @@ The commands below run through [uv](https://docs.astral.sh/uv/). In a virtualenv
 /plugin install amb@agent-memory-bridge
 ```
 
-The plugin runs `uvx agent-memory-bridge@0.45.1`. To add only the server, without hooks or skills: `claude mcp add amb -- uvx agent-memory-bridge serve`.
+The plugin runs `uvx agent-memory-bridge@0.45.2`. To add only the server, without hooks or skills: `claude mcp add amb -- uvx agent-memory-bridge serve`.
 
 ### `connect` for the five supported clients
 

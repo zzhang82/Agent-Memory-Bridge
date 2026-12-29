@@ -6,13 +6,13 @@ This page is the canonical reference for **checked-in current-source facts**: im
 
 | Field | Current fact |
 |---|---|
-| Package/source version | `0.45.1` |
+| Package/source version | `0.45.2` |
 | Durable schema | v12 |
 | Public MCP surface | 13 public MCP tools by default; 17 with the opt-in run ledger (`AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) |
 | Public tool-schema digest | `ebdd210df03076f92628db9ecdb8cb5e8e2f75f9cdb1f7aa56b70498c8870779` (run ledger on: `5e56d0a32d9dcda09d5ee3cc412647af0fd2156413afd31fc9f96579429704c6`) |
 | Runtime model | Default local stdio and optional standard Streamable HTTP over one host-local SQLite/WAL authority; FTS5 and optional embeddings are derived indexes |
 
-Current source test collection: `1616 tests`
+Current source test collection: `1635 tests`
 
 Default local home is `~/.local/share/agent-memory-bridge`. Current source does not discover `~/.codex/mem-bridge`. Set `AGENT_MEMORY_BRIDGE_HOME` to keep the old directory, or copy it to the neutral home. AMB does not migrate or delete it.
 
@@ -20,7 +20,9 @@ Default local home is `~/.local/share/agent-memory-bridge`. Current source does 
 
 ## Distribution Status
 
-The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.45.1` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+The `0.32.1` source line introduced the release-side contract for PyPI distribution. Current source `0.45.2` uses the same publication route: a published GitHub Release whose tag matches `v<project.version>` can build and verify distributions, then publish through PyPI Trusted Publishing with GitHub OIDC. No PyPI API token is stored in the repository workflow. The container workflow builds and tests the immutable release-event SHA before GHCR publication. Live package/image availability is external state and is not asserted by this checked-in document.
+
+The `0.45.2` source line applies `supersedes` and `contradicts` only inside one namespace. Such a line that names a record elsewhere is kept as text, and `db-health` counts the distinct pairs of source and target across namespaces and names the first 20. `memory show <id> --url`, asked in the namespace of the linking record, still shows the id as replaced. In Claude Code, AMB's own reads count for the reminders when they worked. A hook whose start command ends with an error no longer blocks the prompt or the edit, on Windows for Claude Code only (#194). `triggers install` keeps your own commands in a hook group that also has an older AMB command. A command that contains `trigger-hook --client <client>`, such as your own wrapper around it, counts as AMB's and is replaced. Schema remains v12, the public MCP surface remains 13 tools by default, and the tool-schema digest is unchanged. Existing data is not migrated or deleted.
 
 The `0.45.1` source line changes documentation: a new README in both languages (#191), when each client shows the postmortem reminder (#192), and install guides for agents that match how decisions are saved. Two help texts of `postmortem` change, and nothing else in the package does. Schema remains v12, the public MCP surface remains 13 tools by default, and the tool-schema digest is unchanged. Existing data is not migrated or deleted.
 

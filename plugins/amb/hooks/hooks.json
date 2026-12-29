@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code; exit 0"
+            "command": "uvx agent-memory-bridge@0.45.2 trigger-hook --client claude-code; exit 0"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code; exit 0"
+            "command": "uvx agent-memory-bridge@0.45.2 trigger-hook --client claude-code; exit 0"
           }
         ]
       }
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code; exit 0"
+            "command": "uvx agent-memory-bridge@0.45.2 trigger-hook --client claude-code; exit 0"
           }
         ],
         "matcher": "Edit|Write|NotebookEdit|MultiEdit|Bash"
@@ -34,16 +34,18 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code; exit 0"
+            "command": "uvx agent-memory-bridge@0.45.2 trigger-hook --client claude-code; exit 0"
           }
         ],
         "matcher": "Task|Agent"
-      },
+      }
+    ],
+    "PostToolUse": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code; exit 0"
+            "command": "uvx agent-memory-bridge@0.45.2 trigger-hook --client claude-code; exit 0"
           }
         ],
         "matcher": "^mcp__.*agent-memory-bridge__(recall|browse|stats)$"
@@ -54,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code; exit 0"
+            "command": "uvx agent-memory-bridge@0.45.2 trigger-hook --client claude-code; exit 0"
           }
         ]
       }

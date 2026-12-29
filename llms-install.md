@@ -7,6 +7,9 @@ the public project. The normal release install path is PyPI, either through
 > **Recommended Agent Setup**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
 > - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
 > - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
+>
+> For duplicate folder names, get approval and run `project init --namespace project:<unique-name>` on a clean checkout with a commit before installing project skills or writing client files. Without uv, create the venv outside the checkout.
+>
 > The Claude Code plugin includes both. For other agents, once the human has [agreed](#ask-before-you-install), run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 ## Requirements
@@ -93,9 +96,11 @@ to confirm the server connects and exposes its 13 public tools (17 with
 `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`). That client registration check is the gate that proves the config was
 loaded.
 
-The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. The current source/package line is `0.45.1`; for live release availability, consult GitHub Releases.
+The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. The current source/package line is `0.45.2`; for live release availability, consult GitHub Releases.
 
 ## Install Without uv
+
+For duplicate folder names, get approval and run `project init --namespace project:<unique-name>` on a clean checkout with a commit before installing project skills or writing client files. Without uv, create the venv outside the checkout.
 
 Create an isolated environment. Use the available Python 3.11+ launcher:
 examples use `python`; on many Linux systems use `python3`; on Windows `py -3`
@@ -115,10 +120,10 @@ Treat the printed value as local configuration data. Do not commit it to this
 repository or include it in an issue report. In a POSIX shell, shell-quote the
 path when needed. In Windows PowerShell, invoke it as `& "<venv-python>"`.
 
-Current package/source version is `0.45.1`. Install the release package with:
+Current package/source version is `0.45.2`. Install the release package with:
 
 ```text
-<venv-python> -m pip install agent-memory-bridge==0.45.1
+<venv-python> -m pip install agent-memory-bridge==0.45.2
 <venv-python> -m agent_mem_bridge doctor
 <venv-python> -m agent_mem_bridge verify
 ```
@@ -181,7 +186,7 @@ retrieval subject, and caller-declared client or session labels cannot create
 additional votes. Feedback remains shadow-only: it does not mutate memories,
 indexes, recall results, or ranking behavior.
 
-For explicit episode evidence in the current `0.45.1` source, use
+For explicit episode evidence in the current `0.45.2` source, use
 `begin_run(...)` to obtain server-minted run/work-item handles, then use
 `record_run_event(...)`, `get_run(...)`, and `complete_run(...)`. These calls
 create durable run, event, and outcome authority. Schema v12 retains

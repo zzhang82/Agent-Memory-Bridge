@@ -179,10 +179,13 @@ def _current_relation_targets(
 ) -> dict[str, str]:
     """Targets of a current supersedes or contradicts edge, with the reason.
 
-    Current means the source is an ordinary memory: it still exists, is not a
-    hidden learning candidate, and is not itself a revision predecessor. A
-    self-edge does not suppress its own source. Supersedes wins when both
-    relations name the same target.
+    Current means the source is an ordinary memory in the namespace of its
+    target: it still exists, is not a hidden learning candidate, and is not
+    itself a revision predecessor. A self-edge does not suppress its own
+    source. Supersedes wins when both relations name the same target.
+
+    CROSS JOIN makes SQLite start from the indexed target ids. Without it, and
+    without statistics, SQLite may first pair all records of the namespace.
     """
 
     unique_ids = list(dict.fromkeys(candidate_id for candidate_id in candidate_ids if candidate_id))
@@ -200,10 +203,12 @@ def _current_relation_targets(
                 f"""
                 SELECT e.target_id, e.relation
                 FROM memory_edges e
-                JOIN memories source ON source.id = e.source_id
+                CROSS JOIN memories source ON source.id = e.source_id
+                CROSS JOIN memories target ON target.id = e.target_id
                 WHERE e.target_id IN ({placeholders})
                   AND e.relation IN ({relation_placeholders})
                   AND e.source_id != e.target_id
+                  AND source.namespace = target.namespace
                   AND source.kind = 'memory'
                   AND COALESCE(source.is_learning_candidate, 0) = 0
                   AND NOT EXISTS (

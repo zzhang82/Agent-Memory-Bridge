@@ -8,6 +8,9 @@ development.
 > **Recommended Agent Route**: AMB ships two skills in [`plugins/amb/skills`](plugins/amb/skills), versioned with the package:
 > - **`amb-connect`**: installs and connects AMB, sets tool profiles and reminders, and checks the connection.
 > - **`amb`**: the everyday procedure: when to recall, how to store a stated decision, and how to replace it with `revise`.
+>
+> For duplicate folder names, get approval and run `project init --namespace project:<unique-name>` on a clean checkout with a commit before installing project skills or writing client files. Without uv, create the venv outside the checkout.
+>
 > The Claude Code plugin includes both. For other agents, once the human has [agreed](#ask-before-you-install), run `npx skills add zzhang82/Agent-Memory-Bridge --skill amb-connect` (and `--skill amb`).
 
 Use it as an agent-readable setup protocol. Do not treat it as a runtime,
@@ -20,7 +23,7 @@ For the shortest manual procedure, start with [`llms-install.md`](llms-install.m
 Agent Memory Bridge is a local-first stdio MCP server for reusable engineering
 memory and lightweight coordination.
 
-Current package/source version is `0.45.1`. The current source exposes 13 public MCP tools by default (17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) and includes the read-only Knowledge Explorer CLI. The pinned `v0.27.0` release is a historical published baseline that exposes all 17:
+Current package/source version is `0.45.2`. The current source exposes 13 public MCP tools by default (17 with `AGENT_MEMORY_BRIDGE_RUN_LEDGER=1`) and includes the read-only Knowledge Explorer CLI. The pinned `v0.27.0` release is a historical published baseline that exposes all 17:
 
 - `store`, `recall`, `browse`, `stats`, `export`
 - `forget`, `feedback`, `promote`, `annotate`, `revise`
@@ -29,8 +32,8 @@ Current package/source version is `0.45.1`. The current source exposes 13 public
 
 The historical `v0.27.0` release-install route exposed `17` public MCP tools at client registration. Its historical archive URL was `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.27.0.zip`.
 
-The current source/package line is `0.45.1`. Install the release package with
-`<venv-python> -m pip install agent-memory-bridge==0.45.1`. Use a source checkout
+The current source/package line is `0.45.2`. Install the release package with
+`<venv-python> -m pip install agent-memory-bridge==0.45.2`. Use a source checkout
 with `<venv-python> -m pip install -e .` when evaluating an exact checkout.
 Published source releases and pinned archives are listed in [GitHub Releases](https://github.com/zzhang82/Agent-Memory-Bridge/releases); an older one is the v0.30.0 source archive, `https://github.com/zzhang82/Agent-Memory-Bridge/archive/refs/tags/v0.30.0.zip`.
 
@@ -43,7 +46,7 @@ current effective vote per receipt-bound subject. It remains shadow-only and
 does not change memory records, recall results, or ranking behavior.
 
 Run tools create explicit server-minted handles and append bounded episode
-evidence. The current 0.45.1 source/package line uses schema v12 with the implemented Knowledge Explorer over existing governed-v2
+evidence. The current 0.45.2 source/package line uses schema v12 with the implemented Knowledge Explorer over existing governed-v2
 episode authority plus an internal exact-key Dynamic State lane. Dynamic State
 uses typed status/owner/restore commands, version/database-epoch guards,
 lifecycle idempotency, immutable mutation/request-outcome history, and a
@@ -147,7 +150,7 @@ file, `doctor` may warn and the server can still run.
 
 Without `uv`, create a venv and derive its interpreter as described in
 [`llms-install.md`](llms-install.md#install-without-uv), install the current
-release with `<venv-python> -m pip install agent-memory-bridge==0.45.1`, and
+release with `<venv-python> -m pip install agent-memory-bridge==0.45.2`, and
 read `uvx agent-memory-bridge` in this guide as
 `<venv-python> -m agent_mem_bridge`.
 

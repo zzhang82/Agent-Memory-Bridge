@@ -51,6 +51,7 @@ def inspect_database(db_path: Path, *, full: bool = False, log_dir: Path | None 
                 str(row[0]) for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
             }
             content = _content_checks(conn, tables=tables)
+            warnings = _relation_warnings(conn, tables=tables)
             metrics = _database_metrics(conn, path=path, log_dir=log_dir)
     except (OSError, sqlite3.Error) as exc:
         return {
@@ -76,8 +77,34 @@ def inspect_database(db_path: Path, *, full: bool = False, log_dir: Path | None 
             "sample": [list(row) for row in foreign_key_rows[:20]],
         },
         "content": content,
+        "warnings": warnings,
         "metrics": metrics,
         "errors": [],
+    }
+
+
+def _relation_warnings(conn: sqlite3.Connection, *, tables: set[str]) -> dict[str, Any]:
+    """Supersedes and contradicts links to a record in another namespace: how many, and the first 20.
+
+    Every read ignores them, so they do not make the database unhealthy and do not stop a backup.
+    """
+
+    if not {"memories", "memory_edges"}.issubset(tables):
+        return {"cross_namespace_relation_count": 0, "cross_namespace_relations": []}
+    links = """
+        SELECT DISTINCT e.source_id, e.target_id
+        FROM memory_edges e
+        CROSS JOIN memories source ON source.id = e.source_id
+        CROSS JOIN memories target ON target.id = e.target_id
+        WHERE e.relation IN ('supersedes', 'contradicts')
+          AND source.namespace != target.namespace
+          AND source.kind = 'memory'
+          AND COALESCE(source.is_learning_candidate, 0) = 0
+    """
+    first = conn.execute(f"{links} ORDER BY e.source_id, e.target_id LIMIT 20").fetchall()
+    return {
+        "cross_namespace_relation_count": int(conn.execute(f"SELECT COUNT(*) FROM ({links})").fetchone()[0]),
+        "cross_namespace_relations": [f"{row['source_id']}->{row['target_id']}" for row in first],
     }
 
 

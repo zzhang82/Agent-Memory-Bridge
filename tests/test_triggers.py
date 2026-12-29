@@ -397,32 +397,75 @@ def _claude_code_runs(matcher: str, tool_name: str) -> bool:
 
 
 @pytest.mark.parametrize("server", ["agent-memory-bridge", "plugin_amb_agent-memory-bridge"])
-def test_claude_code_counts_a_recall_before_the_first_write_and_between_failures(server: str, tmp_path: Path) -> None:
+def test_claude_code_counts_a_recall_only_when_it_worked(server: str, tmp_path: Path) -> None:
     result = install_client_triggers("claude-code", scope="project", cwd=tmp_path, home=tmp_path / "home")
-    entries = json.loads(Path(result["files"][0]).read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    hooks = json.loads(Path(result["files"][0]).read_text(encoding="utf-8"))["hooks"]
 
-    def before(tool_name: str, session_id: str) -> list[dict[str, Any]]:
-        payload = {"hook_event_name": "PreToolUse", "session_id": session_id, "cwd": str(tmp_path)}
-        payload |= {"tool_name": tool_name, "tool_input": {"file_path": "app.py"}}
+    def run(event: str, tool_name: str, session_id: str, **more: Any) -> list[dict[str, Any]]:
+        payload = {"hook_event_name": event, "session_id": session_id, "cwd": str(tmp_path)}
+        payload |= {"tool_name": tool_name, "tool_input": {"file_path": "app.py"}, **more}
         return [
             run_trigger_hook("claude-code", payload, bridge_home=tmp_path / "amb")
-            for entry in entries
-            if _claude_code_runs(entry["matcher"], tool_name)
+            for entry in hooks.get(event, [])
+            if "matcher" not in entry or _claude_code_runs(entry["matcher"], tool_name)
         ]
 
-    def failure(session_id: str) -> dict[str, Any]:
-        payload = {"hook_event_name": "PostToolUseFailure", "session_id": session_id, "error": "boom"}
-        return run_trigger_hook("claude-code", payload, bridge_home=tmp_path / "amb")
+    def call(tool_name: str, session_id: str, *, works: bool) -> str:
+        notes = run("PreToolUse", tool_name, session_id)
+        if works:
+            notes += run("PostToolUse", tool_name, session_id, tool_response='{"count": 0, "items": []}')
+        else:
+            notes += run("PostToolUseFailure", tool_name, session_id, error="AMB is not available")
+        return json.dumps(notes)
 
-    assert "no AMB recall yet" in json.dumps(before("Edit", "without-recall"))
-    assert before(f"mcp__{server}__recall", "with-recall") == [{}]
-    assert before("Edit", "with-recall") == [{}]
-    assert failure("with-recall") == {}
-    assert before(f"mcp__{server}__browse", "with-recall") == [{}]
-    assert failure("with-recall") == {}
-    assert "Two failed tool attempts" in json.dumps(failure("with-recall"))
-    for other in (f"mcp__{server}__store", "mcp__other__recall", "TodoWrite", "BashOutput"):
-        assert before(other, "with-recall") == []
+    recall, no_recall, failed_twice = f"mcp__{server}__recall", "no AMB recall yet", "Two failed tool attempts"
+    assert no_recall not in call(recall, "works", works=True)
+    assert no_recall not in call("Edit", "works", works=False)
+    assert failed_twice not in call(f"mcp__{server}__browse", "works", works=True)
+    assert failed_twice not in call("Edit", "works", works=False)
+    assert failed_twice in call("Edit", "works", works=False)
+
+    assert failed_twice not in call(recall, "fails", works=False)
+    assert failed_twice in call(recall, "fails", works=False)
+    assert no_recall in call("Edit", "fails", works=True)
+
+    # Managed settings also run PostToolUse after some failed calls. The response is then the text of the error.
+    run("PostToolUse", recall, "managed", tool_response="MCP error -32000: Connection closed")
+    assert no_recall in call("Edit", "managed", works=True)
+
+    for other in ("Edit", "Read", "Bash", f"mcp__{server}__store", "mcp__other__recall"):
+        assert run("PostToolUse", other, "other") == []
+    for other in (recall, "Read", "TodoWrite", "BashOutput"):
+        assert run("PreToolUse", other, "other") == []
+
+
+@pytest.mark.parametrize(("client", "event"), [("claude-code", "PreToolUse"), ("codex", "SessionStart")])
+def test_reinstall_keeps_your_commands_in_a_group_with_an_older_amb_command(
+    client: str, event: str, tmp_path: Path
+) -> None:
+    old = {"type": "command", "command": f"uvx agent-memory-bridge@0.45.1 trigger-hook --client {client}"}
+    mine, also_mine = ({"type": "command", "command": f"echo {name}", "timeout": 5} for name in ("mine", "also mine"))
+    file = Path(install_client_triggers(client, scope="project", cwd=tmp_path, home=tmp_path / "home")["files"][0])
+    fresh = json.loads(file.read_text(encoding="utf-8"))["hooks"]
+    group = {"matcher": "Edit|Write", "hooks": [mine, old, also_mine]}
+    before = {event: [{"hooks": [old]}, group, {"hooks": [mine]}], "Stop": [{"hooks": [old, mine]}]}
+    file.write_text(json.dumps({"hooks": before}), encoding="utf-8")
+    for _ in range(2):
+        install_client_triggers(client, scope="project", cwd=tmp_path, home=tmp_path / "home")
+        after = json.loads(file.read_text(encoding="utf-8"))["hooks"]
+        assert after[event] == [{**group, "hooks": [mine, also_mine]}, {"hooks": [mine]}, *fresh[event]]
+        assert after["Stop"] == [{"hooks": [mine]}]
+
+
+@pytest.mark.parametrize(("client", "event"), [("cursor", "postToolUse"), ("vscode", "postToolUse")])
+def test_reinstall_keeps_your_commands_next_to_an_older_amb_command(client: str, event: str, tmp_path: Path) -> None:
+    old = {"command": f"uvx agent-memory-bridge@0.45.1 trigger-hook --client {client}"}
+    mine, also_mine = {"command": "echo mine", "matcher": "Shell"}, {"command": "echo also mine"}
+    file = Path(install_client_triggers(client, scope="project", cwd=tmp_path, home=tmp_path / "home")["files"][0])
+    fresh = json.loads(file.read_text(encoding="utf-8"))["hooks"]
+    file.write_text(json.dumps({"version": 1, "hooks": {event: [mine, old, also_mine]}}), encoding="utf-8")
+    install_client_triggers(client, scope="project", cwd=tmp_path, home=tmp_path / "home")
+    assert json.loads(file.read_text(encoding="utf-8"))["hooks"][event] == [mine, also_mine, *fresh[event]]
 
 
 def test_reinstall_replaces_the_hooks_of_an_older_version(tmp_path: Path) -> None:

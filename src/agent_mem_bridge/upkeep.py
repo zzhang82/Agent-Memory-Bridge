@@ -287,14 +287,21 @@ def _groups(keys: Iterable[Any]) -> list[list[int]]:
 
 
 def _referenced_ids(conn: sqlite3.Connection, current: dict[str, MemoryRow]) -> dict[str, str]:
-    """Map each record that a current record points at to one record that points at it."""
+    """Map each record that a current record points at to one record that points at it.
+
+    A contradiction from another namespace has no effect, so it does not decide which copy is kept.
+    """
 
     referenced: dict[str, str] = {}
     for row in conn.execute(
-        "SELECT target_id, source_id FROM memory_edges WHERE relation != 'supersedes' ORDER BY source_id"
+        "SELECT e.target_id, e.source_id, e.relation, s.namespace"
+        " FROM memory_edges e CROSS JOIN memories s ON s.id = e.source_id"
+        " WHERE e.relation != 'supersedes' ORDER BY e.source_id"
     ):
         target, source = str(row["target_id"]), str(row["source_id"])
         if target in current and target != source:
+            if row["relation"] == "contradicts" and row["namespace"] != current[target].namespace:
+                continue
             referenced.setdefault(target, source)
     return referenced
 

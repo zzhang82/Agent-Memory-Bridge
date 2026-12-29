@@ -303,12 +303,10 @@ _SHELL_TOOLS = frozenset({"Bash", "Shell", "Terminal", "runInTerminal", "bash"})
 _PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$", re.MULTILINE)
 _SUBAGENT_TOOLS = frozenset({"Task", "Agent", "runSubagent"})
 _AMB_READ_OPS = ("recall", "browse", "stats")
-# One hook entry each. The last one lets AMB see its own reads, from the plugin's server or from `connect`.
-_CLAUDE_CODE_TOOL_MATCHERS = (
-    "Edit|Write|NotebookEdit|MultiEdit|Bash",
-    "Task|Agent",
-    f"^mcp__.*agent-memory-bridge__({'|'.join(_AMB_READ_OPS)})$",
-)
+# One hook entry each, before the tool runs.
+_CLAUDE_CODE_TOOL_MATCHERS = ("Edit|Write|NotebookEdit|MultiEdit|Bash", "Task|Agent")
+# AMB's own reads, from the plugin's server or from `connect`, after they worked.
+_CLAUDE_CODE_READ_MATCHER = f"^mcp__.*agent-memory-bridge__({'|'.join(_AMB_READ_OPS)})$"
 # Clients read exit code 2 as "block this prompt or edit", and `uvx` exits with 2 when it cannot reach PyPI.
 # `;` works in sh, Git Bash and every PowerShell. `||` does not work in Windows PowerShell 5.1.
 FAIL_OPEN = "; exit 0"
@@ -673,6 +671,20 @@ def _is_non_actionable_failure(payload: Mapping[str, Any]) -> bool:
     return False
 
 
+def _count_read(st: dict[str, Any]) -> None:
+    st["amb_reads"] = int(st.get("amb_reads", 0)) + 1
+    st["tool_failures"] = 0
+
+
+def _is_error_text(response: Any) -> bool:
+    """Hooks in managed settings also get ``PostToolUse`` for some failed calls, with the error as plain text.
+
+    A read that worked answers with JSON.
+    """
+
+    return isinstance(response, str) and not response.lstrip().startswith(("{", "["))
+
+
 def _handle_claude_or_codex(
     client: TriggerClient,
     event: str,
@@ -702,8 +714,8 @@ def _handle_claude_or_codex(
 
         def _on_pre_tool(st: dict[str, Any]) -> str | None:
             if amb_kind == "read":
-                st["amb_reads"] = int(st.get("amb_reads", 0)) + 1
-                st["tool_failures"] = 0
+                if client != "claude-code":  # Claude Code says later whether the read worked.
+                    _count_read(st)
                 return None
             if tool_name in _SUBAGENT_TOOLS:
                 return (
@@ -720,6 +732,12 @@ def _handle_claude_or_codex(
 
         _, message = _update_session_state(bridge_home, client, session_id, _on_pre_tool)
         return _claude_context(event, message) if message else {}
+
+    if event == "PostToolUse":
+        worked = not _is_error_text(payload.get("tool_response"))
+        if worked and _classify_amb_tool(str(payload.get("tool_name") or "")) == "read":
+            _update_session_state(bridge_home, client, session_id, _count_read)
+        return {}
 
     if event == "PostToolUseFailure":
         if _is_non_actionable_failure(payload):
@@ -1064,29 +1082,36 @@ def _merge_claude_settings_hooks(settings_path: Path, cmd_str: str) -> str:
         entries = hooks.get(event_name)
         hooks[event_name] = [*(entries if isinstance(entries, list) else []), new_entry]
 
-    for event_name in ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUseFailure", "Stop"):
+    for event_name in ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"):
         _drop_own_hooks(hooks, event_name, "trigger-hook --client claude-code")
     _add_event("SessionStart")
     _add_event("UserPromptSubmit")
     for matcher in _CLAUDE_CODE_TOOL_MATCHERS:
         _add_event("PreToolUse", matcher)
+    _add_event("PostToolUse", _CLAUDE_CODE_READ_MATCHER)
     _add_event("PostToolUseFailure")
     return json.dumps(data, indent=2) + "\n"
 
 
 def _drop_own_hooks(hooks: dict[str, Any], event_name: str, marker: str) -> None:
-    """Remove the entries that an earlier install wrote for this event."""
+    """Remove the commands that an earlier install wrote for this event, and nothing else in their groups."""
     entries = hooks.get(event_name)
     if not isinstance(entries, list):
         return
 
     def _ours(item: Any) -> bool:
-        if not isinstance(item, dict):
-            return False
-        commands = [item.get("command")] + [h.get("command") for h in (item.get("hooks") or []) if isinstance(h, dict)]
-        return any(marker in str(c or "") for c in commands)
+        return isinstance(item, dict) and marker in str(item.get("command") or "")
 
-    kept = [item for item in entries if not _ours(item)]
+    kept: list[Any] = []
+    for item in entries:
+        if _ours(item):
+            continue
+        group = item.get("hooks") if isinstance(item, dict) else None
+        if isinstance(group, list) and any(_ours(command) for command in group):
+            item = {**item, "hooks": [command for command in group if not _ours(command)]}
+            if not item["hooks"]:
+                continue
+        kept.append(item)
     if kept:
         hooks[event_name] = kept
     else:
@@ -1141,22 +1166,10 @@ def _merge_codex_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         data["hooks"] = hooks
 
     for event_name in ("SessionStart", "UserPromptSubmit"):
-        entries = hooks.setdefault(event_name, [])
-        if not isinstance(entries, list):
-            entries = []
-        filtered = [
-            item
-            for item in entries
-            if not (
-                isinstance(item, dict)
-                and any(
-                    isinstance(h, dict) and "trigger-hook --client codex" in str(h.get("command") or "")
-                    for h in (item.get("hooks") or [])
-                )
-            )
-        ]
-        filtered.append({"hooks": [{"type": "command", "command": cmd_str}]})
-        hooks[event_name] = filtered
+        _drop_own_hooks(hooks, event_name, "trigger-hook --client codex")
+        entries = hooks.get(event_name)
+        new_entry = {"hooks": [{"type": "command", "command": cmd_str}]}
+        hooks[event_name] = [*(entries if isinstance(entries, list) else []), new_entry]
     _drop_own_hooks(hooks, "Stop", "trigger-hook --client codex")
 
     return json.dumps(data, indent=2) + "\n"

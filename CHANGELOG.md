@@ -8,6 +8,19 @@ The v0.28.0 tagged archive route, when using that tag, is:
 
 This document records the durable capability milestones in Agent Memory Bridge (AMB). It is **not** a release-by-release ledger, a current-status page, or a substitute for detailed proof artifacts. Current implementation facts belong in [Production Status](docs/PRODUCTION-STATUS.md); future work belongs in the [Roadmap](docs/ROADMAP.md); detailed development chronology remains in Git history and published GitHub Releases where available.
 
+## v0.45.2 — Supersedes and Contradicts Inside One Namespace
+
+- **Changed:** `supersedes` and `contradicts` relations now take effect only inside one namespace. The upgrade is recommended for shared or gateway stores. A record that was hidden solely by such a link from another namespace is current again; a valid replacement in its own namespace still applies. `store`, `revise` and imports accept such a line and keep it as text, also when it names an open item or a postmortem elsewhere, which was refused before. `export` still lists every record. One exception is left: `memory show <id> --url`, asked in the namespace of the linking record, still shows the id as replaced.
+- `memory trail` shows only versions from the namespace of the record you ask for.
+- `db-health` counts the distinct pairs of source and target that such relations link across namespaces, and names the first 20, under a new `warnings` key. They do not change `ok`.
+- In Claude Code, a `recall`, `browse` or `stats` of AMB that worked now counts. After it, the first-write reminder no longer says "no AMB recall yet", and the count of failed attempts starts again (#194). One that failed counts as a failed attempt, as before.
+- A reminder hook no longer blocks the prompt or the edit when the command that starts AMB ends with an error, for example because `uvx` cannot reach PyPI. On Windows this covers Claude Code only (#194). Run `triggers install <client>` again to replace installed hooks.
+- `triggers install` keeps your own commands also when they stand in one hook group with an older AMB command, in Claude Code and Codex. A command that contains `trigger-hook --client <client>`, such as your own wrapper around it, counts as AMB's and is replaced.
+- The install guides say what to do first when two projects have the same folder name.
+- Leaves schema v12, the 13 default tools and the tool-schema digest unchanged. Existing stores need no step.
+
+See [v0.45.2 announcement](docs/v0.45.2-announcement.md).
+
 ## v0.45.1 — New README and Install Guides
 
 - Rewrites the README in both languages around what AMB does now: agents write the record, check it and keep it current, and ask you when decisions conflict. The hero images are new (#191).
@@ -17,7 +30,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - The quickstart demo ignores the caller's `AGENT_MEMORY_BRIDGE_*` settings, so it cannot write to a real store, and it ends with the decision printed as an ADR (#191).
 - Leaves behavior, schema v12, the 13 default tools and the tool-schema digest unchanged.
 
-See [v0.45.1 announcement](docs/v0.45.1-announcement.md).
+See the v0.45.1 GitHub Release.
 
 ## v0.45.0 — Memory Upkeep, Open Items and Postmortems
 
@@ -344,7 +357,8 @@ See [Production Status](docs/PRODUCTION-STATUS.md) for current-source facts.
 | v0.32.1 source/release line | **PyPI Distribution** | The release line adds a PyPI install path and release-triggered Trusted Publishing without changing runtime behavior, schema, public MCP surface, or authority boundaries. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.32.2 source/release line | **Governed Project Memory** | Repositions AMB around governed project memory, synchronizes the new hero and bilingual README story, and makes install-versus-client-registration boundaries explicit without changing runtime behavior or authority. | [Production Status](docs/PRODUCTION-STATUS.md), [Integrations](docs/INTEGRATIONS.md) |
 | v0.33.0 source/release line | **Operationalization** | Fresh-session first-win evidence, MCP 2.x floor/latest gates, cross-platform liveness semantics, public/internal error separation, and single-authority multi-machine guidance strengthen release and operational confidence without expanding durable authority. | [MCP compatibility](docs/MCP-2026-COMPATIBILITY.md) |
-| v0.45.1 source/release line | **New README and Install Guides** | A README around the decision record that agents keep (#191), links that work on PyPI, install guides for agents that match how decisions are saved, and when each client shows the postmortem reminder (#192). No change in behavior. | [v0.45.1 announcement](docs/v0.45.1-announcement.md) |
+| v0.45.2 source/release line | **Supersedes and Contradicts Inside One Namespace** | `supersedes` and `contradicts` take effect only inside one namespace, except in `memory show <id> --url`, and `db-health` counts the distinct pairs of source and target across namespaces. Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [v0.45.2 announcement](docs/v0.45.2-announcement.md) |
+| v0.45.1 source/release line | **New README and Install Guides** | A README around the decision record that agents keep (#191), links that work on PyPI, install guides for agents that match how decisions are saved, and when each client shows the postmortem reminder (#192). No change in behavior. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.45.0 source/release line | **Memory Upkeep, Open Items and Postmortems** | `consolidate` and `memory trail` (#162), postmortems (#163), a skill register (#164) and open items (#165), with a daily report; `scan`, `decisions import` and the session-start reminder name rule files that still state a replaced decision (#179). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.44.1 source/release line | **First-Run Fixes and Worktrees** | A worktree shares its main checkout's namespace (#158); OpenCode reminders reach the agent (#159); `memory` commands read the namespace agents store in, `triggers test` fails when nothing is installed, `memory forget --dry-run`, and a comparison with Trail-Code and Claude Code's own memory (#160). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
 | v0.44.0 source/release line | **Bundled Skills and One Default Namespace** | The `amb` and `amb-connect` skills ship with the plugin, with server instructions and an update tip (#155); reminders, skills and `decisions` commands share one default namespace, and `browse` leaves out replaced records (#156). Schema v12, 13 default tools and the tool-schema digest stay unchanged. | [Production Status](docs/PRODUCTION-STATUS.md) |
