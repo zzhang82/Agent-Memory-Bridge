@@ -303,6 +303,15 @@ _SHELL_TOOLS = frozenset({"Bash", "Shell", "Terminal", "runInTerminal", "bash"})
 _PATCH_FILE_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$", re.MULTILINE)
 _SUBAGENT_TOOLS = frozenset({"Task", "Agent", "runSubagent"})
 _AMB_READ_OPS = ("recall", "browse", "stats")
+# One hook entry each. The last one lets AMB see its own reads, from the plugin's server or from `connect`.
+_CLAUDE_CODE_TOOL_MATCHERS = (
+    "Edit|Write|NotebookEdit|MultiEdit|Bash",
+    "Task|Agent",
+    f"^mcp__.*agent-memory-bridge__({'|'.join(_AMB_READ_OPS)})$",
+)
+# Clients read exit code 2 as "block this prompt or edit", and `uvx` exits with 2 when it cannot reach PyPI.
+# `;` works in sh, Git Bash and every PowerShell. `||` does not work in Windows PowerShell 5.1.
+FAIL_OPEN = "; exit 0"
 
 
 def build_trigger_matrix_report(client: str | None = None) -> dict[str, Any]:
@@ -887,7 +896,12 @@ def _hook_command_string(python_path: str | Path | None, client: TriggerClient) 
     if "\n" in executable or "\r" in executable or '"' in executable:
         raise ValueError("Python executable path must not contain quotes or newline characters.")
     quoted_exec = f'"{executable}"' if " " in executable else executable
-    return " ".join([quoted_exec, *launch_args, "trigger-hook", "--client", client])
+    command = " ".join([quoted_exec, *launch_args, "trigger-hook", "--client", client])
+    # The OpenCode plugin starts the hook without a shell and ignores its errors. On Windows, only Claude Code
+    # documents its shell, and cmd.exe would pass `; exit 0` on to the hook.
+    if client == "opencode" or (os.name == "nt" and client != "claude-code"):
+        return command
+    return command + FAIL_OPEN
 
 
 def install_client_triggers(
@@ -1043,40 +1057,25 @@ def _merge_claude_settings_hooks(settings_path: Path, cmd_str: str) -> str:
         hooks = {}
         data["hooks"] = hooks
 
-    def _upsert_event(event_name: str, matcher: str | None = None) -> None:
-        entries = hooks.setdefault(event_name, [])
-        if not isinstance(entries, list):
-            entries = []
-            hooks[event_name] = entries
-        filtered = [
-            item
-            for item in entries
-            if not (
-                isinstance(item, dict)
-                and any(
-                    isinstance(h, dict) and "trigger-hook --client claude-code" in str(h.get("command") or "")
-                    for h in (item.get("hooks") or [])
-                )
-                and item.get("matcher") == matcher
-            )
-        ]
+    def _add_event(event_name: str, matcher: str | None = None) -> None:
         new_entry: dict[str, Any] = {"hooks": [{"type": "command", "command": cmd_str}]}
         if matcher is not None:
             new_entry["matcher"] = matcher
-        filtered.append(new_entry)
-        hooks[event_name] = filtered
+        entries = hooks.get(event_name)
+        hooks[event_name] = [*(entries if isinstance(entries, list) else []), new_entry]
 
-    _upsert_event("SessionStart")
-    _upsert_event("UserPromptSubmit")
-    _upsert_event("PreToolUse", "Edit|Write|NotebookEdit|MultiEdit|Bash")
-    _upsert_event("PreToolUse", "Task|Agent")
-    _upsert_event("PostToolUseFailure")
-    _drop_retired_hooks(hooks, "Stop", "trigger-hook --client claude-code")
+    for event_name in ("SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUseFailure", "Stop"):
+        _drop_own_hooks(hooks, event_name, "trigger-hook --client claude-code")
+    _add_event("SessionStart")
+    _add_event("UserPromptSubmit")
+    for matcher in _CLAUDE_CODE_TOOL_MATCHERS:
+        _add_event("PreToolUse", matcher)
+    _add_event("PostToolUseFailure")
     return json.dumps(data, indent=2) + "\n"
 
 
-def _drop_retired_hooks(hooks: dict[str, Any], event_name: str, marker: str) -> None:
-    """Remove AMB's own entries from a stop event that older installs registered."""
+def _drop_own_hooks(hooks: dict[str, Any], event_name: str, marker: str) -> None:
+    """Remove the entries that an earlier install wrote for this event."""
     entries = hooks.get(event_name)
     if not isinstance(entries, list):
         return
@@ -1124,7 +1123,7 @@ def _merge_cursor_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         ]
         filtered.append({"command": cmd_str})
         hooks[event_name] = filtered
-    _drop_retired_hooks(hooks, "stop", "trigger-hook --client cursor")
+    _drop_own_hooks(hooks, "stop", "trigger-hook --client cursor")
 
     return json.dumps(data, indent=2) + "\n"
 
@@ -1158,7 +1157,7 @@ def _merge_codex_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         ]
         filtered.append({"hooks": [{"type": "command", "command": cmd_str}]})
         hooks[event_name] = filtered
-    _drop_retired_hooks(hooks, "Stop", "trigger-hook --client codex")
+    _drop_own_hooks(hooks, "Stop", "trigger-hook --client codex")
 
     return json.dumps(data, indent=2) + "\n"
 
@@ -1192,7 +1191,7 @@ def _merge_vscode_hooks_json(hooks_path: Path, cmd_str: str) -> str:
         ]
         filtered.append({"type": "command", "command": cmd_str})
         hooks[event_name] = filtered
-    _drop_retired_hooks(hooks, "agentStop", "trigger-hook --client vscode")
+    _drop_own_hooks(hooks, "agentStop", "trigger-hook --client vscode")
 
     return json.dumps(data, indent=2) + "\n"
 
@@ -1459,7 +1458,8 @@ def _hook_output_has_session_context(client: TriggerClient, payload: Any) -> boo
 
 
 def _split_hook_command(command: str) -> list[str]:
-    tokens = shlex.split(command, posix=(os.name != "nt"))
+    """The hook's own argv, without the shell part that hides its exit code from the client."""
+    tokens = shlex.split(command.removesuffix(FAIL_OPEN), posix=(os.name != "nt"))
     if os.name == "nt":
         cleaned: list[str] = []
         for token in tokens:

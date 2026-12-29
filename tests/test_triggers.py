@@ -11,12 +11,14 @@ from typing import Any
 
 import pytest
 
+from agent_mem_bridge import triggers
 from agent_mem_bridge.cli import main
 from agent_mem_bridge.lifecycle_activation import activate
 from agent_mem_bridge.project_resolution import default_project_namespace
 from agent_mem_bridge.repository_snapshot_store import RepositorySnapshotStore, repository_identity
 from agent_mem_bridge.service_lock import ServiceFileLock
 from agent_mem_bridge.triggers import (
+    FAIL_OPEN,
     MANAGED_BLOCK_START,
     SUPPORTED_TRIGGER_CLIENTS,
     TRIGGER_CAPABILITY_MATRIX,
@@ -368,7 +370,79 @@ def test_hook_command_string_uses_uvx_when_running_from_uv_cache(
     monkeypatch.setenv("PATH", str(uvx.parent))
     command = _hook_command_string(None, "claude-code")
     assert command.startswith(f"{uvx.resolve()} agent-memory-bridge@")
-    assert command.endswith(" trigger-hook --client claude-code")
+    assert command.endswith(" trigger-hook --client claude-code" + FAIL_OPEN)
+
+
+@pytest.mark.parametrize("client", ["claude-code", "cursor", "codex", "vscode"])
+@pytest.mark.parametrize(
+    "shell", [["sh", "-c"], ["powershell", "-NoProfile", "-Command"], ["pwsh", "-NoProfile", "-Command"]]
+)
+def test_a_hook_that_cannot_start_does_not_block_the_client(
+    client: str, shell: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if shutil.which(shell[0]) is None or (os.name == "nt" and client != "claude-code"):
+        pytest.skip("this client does not run its hooks in this shell here")
+    launcher = [sys.executable, "missing.py"]  # Exits with 2, like `uvx` without a network.
+    assert subprocess.run(launcher, cwd=tmp_path, capture_output=True).returncode == 2
+    monkeypatch.setattr(triggers, "bridge_launch_argv", lambda _python: launcher)
+    command = _hook_command_string(None, client)
+    assert subprocess.run([*shell, command], cwd=tmp_path, capture_output=True).returncode == 0
+
+
+def _claude_code_runs(matcher: str, tool_name: str) -> bool:
+    """How Claude Code reads a matcher: a list of exact names, or else an unanchored regular expression."""
+    if re.fullmatch(r"[\w\-|, ]+", matcher):
+        return tool_name in re.split(r"[|,]", matcher)
+    return re.search(matcher, tool_name) is not None
+
+
+@pytest.mark.parametrize("server", ["agent-memory-bridge", "plugin_amb_agent-memory-bridge"])
+def test_claude_code_counts_a_recall_before_the_first_write_and_between_failures(server: str, tmp_path: Path) -> None:
+    result = install_client_triggers("claude-code", scope="project", cwd=tmp_path, home=tmp_path / "home")
+    entries = json.loads(Path(result["files"][0]).read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+
+    def before(tool_name: str, session_id: str) -> list[dict[str, Any]]:
+        payload = {"hook_event_name": "PreToolUse", "session_id": session_id, "cwd": str(tmp_path)}
+        payload |= {"tool_name": tool_name, "tool_input": {"file_path": "app.py"}}
+        return [
+            run_trigger_hook("claude-code", payload, bridge_home=tmp_path / "amb")
+            for entry in entries
+            if _claude_code_runs(entry["matcher"], tool_name)
+        ]
+
+    def failure(session_id: str) -> dict[str, Any]:
+        payload = {"hook_event_name": "PostToolUseFailure", "session_id": session_id, "error": "boom"}
+        return run_trigger_hook("claude-code", payload, bridge_home=tmp_path / "amb")
+
+    assert "no AMB recall yet" in json.dumps(before("Edit", "without-recall"))
+    assert before(f"mcp__{server}__recall", "with-recall") == [{}]
+    assert before("Edit", "with-recall") == [{}]
+    assert failure("with-recall") == {}
+    assert before(f"mcp__{server}__browse", "with-recall") == [{}]
+    assert failure("with-recall") == {}
+    assert "Two failed tool attempts" in json.dumps(failure("with-recall"))
+    for other in (f"mcp__{server}__store", "mcp__other__recall", "TodoWrite", "BashOutput"):
+        assert before(other, "with-recall") == []
+
+
+def test_reinstall_replaces_the_hooks_of_an_older_version(tmp_path: Path) -> None:
+    settings = tmp_path / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    old = {
+        "hooks": [{"type": "command", "command": "uvx agent-memory-bridge@0.45.1 trigger-hook --client claude-code"}]
+    }
+    mine = {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo mine"}]}
+    settings.write_text(
+        json.dumps(
+            {"hooks": {"PreToolUse": [{**old, "matcher": "Edit|Write"}, mine, {**old, "matcher": "Task|Agent"}]}}
+        ),
+        encoding="utf-8",
+    )
+    install_client_triggers("claude-code", scope="project", cwd=tmp_path, home=tmp_path / "home")
+    entries = json.loads(settings.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    assert entries[0] == mine
+    assert [entry["matcher"] for entry in entries[1:]] == list(triggers._CLAUDE_CODE_TOOL_MATCHERS)
+    assert "@0.45.1 trigger-hook" not in json.dumps(entries)
 
 
 def test_verify_client_triggers_fails_when_installed_hook_command_is_broken(tmp_path: Path) -> None:
@@ -384,7 +458,7 @@ def test_verify_client_triggers_fails_when_installed_hook_command_is_broken(tmp_
                 "version": 1,
                 "hooks": {
                     "sessionStart": [
-                        {"command": f"{broken} -I -m agent_mem_bridge trigger-hook --client cursor"},
+                        {"command": f"{broken} -I -m agent_mem_bridge trigger-hook --client cursor{FAIL_OPEN}"},
                     ]
                 },
             }

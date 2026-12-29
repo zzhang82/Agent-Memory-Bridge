@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from agent_mem_bridge.mcp_boundary import package_version
-from agent_mem_bridge.triggers import _merge_claude_settings_hooks
+from agent_mem_bridge.triggers import FAIL_OPEN, _merge_claude_settings_hooks
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1] / "plugins" / "amb"
 PINNED = f"agent-memory-bridge@{package_version()}"
@@ -24,7 +24,7 @@ def test_plugin_version_and_server_pin_match_the_package() -> None:
 def test_plugin_hooks_match_triggers_install_for_claude_code() -> None:
     expected = json.loads(
         _merge_claude_settings_hooks(
-            Path("/nonexistent/settings.json"), f"uvx {PINNED} trigger-hook --client claude-code"
+            Path("/nonexistent/settings.json"), f"uvx {PINNED} trigger-hook --client claude-code{FAIL_OPEN}"
         )
     )
     assert _load("hooks/hooks.json") == expected

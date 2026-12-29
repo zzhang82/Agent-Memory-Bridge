@@ -35,7 +35,7 @@ Every reminder, hook and managed rule file says the same thing as the `amb` skil
 
 | Client | What `triggers install <client>` writes | How the six moments are served |
 |---|---|---|
-| `claude-code` | `.claude/settings.json` command hooks that run `trigger-hook --client claude-code` | All 6 moments are `native_hook`: `SessionStart`, `UserPromptSubmit`, `PreToolUse` (`Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` and `Task\|Agent`) and `PostToolUseFailure` (a counter of two executed errors). Context returns as `hookSpecificOutput.additionalContext`. |
+| `claude-code` | `.claude/settings.json` command hooks that run `trigger-hook --client claude-code` | All 6 moments are `native_hook`: `SessionStart`, `UserPromptSubmit`, `PreToolUse` (`Edit\|Write\|MultiEdit\|NotebookEdit\|Bash`, `Task\|Agent`, and AMB's own `recall`, `browse` and `stats`, so that a recall counts) and `PostToolUseFailure` (a counter of two executed errors). Context returns as `hookSpecificOutput.additionalContext`. |
 | `cursor` | `.cursor/hooks.json` (`"version": 1`) that runs `trigger-hook --client cursor`; writes only `.cursor/hooks.json` (no markdown file) | `session_start`, `first_write` and `repeated_failure` are `native_hook`. `prompt_intent` is `deferred_hook`, and so is `decision_stated`: `beforeSubmitPrompt` records the intent and the next `postToolUse` injects `additional_context`. `subagent_handoff` is labeled `instruction_rule`, because `subagentStart` can only allow or deny; the handoff rule travels inside the `sessionStart` context. |
 | `codex` | `.codex/hooks.json` plus a managed block in `AGENTS.md` | `session_start`, `prompt_intent` and `decision_stated` are `trust_gated_hook`: they need `[features].hooks != false` in `config.toml` and interactive `/hooks` trust. `first_write`, `repeated_failure` and `subagent_handoff` are `instruction_rule` in `AGENTS.md`. |
 | `vscode` | `.github/hooks/amb-triggers.json` plus `.github/copilot-instructions.md` | `session_start`, `first_write`, `repeated_failure` and `subagent_handoff` are `native_hook`, returning `additionalContext`. `prompt_intent` is `deferred_hook`, and so is `decision_stated`: `userPromptSubmitted` ignores stdout, so the note arrives on the next tool event. |
@@ -51,7 +51,7 @@ Prove a wiring with `uvx agent-memory-bridge triggers test <client>`, which fail
 
 - **Remind, do not act.** A reminder never calls `store`, `revise` or `forget`. The agent decides.
 - **Once per session.** The first-write reminder fires at most once. Repeated reminders teach the agent to ignore them.
-- **Fail open.** An error in a hook allows the tool call. A memory reminder must never trap a session.
+- **Fail open.** An error in a hook allows the prompt and the tool call, also when AMB cannot start, for example because `uvx` cannot reach PyPI. The hook command ends in `; exit 0` for that. A memory reminder must never trap a session.
 - **Skip scratch paths.** Writes under temporary folders are not project changes.
 - **Shell writes count.** Agents often write files through the shell. Matching shell writes is a heuristic, so treat write counts as approximate.
 - **Say when AMB is down.** A failed recall is "AMB unavailable", not "no matching memory".
