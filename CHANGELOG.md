@@ -15,7 +15,7 @@ This document records the durable capability milestones in Agent Memory Bridge (
 - `db-health` counts the distinct pairs of source and target that such relations link across namespaces, and names the first 20, under a new `warnings` key. They do not change `ok`.
 - In Claude Code, a `recall`, `browse` or `stats` of AMB that worked now counts. After it, the first-write reminder no longer says "no AMB recall yet", and the count of failed attempts starts again (#194). One that failed counts as a failed attempt, as before.
 - A reminder hook no longer blocks the prompt or the edit when the command that starts AMB ends with an error, for example because `uvx` cannot reach PyPI. On Windows this covers Claude Code only (#194). Run `triggers install <client>` again to replace installed hooks.
-- `triggers install` keeps your own commands also when they stand in one hook group with an older AMB command, in Claude Code and Codex.
+- `triggers install` keeps your own commands also when they stand in one hook group with an older AMB command, in Claude Code and Codex. A command that contains `trigger-hook --client <client>`, such as your own wrapper around it, counts as AMB's and is replaced.
 - The install guides say what to do first when two projects have the same folder name.
 - Leaves schema v12, the 13 default tools and the tool-schema digest unchanged. Existing stores need no step.
 
