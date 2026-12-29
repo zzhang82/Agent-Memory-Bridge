@@ -38,7 +38,9 @@
           }
         ],
         "matcher": "Task|Agent"
-      },
+      }
+    ],
+    "PostToolUse": [
       {
         "hooks": [
           {
